@@ -33,8 +33,7 @@ fn fail<T>(message: impl Into<String>) -> Result<T, Error> {
 pub struct Version(u64, u64, u64);
 
 impl Version {
-    /// Reads `MAJOR.MINOR.PATCH`, each a number, and nothing else.
-    pub fn parse(text: &str) -> Option<Version> {
+    fn parse(text: &str) -> Option<Version> {
         let mut parts = text.split('.');
         let mut next = || -> Option<u64> {
             let part = parts.next()?;
@@ -59,9 +58,7 @@ impl std::fmt::Display for Version {
     }
 }
 
-/// The release target whose archive replaces this binary, as the release workflow names its
-/// archives; on Linux the static musl build, whichever C library this binary was built against.
-pub fn target() -> Option<&'static str> {
+fn target() -> Option<&'static str> {
     if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         Some("x86_64-unknown-linux-musl")
     } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
@@ -134,9 +131,7 @@ impl Manager {
     }
 }
 
-/// Scoop keeps an app under `apps/<app>/`, Homebrew a formula under `Cellar/<formula>/`, and
-/// cargo installs into a root's `bin` beside the `.crates.toml` it keeps there.
-pub fn manager_of(exe: &Path) -> Option<Manager> {
+fn manager_of(exe: &Path) -> Option<Manager> {
     let names: Vec<String> = exe
         .components()
         .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
@@ -235,20 +230,32 @@ fn shown(path: &Path) -> String {
     }
 }
 
-/// Asks GitHub for the latest release and, unless `check`, installs it over the running binary
-/// when it is newer; a binary a package manager installed is replaced only with `force`.
-pub fn update(check: bool, force: bool) -> Result<Report, Error> {
+/// What `gltree update` is asked to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// Say what is installed and what is latest, and touch nothing on disk.
+    Check,
+    /// Install the latest release when it is newer, unless a package manager installed the binary.
+    Install,
+    /// Install the latest release when it is newer, whoever installed the binary.
+    ForceInstall,
+}
+
+/// Asks GitHub for the latest release and, unless `Mode::Check`, installs it over the running
+/// binary when it is newer; a binary a package manager installed is replaced only with
+/// `Mode::ForceInstall`.
+pub fn update(mode: Mode) -> Result<Report, Error> {
     let exe = std::env::current_exe()
         .and_then(std::fs::canonicalize)
         .or_else(|e| fail(format!("cannot read the running binary's path: {e}")))?;
-    if !check {
+    if mode != Mode::Check {
         clear_leftovers(&exe);
     }
     let agent = agent();
     let base = std::env::var(API_ENV).unwrap_or_else(|_| API.to_string());
     let release = latest(&agent, format!("{}{LATEST}", base.trim_end_matches('/')))?;
     let installed = Version::running();
-    if check {
+    if mode == Mode::Check {
         return Ok(Report::Checked {
             installed,
             latest: release.version,
@@ -262,7 +269,7 @@ pub fn update(check: bool, force: bool) -> Result<Report, Error> {
     }
     let manager = manager_of(&exe);
     if let Some(manager) = manager
-        && !force
+        && mode != Mode::ForceInstall
     {
         return Ok(Report::Managed {
             manager,
@@ -271,6 +278,16 @@ pub fn update(check: bool, force: bool) -> Result<Report, Error> {
             path: exe,
         });
     }
+    install(&agent, &release, &exe)?;
+    Ok(Report::Replaced {
+        from: installed,
+        to: release.version,
+        path: exe,
+        manager,
+    })
+}
+
+fn install(agent: &ureq::Agent, release: &Release, exe: &Path) -> Result<(), Error> {
     let Some(target) = target() else {
         return fail(format!(
             "no release archive is published for {}; build gltree from source",
@@ -280,7 +297,7 @@ pub fn update(check: bool, force: bool) -> Result<Report, Error> {
     let name = archive_name(release.version, target);
     let sums_address = release.asset("SHA256SUMS")?;
     let archive_address = release.asset(&name)?;
-    let sums = String::from_utf8(get(&agent, sums_address, ARCHIVE_LIMIT)?)
+    let sums = String::from_utf8(get(agent, sums_address, ARCHIVE_LIMIT)?)
         .or_else(|_| fail(format!("SHA256SUMS of {} is not text", release.tag)))?;
     let Some(expected) = sum_for(&sums, &name) else {
         return fail(format!(
@@ -288,7 +305,7 @@ pub fn update(check: bool, force: bool) -> Result<Report, Error> {
             release.tag
         ));
     };
-    let archive = get(&agent, archive_address, ARCHIVE_LIMIT)?;
+    let archive = get(agent, archive_address, ARCHIVE_LIMIT)?;
     let actual = hex(&Sha256::digest(&archive));
     if actual != expected {
         return fail(format!(
@@ -299,13 +316,7 @@ pub fn update(check: bool, force: bool) -> Result<Report, Error> {
     }
     let scratch = Scratch::new()?;
     let binary = unpack(&scratch.0, &name, &archive, release.version, target)?;
-    replace(&exe, &binary)?;
-    Ok(Report::Replaced {
-        from: installed,
-        to: release.version,
-        path: exe,
-        manager,
-    })
+    replace(exe, &binary)
 }
 
 fn agent() -> ureq::Agent {
@@ -526,9 +537,12 @@ fn clear_leftovers(exe: &Path) {
     }
 }
 
+fn unchanged(exe: &Path, what: String) -> Error {
+    Error(format!("{what}; {} was left as it was", shown(exe)))
+}
+
 fn replace(exe: &Path, binary: &Path) -> Result<(), Error> {
     let staged = beside(exe, &format!(".new-{}", std::process::id()));
-    let unchanged = |what: String| Error(format!("{what}; {} was left as it was", shown(exe)));
     let written = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -538,7 +552,10 @@ fn replace(exe: &Path, binary: &Path) -> Result<(), Error> {
         .and_then(|m| std::fs::set_permissions(&staged, m.permissions()));
     if let Err(e) = written {
         let _ = std::fs::remove_file(&staged);
-        return Err(unchanged(format!("cannot write {}: {e}", shown(&staged))));
+        return Err(unchanged(
+            exe,
+            format!("cannot write {}: {e}", shown(&staged)),
+        ));
     }
     swap(exe, &staged).inspect_err(|_| {
         let _ = std::fs::remove_file(&staged);
@@ -547,13 +564,11 @@ fn replace(exe: &Path, binary: &Path) -> Result<(), Error> {
 
 #[cfg(not(windows))]
 fn swap(exe: &Path, staged: &Path) -> Result<(), Error> {
-    std::fs::rename(staged, exe).or_else(|e| {
-        fail(format!(
-            "cannot move {} over {}: {e}; {} was left as it was",
-            shown(staged),
-            shown(exe),
-            shown(exe)
-        ))
+    std::fs::rename(staged, exe).map_err(|e| {
+        unchanged(
+            exe,
+            format!("cannot move {} over {}: {e}", shown(staged), shown(exe)),
+        )
     })
 }
 

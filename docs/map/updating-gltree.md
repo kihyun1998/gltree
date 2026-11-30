@@ -15,7 +15,9 @@ binary a package manager installed back to that manager.
 
 ## Design model
 - **Dispatch**: `Command::Update` sits beside `Serve` outside `InClone` in `src/main.rs`, so it reads
-  no repo config, clone, glab login or tracker; `run` prints `update::render`'s lines.
+  no repo config, clone, glab login or tracker; `run` maps `--check` and `--force` to
+  `update::Mode` (`Check`, `Install`, `ForceInstall`; clap refuses the two flags together, so no
+  value stands for both) and prints `update::render`'s lines.
 - **Where it reads**: `GET https://api.github.com/repos/kihyun1998/gltree/releases/latest`,
   unauthenticated, with `User-Agent: gltree/<version>` (GitHub's REST API refuses a request with no
   User-Agent) and `Accept: application/vnd.github+json`. `GLTREE_GITHUB_API` (`update::API_ENV`)
@@ -27,8 +29,8 @@ binary a package manager installed back to that manager.
   as exactly three numbers; a latest that is not greater is "up to date", so an older release is
   never installed. `--check` stops after the read and touches nothing on disk.
 - **Order**: read the release; `--check` prints; not newer prints up to date; a managed binary
-  without `--force` prints the manager's command; only then is the platform checked, the
-  `SHA256SUMS` and archive fetched and the binary replaced. So a managed or up-to-date binary on an
+  without `--force` prints the manager's command; only then does `install` check the platform,
+  fetch the `SHA256SUMS` and archive and replace the binary. So a managed or up-to-date binary on an
   unsupported platform still answers without an error.
 - **Platform** (`target`): the compile-time OS and architecture mapped to the six release targets,
   Linux to the musl ones whatever the C library, Windows only for `msvc`; any other build is an
@@ -52,7 +54,8 @@ binary a package manager installed back to that manager.
   Cellar), and renaming over a link would replace the link. The new binary is copied from the
   unpacked folder into `<binary>.new-<pid>`, a file that must not exist yet, with the old file's
   permissions; the process id keeps two `update` runs on one binary from writing one file. On Unix
-  that file is renamed over the binary. On Windows a running
+  that file is renamed over the binary. A failure before anything moved, the staging write or the
+  Unix rename, ends `; <binary> was left as it was` (`unchanged`). On Windows a running
   exe can be renamed but not overwritten or deleted: the binary is renamed `<binary>.old`, the new one
   moved into place, and when that move fails the old one is renamed back. `<binary>.old` and every
   `<binary>.new-*` are removed at the start of the next `update` that is not `--check`; a run that
@@ -71,9 +74,9 @@ binary a package manager installed back to that manager.
   printed `gltree 0.9.0` and `gltree.exe.old` stayed beside it.
 
 ## Code
-- `src/update.rs — API_ENV, Version, target, archive_name, Manager, manager_of, Report, render, update, latest, get, sum_for, Scratch, unpack, replace, swap, clear_leftovers`
+- `src/update.rs — API_ENV, Version, target, archive_name, Manager, manager_of, Report, render, Mode, update, install, latest, get, sum_for, Scratch, unpack, unchanged, replace, swap, clear_leftovers`
 - `src/main.rs — Command::Update, run`
-- `tests/cli.rs — github_stand_in, release_stand_in, release_archive, binary_copy, update_with, left_beside, refuse_new_files, and the tests named update_* and a_plain_bin_folder_is_not_taken_for_cargo, a_binary_whose_replacement_cannot_be_written_is_left_as_it_was, a_staging_name_an_earlier_run_left_does_not_block_the_update`
+- `tests/cli.rs — local_server (the one local stand-in that answers, shared with serve's `stand_in_keeping`), github_stand_in, release_stand_in, release_archive, binary_copy, update_with, left_beside, refuse_new_files, and the tests named update_* and a_plain_bin_folder_is_not_taken_for_cargo, a_binary_whose_replacement_cannot_be_written_is_left_as_it_was, a_staging_name_an_earlier_run_left_does_not_block_the_update`
 
 ## Reference behaviour
 **None.**

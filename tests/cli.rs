@@ -1480,9 +1480,6 @@ fn stand_in_keeping(
     std::sync::Arc<std::sync::atomic::AtomicUsize>,
     std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 ) {
-    use std::io::{BufRead, Read, Write};
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
     let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counted = std::sync::Arc::clone(&hits);
     let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -1490,10 +1487,39 @@ fn stand_in_keeping(
     let body = serde_json::json!({"data": {"project": {"workItems": {
         "pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": nodes}}}})
     .to_string();
+    let port = local_server(move |_| {
+        move |request: Request| {
+            kept.lock().unwrap().push(request.body);
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Answer {
+                status: 200,
+                headers: vec![("Content-Type".into(), "application/json".into())],
+                body: body.clone().into(),
+            }
+        }
+    });
+    (port, hits, asked)
+}
+
+struct Request {
+    path: String,
+    body: String,
+}
+
+fn local_server<F>(answering: impl FnOnce(u16) -> F) -> u16
+where
+    F: Fn(Request) -> Answer + Send + 'static,
+{
+    use std::io::{BufRead, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let answer = answering(port);
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
             let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+            let mut first = String::new();
+            let _ = reader.read_line(&mut first);
             let mut length = 0usize;
             loop {
                 let mut line = String::new();
@@ -1508,18 +1534,24 @@ fn stand_in_keeping(
             }
             let mut sink = vec![0; length];
             let _ = reader.read_exact(&mut sink);
-            kept.lock()
-                .unwrap()
-                .push(String::from_utf8_lossy(&sink).into_owned());
-            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            let _ = write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
+            let reply = answer(Request {
+                path: first.split(' ').nth(1).unwrap_or("").to_string(),
+                body: String::from_utf8_lossy(&sink).into_owned(),
+            });
+            let mut head = format!(
+                "HTTP/1.1 {} X\r\nContent-Length: {}\r\nConnection: close\r\n",
+                reply.status,
+                reply.body.len()
             );
+            for (k, v) in &reply.headers {
+                head.push_str(&format!("{k}: {v}\r\n"));
+            }
+            head.push_str("\r\n");
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(&reply.body);
         }
     });
-    (port, hits, asked)
+    port
 }
 
 fn read_repos(base: &str) -> serde_json::Value {
@@ -1925,6 +1957,7 @@ fn sha256_of(bytes: &[u8]) -> String {
         .collect()
 }
 
+#[derive(Clone)]
 struct Answer {
     status: u16,
     headers: Vec<(String, String)>,
@@ -1942,41 +1975,19 @@ fn ok(body: impl Into<Vec<u8>>) -> Answer {
 fn github_stand_in(
     routes: impl FnOnce(u16) -> Vec<(String, Answer)>,
 ) -> (u16, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
-    use std::io::{BufRead, Write};
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let routes = routes(port);
     let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let kept = std::sync::Arc::clone(&asked);
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
-            let mut first = String::new();
-            let _ = reader.read_line(&mut first);
-            loop {
-                let mut line = String::new();
-                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
-                    break;
-                }
+    let port = local_server(move |port| {
+        let routes = routes(port);
+        move |request: Request| {
+            kept.lock().unwrap().push(request.path.clone());
+            match routes.iter().find(|(p, _)| *p == request.path) {
+                Some((_, a)) => a.clone(),
+                None => Answer {
+                    status: 404,
+                    ..ok("not found")
+                },
             }
-            let path = first.split(' ').nth(1).unwrap_or("").to_string();
-            kept.lock().unwrap().push(path.clone());
-            let missing = ok("not found");
-            let (status, answer) = match routes.iter().find(|(p, _)| *p == path) {
-                Some((_, a)) => (a.status, a),
-                None => (404, &missing),
-            };
-            let mut head = format!(
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n",
-                answer.body.len()
-            );
-            for (k, v) in &answer.headers {
-                head.push_str(&format!("{k}: {v}\r\n"));
-            }
-            head.push_str("\r\n");
-            let _ = stream.write_all(head.as_bytes());
-            let _ = stream.write_all(&answer.body);
         }
     });
     (port, asked)

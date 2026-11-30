@@ -1138,7 +1138,14 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
             snapshot,
         } => serve_command(list, port, snapshot),
         Command::Update { check, force } => {
-            let report = update::update(check, force)?;
+            let mode = if check {
+                update::Mode::Check
+            } else if force {
+                update::Mode::ForceInstall
+            } else {
+                update::Mode::Install
+            };
+            let report = update::update(mode)?;
             let mut out = std::io::stdout().lock();
             for line in update::render(&report) {
                 writeln!(out, "{line}")?;
