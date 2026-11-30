@@ -97,10 +97,13 @@ binary a package manager installed back to that manager.
   checked by reading; the tests reach the failure before anything moves (a folder that refuses new
   files: an `icacls` deny on Windows, mode 555 on Unix, which a root account would not be held to),
   not this one.
-- The Unix path (`swap` under `cfg(not(windows))`, the permission copy kept by the rename) is
-  compiled and tested only by the release gate on Ubuntu, not by a local run on Windows; a Linux check here stops in the vendored
-  OpenSSL build (perl's `Locale::Maketext::Simple` missing, 2026-11-25). Homebrew's link resolution
-  on macOS is not measured.
+- The Unix path (`swap` under `cfg(not(windows))`, the permission copy kept by the rename) is not
+  compiled by a local run on Windows. WSL Ubuntu-24.04 runs it: `cargo clippy --all-targets -- -D
+  warnings` and `cargo test` passed there on 2026-11-30 (#49), perl's `Locale::Maketext::Simple`,
+  whose absence stopped the vendored OpenSSL build on 2026-11-25, being present; cargo sits in
+  `~/.cargo/bin`, which `bash -lc` does not put on `PATH` there. No test reaches a failed rename on
+  Unix, since the tests' write failure comes first: the "left as it was" text of that rename is checked
+  only by a mutant (#49). Homebrew's link resolution on macOS is not measured.
 - Two `update` runs at once are reasoned about, not tested: no test orders two processes' writes
   and renames.
 - A Scoop install outside a folder named `apps/gltree`, or a cargo root without `.crates.toml`, reads
