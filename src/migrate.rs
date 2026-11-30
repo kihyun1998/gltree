@@ -270,7 +270,7 @@ pub fn apply(tracker: &dyn Tracker, plan: &Plan) -> Result<(), Error> {
     for (i, c) in plan.changes.iter().enumerate() {
         tracker.set_desc(c.iid, &c.after).map_err(|e| {
             Error::Unfinished(format!(
-                "{i} of {} items written, then #{} failed ({e}); run migrate --apply again",
+                "{i} of {} items written, then #{} failed ({e}); fix what it names, then run migrate --apply again",
                 plan.changes.len(),
                 c.iid
             ))
@@ -279,7 +279,7 @@ pub fn apply(tracker: &dyn Tracker, plan: &Plan) -> Result<(), Error> {
     for (i, &(a, b)) in plan.links.iter().enumerate() {
         tracker.add_link(a, b).map_err(|e| {
             Error::Unfinished(format!(
-                "every item written and {i} of {} links made, then #{a} and #{b} failed ({e}); run migrate --apply again",
+                "every item written and {i} of {} links made, then #{a} and #{b} failed ({e}); fix what it names, then run migrate --apply again",
                 plan.links.len()
             ))
         })?;
@@ -499,5 +499,22 @@ mod tests {
         t.fail_links.set(true);
         let e = apply(&t, &p).unwrap_err().to_string();
         assert!(e.contains("0 of 1 links") && e.contains("again"), "{e}");
+    }
+
+    #[test]
+    fn a_refused_write_says_to_fix_what_it_names_before_applying_again() {
+        let items = tracker();
+        let p = plan(&items, &words(), &["marker".into()]).unwrap();
+        let t = crate::tracker::FakeTracker::new(items);
+        t.fail_descs.set(Some(1));
+        let e = apply(&t, &p).unwrap_err().to_string();
+        assert!(e.starts_with("1 of 4 items written, then #2 failed"), "{e}");
+        assert!(
+            e.ends_with("fix what it names, then run migrate --apply again"),
+            "{e}"
+        );
+        let again = plan(&t.all_items().unwrap(), &words(), &["marker".into()]).unwrap();
+        let e = apply(&t, &again).unwrap_err().to_string();
+        assert!(e.starts_with("0 of 3 items written, then #2 failed"), "{e}");
     }
 }
