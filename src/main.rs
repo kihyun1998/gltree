@@ -854,7 +854,7 @@ Output:
 ",
             reads_the_whole_tracker!(),
             reads_the_config!(),
-            exit_status!()
+            exit_status_of_a_write!()
         )
     )]
     Sync {

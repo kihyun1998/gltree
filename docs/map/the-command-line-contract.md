@@ -49,7 +49,8 @@ implementation, which is why its output is what callers read; it does not decide
   `reads_the_config`, `exit_status`, `exit_status_of_a_write`), since `concat!` takes literals
   only; `check`, `serve` and `update` state their own exit status, and a few command-specific lines sit beside
   the macros. `exit_status_of_a_write` goes on the commands that return `Error::Unfinished`
-  (`new`, `edit`, `move`, `migrate`), not on `sync`, whose failed write is a plain error.
+  (`new`, `edit`, `move`, `sync`, `migrate`); `sync` returns it only without a number, the one
+  form that writes more than one item (#36).
   clap here has no `wrap_help` feature, so every rendered help line but an example is kept within
   80 columns by hand. The help says "item", as GLOSSARY.md does, and glosses header, family, state
   policy and `[extra]` where a command's help uses them. `bin_name = "gltree"` keeps the usage line

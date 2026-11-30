@@ -25,7 +25,8 @@ pub enum Error {
     NotFound(u64),
     /// gltree will not do it, before touching the tracker: the reason says why.
     Refused(String),
-    /// An item was created but a step after it failed; the message says what is left to do.
+    /// A write stopped part way: an item was created, or some items were written, and a step after
+    /// it failed; the message says what was done and what is left to do.
     Unfinished(String),
 }
 

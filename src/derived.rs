@@ -96,7 +96,9 @@ pub fn sync_one(
     write(tracker, extra_keys, &at.item, &e, dry_run)
 }
 
-/// Rewrites every item's derived lists from one read of the whole tracker.
+/// Rewrites every item's derived lists from one read of the whole tracker. An error after an
+/// item was written is `Error::Unfinished`, naming the items written and the one that failed;
+/// an error before any write is returned as it is.
 pub fn sync_all(
     tracker: &dyn Tracker,
     extra_keys: &[String],
@@ -107,9 +109,23 @@ pub fn sync_all(
     let mut sorted: Vec<&Item> = items.iter().collect();
     sorted.sort_by_key(|it| it.iid);
     let mut out = Vec::new();
+    let mut written: Vec<String> = Vec::new();
     for it in sorted {
         let e = expected(it.iid, naming.get(&it.iid).into_iter().flatten().copied());
-        out.extend(write(tracker, extra_keys, it, &e, dry_run)?);
+        let found = write(tracker, extra_keys, it, &e, dry_run).map_err(|err| {
+            if written.is_empty() {
+                return err;
+            }
+            Error::Unfinished(format!(
+                "{} written, then #{} failed ({err}); fix what it names, then run gltree sync again",
+                written.join(", "),
+                it.iid
+            ))
+        })?;
+        if !found.is_empty() && !dry_run {
+            written.push(format!("#{}", it.iid));
+        }
+        out.extend(found);
     }
     Ok(out)
 }
@@ -331,6 +347,60 @@ mod tests {
         let e = sync_one(&t, &[], 1, false).unwrap_err().to_string();
         assert!(e.contains("parnet") && e.contains("fix it first"), "{e}");
         assert!(t.writes.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_write_failing_after_others_names_what_was_written() {
+        let t = FakeTracker::new(bare());
+        t.fail_descs.set(Some(1));
+        let e = sync_all(&t, &[], false).unwrap_err();
+        let m = e.to_string();
+        assert!(matches!(e, Error::Unfinished(_)), "{m}");
+        assert_eq!(
+            m,
+            "#1 written, then #4 failed (the server refused: edit refused); fix what it names, then run gltree sync again"
+        );
+        assert_eq!(*t.writes.borrow(), ["desc #1"]);
+    }
+
+    #[test]
+    fn a_failure_before_any_write_stays_the_plain_error() {
+        let t = FakeTracker::new(bare());
+        t.fail_descs.set(Some(0));
+        let e = sync_all(&t, &[], false).unwrap_err();
+        assert!(matches!(e, Error::Server(_)), "{e}");
+
+        let mut items = bare();
+        items[0].desc = "+++\nparnet = 2\n+++\n".into();
+        let t = FakeTracker::new(items);
+        let e = sync_all(&t, &[], false).unwrap_err();
+        assert!(matches!(e, Error::Refused(_)), "{e}");
+        assert!(t.writes.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_header_refused_after_writes_names_what_was_written() {
+        let mut items = bare();
+        items.push(item(5, "+++\nparnet = 2\n+++\n", &[]));
+        let t = FakeTracker::new(items);
+        let e = sync_all(&t, &[], false).unwrap_err();
+        let m = e.to_string();
+        assert!(matches!(e, Error::Unfinished(_)), "{m}");
+        assert!(
+            m.starts_with("#1, #4 written, then #5 failed (#5's header is out of form (")
+                && m.ends_with("; fix it first); fix what it names, then run gltree sync again"),
+            "{m}"
+        );
+        assert_eq!(*t.writes.borrow(), ["desc #1", "desc #4"]);
+
+        let mut items = bare();
+        items.push(item(5, "+++\nparnet = 2\n+++\n", &[]));
+        let t = FakeTracker::new(items);
+        let e = sync_all(&t, &[], true).unwrap_err();
+        assert!(
+            matches!(e, Error::Refused(_)),
+            "a dry run wrote nothing: {e}"
+        );
     }
 
     #[test]

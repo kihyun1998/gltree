@@ -25,6 +25,14 @@ holds, and written back by `gltree sync`.
 - **Only items that change are written**, through `with_header`, so the truth, `[notes]`, `[extra]`
   and the body stay; a second run writes nothing. A header out of form is refused, since rewriting it
   would drop what it cannot read. Source: `derived::write`.
+- **`sync` with no item that stops after a write is `Error::Unfinished`** (#36): any error once an
+  item is written, a failed write or a header refused further on, names the items written, the item
+  that failed with its reason, and to fix what it names, then run `gltree sync` again (exit 2): a
+  second run alone does not finish it where the failure is a refused header or a lasting server
+  refusal, since the items already right are not written again and the run stops at the same item.
+  An error before the first write is returned as it is. `sync N` writes N alone and `--dry-run` writes
+  nothing, so neither can stop part way. `--json` prints nothing on a failure; the message goes to
+  stderr. Source: `sync_all`.
 - `sync` without `--dry-run` needs the repo config; `--dry-run` does not (`main`, `Command::Sync`).
 - Measured on a real tracker's snapshot with parents turned into headers: `check` reported one
   `derived` per parent; an in-memory sync wrote those, and a second sync wrote nothing
