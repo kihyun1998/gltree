@@ -24,3 +24,7 @@ This repository is public. Commits, issues, comments, docs, code, tests and fixt
 ## Map
 
 The territory map is [docs/map/README.md](docs/map/README.md). Before designing a change, open the territory that holds the code and follow its blast radius and invariants. After the change lands, bring back in line the notes it made false. When a fix reveals a fact, ask whether it holds at every site that shares the same assumption; if it does, the fix lands with an invariant note.
+
+## Stand-ins
+
+stand-ins: WSL Ubuntu-24.04 — measures the `cfg(not(windows))` code a Windows run does not compile (build, clippy, tests); cannot reach macOS; `wsl -d Ubuntu-24.04 -- bash -c 'cd <the clone, under /mnt> && CARGO_TARGET_DIR=<a folder outside the clone> ~/.cargo/bin/cargo test --locked'` (the clone's `target/` holds the Windows build; a cold build took 16.6 min on 2026-11-30); headless
