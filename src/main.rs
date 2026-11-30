@@ -140,8 +140,9 @@ enum Command {
 prints the page's address at once and serves the page until Ctrl+C. The
 whole tracker is read in the background; until that first read is done, the
 page says it is reading. On the left are the families (a root and everything
-under it), as `gltree tree` picks them, the finished ones behind a toggle,
-each with its progress and badges; on the right is the selected family's
+under it), to do or finished, singles (a root with no children) or the rest,
+as two rows of buttons choose, each with its progress and badges, in an
+order the page names; on the right is the selected family's
 tree, read fresh, every item linked to its page on the server. The refresh
 button reads the whole tracker again. It writes nothing to the tracker.
 
@@ -366,9 +367,10 @@ is closed is left out unless --all.",
 
 Output:
   Text, one item per line, each indented under its parent. --json prints
-  {\"version\": 4, \"roots\": [node]}, where a node is {number, title, state,
-  url, labels, extra, closed, total, blocked_by_open, related, from, blocks,
-  children}.
+  {\"version\": 5, \"roots\": [node]}, where a node is {number, title, state,
+  closed_at, url, labels, extra, closed, total, blocked_by_open, related,
+  from, blocks, children}; closed_at is null for an open item and for one
+  whose closing time the source did not record.
 
 ",
             requires_clone!(),
@@ -394,7 +396,7 @@ Output:
 of the server"
         )]
         snapshot: Option<PathBuf>,
-        /// Print JSON (version 4) instead of text
+        /// Print JSON (version 5) instead of text
         #[arg(long)]
         json: bool,
     },

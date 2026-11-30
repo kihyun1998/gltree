@@ -103,9 +103,11 @@ gltree tree 12 --snapshot tracker.json --json   # the same tree as JSON
 ```
 
 Each node shows its state, `closed/total` of its descendants when it has any, and
-`blocked by #B` while a blocker is open. `--json` prints `{"version": 4, "roots": [node]}`, where a
-node is `{number, title, state, url, labels, extra, closed, total, blocked_by_open, related, from, blocks,
-children}`. `url` is `null` when the source did not record it (an older snapshot), and `extra` holds the
+`blocked by #B` while a blocker is open. `--json` prints `{"version": 5, "roots": [node]}`, where a
+node is `{number, title, state, closed_at, url, labels, extra, closed, total, blocked_by_open, related, from, blocks,
+children}`. `closed_at` is when the item was closed, as the server's UTC timestamp: `null` for an open
+item, and for a closed one whose time the source did not record (a snapshot taken before gltree kept
+it), so read `state` to tell the two apart. `url` is `null` when the source did not record it (an older snapshot), and `extra` holds the
 header's `[extra]` values, as `roots --json` gives them. `related`, `from` (a number or `null`) and
 `blocks` are the header's own values, as written; a header out of form gives `[]`, `null` and `[]`.
 
@@ -306,13 +308,21 @@ families and the time it took, or why it failed. A first read that fails leaves 
 the page shows why, and the refresh button reads again. What can be checked without the network is
 checked before the address is printed, and a failure there stops with exit status 2: the repo
 list, the repo config, the port, and for the server git's `origin`, the glab login and the CA certificate, or for
-`--snapshot` that the file opens and is not a directory. On the left are the families, as `gltree tree` with no number picks
-them (the finished ones behind a toggle), newest (highest number) first, each with its title, a
-progress bar, how many items are left and its badges. Right below each family come its sub-families,
+`--snapshot` that the file opens and is not a directory. On the left are the roots, each with its title, a
+progress bar, how many items are left and its badges, and the date a closed one was closed. Two rows of
+buttons above them choose which: **To do** (a family with an open item) or **Finished** (a family whose
+every item is closed, the rule `gltree tree` uses to leave one out), and **Single** (a root with no
+children), **Family** (a root with children) or **All**. Each button shows how many roots it holds; the
+kind buttons count within the state chosen. The page opens on To do · All, and keeps the choice through
+a refresh and a tab switch; a reload starts from To do · All again. The order is fixed and named under
+the buttons: To do by fewest items left, then newest (highest number) first; Finished by when the root
+was closed, most recent first, a root whose closing time is not recorded last. The arrow keys move between the
+buttons of a row and choose. Right below each family come its sub-families,
 the items under it that have children of their own, in tree order and indented by depth, each as
 `↳` and its title, `#X · N children`, a progress bar and how many are left; a finished one shows
-only while "Finished families" is on. Every count above the list spans every family,
-finished ones included. On the right is the selected family's tree, read fresh when it is selected,
+only under a finished root, so one under a root with work left is not listed and is reached through
+that root's tree on the right, by its `▸ N` button. The counts in the hero above span every family,
+finished ones included; a kind button counts within the state chosen. On the right is the selected family's tree, read fresh when it is selected,
 children in ascending order, every row ending in a `›`: a click opens the item in the detail pane
 (below), and a click with Ctrl, Cmd or Shift, or with the middle button, opens its page on the server
 in a new tab. Each item shows at most three labels and a `+k` chip naming the rest, and `blocks #N`
@@ -332,8 +342,9 @@ box gathers the open blockers (Blocked by), `blocks`, `from` (From) and `related
 and every item under it, in that order: each row shows the target's mark, number and title, `#S →` when the relation
 is item S's rather than the shown item's, and `in #R` when the target is in family R; each group shows five
 rows and folds the rest behind `N more`, and a family with none has no box. Choosing a row goes to
-the target: it selects the target's family, turning "Finished families" on when that family is
-hidden, unfolds the fold that hides it, and marks it briefly.
+the target: it selects the target's family, switching the list to that family's state, and to All
+when the kind chosen does not hold it, unfolds the fold that hides it, and marks it briefly. A search
+result goes the same way.
 
 The search box in the top bar ("Search # or title") finds any item of the repo shown, children
 included, in the last full read. A number, with or without `#`, lists that item first and then up to
@@ -378,21 +389,21 @@ keeps taking its tracker from the clone it runs in.
 
 The page reads a small JSON API:
 
-- `GET /api/repos`: `{"version": 4, "repos": [{"name", "state", "error", "read_at", "families",
+- `GET /api/repos`: `{"version": 5, "repos": [{"name", "state", "error", "read_at", "families",
   "open"}]}`, the registered repos in the order they were registered; `families` and `open` count
   the families and open items of the last full read that succeeded, `null` until one has. With no
   repo registered, or with `--snapshot`, `repos` is empty.
-- `GET /api/families`: `{"version": 4, "repo", "state", "error", "read_at", "badges", "tree"}`. `repo`
+- `GET /api/families`: `{"version": 5, "repo", "state", "error", "read_at", "badges", "tree"}`. `repo`
   is the repo's name, `null` with no repo registered. `state` is
   `reading` while a full read runs, `ready` when the last one succeeded and `failed` when it failed,
   with `error` saying why (`null` otherwise). `tree` is the last full read that succeeded, as
-  `gltree tree --all --json` (version 4) gives it, and `read_at` its UTC time; both are `null` until
+  `gltree tree --all --json` (version 5) gives it, and `read_at` its UTC time; both are `null` until
   one has. `badges` is the repo config's list.
 - `POST /api/refresh`: reads the whole tracker again and answers the same shape. While a read runs it
   answers that shape at once, `state` `reading`, and starts nothing.
 - `GET /api/tree/N`: N's tree as `gltree tree N --json` gives it, read fresh; 404 for a number the
   tracker does not hold.
-- `GET /api/item/N`: item N read fresh, `{"version": 4, "number", "title", "state", "labels", "url",
+- `GET /api/item/N`: item N read fresh, `{"version": 5, "number", "title", "state", "labels", "url",
   "body", "body_html", "comments": [{"author", "created_at", "internal", "body", "body_html"}]}`.
   `body` and each comment's `body` are the Markdown; `body_html` is the HTML GitLab renders for it,
   `null` from a snapshot. `comments` is `null` when a snapshot did not record them. 404 for a number
@@ -402,7 +413,7 @@ With repos registered, `/api/families`, `/api/refresh`, `/api/tree/N` and `/api/
 `?repo=NAME`, compared as sent: without it they answer 400, and 404 for a name not registered. With
 none registered they take no `repo` and answer 404 to one.
 
-An error answers `{"version": 4, "error"}`: 404 for an unknown path or number, 405 (with
+An error answers `{"version": 5, "error"}`: 404 for an unknown path or number, 405 (with
 `Allow`) for a known path asked with another method, 400 and 413 for a request it cannot read or a
 body it does not take, 502 when the tracker could not be read. The server answers only requests
 addressed to `127.0.0.1` or `localhost` at its port (403 otherwise), and the API only its own page:

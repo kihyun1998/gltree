@@ -121,7 +121,7 @@ reasons below.
   `no-referrer` and a CSP allowing only the page's inline script and style and `connect-src 'self'`.
   `/api/repos` is under `/api/`, so the same checks hold for it, and a repo name is never a path:
   the server looks it up among the registered names and opens only the clone path the list holds.
-- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 4 (3 before #47, 2 before #45) —
+- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 5 (4 before #51, 3 before #47, 2 before #45) —
   `{version, repos: [{name, state, error, read_at, families, open}]}`, `{version, repo, state, error,
   read_at, badges, tree}`, `/api/item/N`'s `{version, number, title, state, labels, url, body, body_html,
   comments: [{author, created_at, internal, body, body_html}]}` and `{version, error}`; `/api/item/N`
@@ -142,19 +142,19 @@ reasons below.
   the printed address says which.
 - **The page** (`src/serve.html`, `include_str!` into `PAGE`): hand-written HTML, CSS and JS, no
   framework, no build step, and no outside address in it (a unit test refuses `://`). Its layout
-  follows the Split prototype the maintainer chose (2026-11-19). It applies the finished-family
-  toggle itself with `tree`'s rule — a root closed with `closed == total` — and computes badges
+  follows the Split prototype the maintainer chose (2026-11-19). It applies the state
+  axis itself with `tree`'s rule — a root closed with `closed == total` — and computes badges
   and counts from `labels`, `extra` and the config's `badges`. Every hero number (families, open
   items, each badge's `missing`) spans all families, finished ones included: `missing` only ever
-  marks a closed root, which the toggle would mostly hide, and no two of its numbers count different
-  sets (maintainer, 2026-11-19). "None" and "Nothing left to do" are what an empty list and its detail
+  marks a closed root, which To do mostly leaves out, and no two of its numbers count different
+  sets (maintainer, 2026-11-19). "None" and "Nothing left to do" (or "Nothing in this view", below) are what an empty list and its detail
   say.
 - **What the page shows** (issue #41: the maintainer picked variant A of three, run on a real
   tracker of about 630 families and 2,800 items, 2026-11-23). A mark tells three states apart, the
   same in the list, the detail head and the tree (`mark`): to do, an open item with no open blocker,
   is a hollow ring in `--accent`; blocked, open with an open blocker, a ring in `--warn` with a
-  bar; done a filled check in `--done`, its title in `--sub`. The family list runs by number, highest first, since the newest family is the
-  one usually wanted; children inside a family keep `tree`'s ascending order, the order the work was
+  bar; done a filled check in `--done`, its title in `--sub`. The family list's order is its state's (below; #41 had it by number, highest first);
+  children inside a family keep `tree`'s ascending order, the order the work was
   split in, which follows `blocked by` (maintainer, #41). A list row is the mark, the title clamped to
   two lines, the number, a progress bar of `pct`, the blockers, and `N left` in `--accent`, or
   `done` when nothing is left, beside the badge chips. `left` is the open descendants, or the family
@@ -165,6 +165,27 @@ reasons below.
   (`bks`, the item's `blocks` as the tree JSON carries it). On that tracker
   labels per item ran to 12 and titles to 149 characters, and the one-line row let labels take the
   title's width and run past the card. The detail head shows the family's own labels in full.
+- **Two axes over the root list** (#51: the maintainer picked variant D of four, run on two real
+  self-hosted trackers of 632 and 261 roots, 2026-11-30). Above the list, in its column (`head`,
+  `.lhead`), two radio groups choose which roots it lists: state, To do (not `finished`) or Finished,
+  and kind, Single (a root with no children), Family (a root with children) or All (`AXES`,
+  `inState`, `inKind`, `pick`). Each button shows its count: a state's over every kind, as the
+  prototype counted them, and a kind's within the chosen state (`lhead`). The defaults are To do · All;
+  the choice is page state (`fState`, `fKind`) that a refresh and a tab switch keep and a reload
+  starts again (maintainer). The order is fixed per state, with no menu, and named in words under the
+  buttons (`ORDER`, `#order`, an `aria-live` region): To do by `left`, fewest first, then newest
+  (highest number); Finished by the root's `closed_at`, most recent first, then newest. A finished root
+  whose `closed_at` is not recorded sorts after every dated one and the words add how many (worker's
+  judgement, 2026-11-30: no date is made up for it, [not-recorded-is-not-none](not-recorded-is-not-none.md)).
+  On the larger tracker 33 of 40 roots to do were singles, which is why the kind axis was asked for (the
+  issue's Decided design). A closed root's row shows `closed` and its date in the browser's locale, as
+  prototype D did (`closedOn`). Each group follows the WAI-ARIA radio group pattern: one Tab stop, the
+  checked radio (`tabIndex` 0, the rest -1); the arrow keys move and choose, wrapping, and Home and End
+  go to the ends (`arrow`); a click or Space chooses (`axis`). The checked radio is `--ink` on
+  `--surface`, so it reads in both themes. An empty view says "None" in the list, and the detail
+  "Nothing left to do" under To do · All and "Nothing in this view" otherwise. A go-to into a root
+  outside the view (a search result, a relations row) switches to that root's state, and to All when its
+  kind is not the one chosen (`land`). The "Finished families" switch went with this.
 - **Done items fold** (#41). Under each parent, the root included, the children whose whole subtree
   is closed (`finished`, the page's copy of the one rule) fold into one `✓ N done — show` row, N counting those children, placed where
   the first of them stood (`branch`). Clicking it unfolds that parent's done children with their
@@ -201,8 +222,8 @@ reasons below.
   its number alone and is not a button (worker's judgement, 2026-11-24: there is nothing to go to).
   Each group shows its first 5 rows and a `N more` button that shows the rest (`relMore`, emptied
   with `unfolded` when the family changes); it moves focus to the first row it revealed, as an
-  unfold does. Choosing a row goes to the target (`jump`): another family is selected, with "Finished
-  families" turned on first when that family is finished and hidden, and its folds reset as any new
+  unfold does. Choosing a row goes to the target (`jump`): another family is selected, with the list switched to
+  that family's state first, and to All when the kind chosen does not hold it (#51), and its folds reset as any new
   selection's are (`reset`). A target outside the zoomed item's subtree zooms out first (`land`,
   `inZoom`; worker's judgement, 2026-11-26: the zoomed tree does not hold it, so the go-to would
   lead nowhere). The target stays the page's aim (`aim`) until a family row is clicked,
@@ -266,9 +287,13 @@ reasons below.
   self-hosted tracker, 2026-11-25). A sub-family is an item that is not a root and has at least one
   child. Each root's row in the list is followed by its sub-families in tree order, depth first
   (`subs`, `sub`): a button indented 18 px per level below the root, its mark, `↳` and the title,
-  `#X · N children`, its progress bar and `N left` or `done`. A finished sub-family follows the
-  finished-family toggle ([one rule for a finished family](one-rule-for-a-finished-family.md)): hidden
-  while it is off, and every sub-family of a hidden family goes with it. The list stays one flat
+  `#X · N children`, its progress bar and `N left` or `done`. A sub-family is listed in its
+  root's state ([one rule for a finished family](one-rule-for-a-finished-family.md), `inState`): every
+  one under a finished root, under Finished; under a root with work left, under To do, only those not
+  finished. So a finished sub-family under a root with work left is listed in no view, and is reached
+  through the root's tree by its `▸ N` chip (maintainer, 2026-12-01, at #51's check: the rule variant D
+  showed; the "Finished families" switch had listed it under its root). Every sub-family of a root out
+  of the view goes with it. The list stays one flat
   list with no folding of its own (issue #50, story 23); the prototype saw at most 4 sub-families in
   a repo and the issue estimates 30, unmeasured. Zoom is one piece of page state, `zoom`, the root
   and the item zoomed into or `null`, and zooming to the root itself clears it (`zoomTo`).
@@ -360,7 +385,7 @@ reasons below.
   refresh that selects another family starts it at its top.
   The selected row is brought into view inside the list, nearest edge and with no motion (`into`, from
   `moveHl`), whenever the list is drawn or the selection moves: a refresh draws the list again at its
-  top, and the toggle can leave the selected row outside the part shown; a row that keeps focus
+  top, and a change of state or kind can leave the selected row outside the part shown; a row that keeps focus
   through a refresh is brought into view after it (*Focus survives a redraw*, below). A resize moves the
   highlight only, so it does not take the list away from where the reader scrolled it. A row reached by
   Tab is brought into view by the browser's own focus scrolling. Only desktop full-screen windows were
@@ -396,14 +421,15 @@ reasons below.
 - **What each act draws** (maintainer, 2026-11-19: selecting a family must not stutter; a detail
   drawn a second time when the walk's tree arrives plays its entrance and ring again). The first read
   and a refresh draw the whole page (`paint`): the hero counts up, and the list and the detail fade in.
-  The finished-family toggle (`relist`) sets both switches' state in place (`sync`); the switches
-  sit in the top bar, which no act draws again, so a switch operated by keyboard keeps focus.
+  A change of state or kind (`relist`) sets the radios' state, their counts and the order words in
+  place (`sync`, `lhead`), so a radio operated by keyboard keeps focus; the "Show done items" switch
+  sits in the top bar, which no act draws again.
   `relist` crossfades the list rows when their markup changed; the
-  hero counts every family, so the toggle does not change it, and the highlight stays the same element and
+  hero counts every family, so a change of state or kind does not change it, and the highlight stays the same element and
   moves to the selected row. A selected family that stays in the list keeps its detail as it is, a
   stale note included, and is not read again. A list that drops it selects its first family and
   crossfades the detail as `choose` does; a list left empty crossfades the detail to
-  "Nothing left to do". A toggle whose rows come out the same changes nothing.
+  its empty line. A change whose rows come out the same changes nothing.
   Selecting a family moves the highlight and crossfades the detail, its ring filling once (`choose`).
   The tree `/api/tree/N` brings replaces the detail's contents in place (`draw`), keeping the detail
   element, so a fade-in still running carries on uninterrupted and the new ring starts from the offset
@@ -420,7 +446,7 @@ reasons below.
   its item number (`data-n`), a fold row by its parent's number (`data-u`), a zoom chip by its item
   number (`data-z`), a path button by its item number (`data-p`), a relations-box row by its group,
   source and target (`data-j`), an issue-view relations row by its group and target (`data-ik`), a
-  group's `N more` by its group (`data-g`), "Open in GitLab" and "View issue" by their class, the issue view's "← Back" (`#vb`) and the detail itself by their id. Keys
+  group's `N more` by its group (`data-g`), "Open in GitLab" and "View issue" by their class, the issue view's "← Back" (`#vb`), a state or kind radio (`state-todo`, `kind-all`, …; `paint` draws the list head again) and the detail itself by their id. Keys
   are compared as strings against `dataset`, never put into a selector, so a number the tracker
   sends cannot change what is looked up; the search covers only `#rows` and `#det`, which a fading
   ghost no longer carries as its id. Where the counterpart is gone, focus goes to a fallback (worker's
@@ -437,9 +463,9 @@ reasons below.
   family row focused this way is brought into the list's view as the highlight's row is (`into`),
   since a rebuilt list starts at the selected row and the focused one may be elsewhere. Focus outside
   what is redrawn (the top bar, or nothing) is left alone, so a redraw never takes focus. Focusing
-  adds no motion. Choosing a family, which crossfades the detail (`choose`), and the finished-family
-  toggle, which crossfades the rows (`relist`), keep no focus of their own: each is started from the
-  list or the top bar, outside what it replaces, as long as the activation puts focus on what was
+  adds no motion. Choosing a family, which crossfades the detail (`choose`), and a change of state or
+  kind, which crossfades the rows (`relist`), keep no focus of their own: each is started from the
+  list or its head, outside what it replaces, as long as the activation puts focus on what was
   activated, as a click does in Chromium and the keyboard does everywhere. An activation that leaves
   focus where it was (a screen reader's browse mode, a click in Safari) can leave it on a detail or
   a row these acts replace, and then it is lost; present since the page landed (#37's lens review,
@@ -491,8 +517,8 @@ reasons below.
 
 ## Cross-cutting invariants
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — the badges read every label, or the read fails.
-- [One rule for a finished family](one-rule-for-a-finished-family.md) — the page's `finished` is a copy of `tree::with_open_work`.
-- [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing`.
+- [One rule for a finished family](one-rule-for-a-finished-family.md) — the page's `finished` is a copy of `tree::with_open_work`, and the state axis reads it.
+- [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing`; a finished root without `closed_at` sorts last under Finished, counted in the order words.
 
 ## Blast radius
 - [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `finished` in `src/serve.html` too.
@@ -581,6 +607,23 @@ reasons below.
   closed, and focus kept on the title when the walk renames the root; each seen failing with
   `reveal` left out of `draw`, then of `choose`, and with the title dropped from `hold`. The reduced-motion rule was read,
   not run: the box adds no transition or animation.
+- #51's two axes were checked in headless Edge over CDP at 1440×900 with a stubbed `fetch` serving
+  three repos of made-up roots (2026-11-30): singles and families in both states, a closed root with an
+  open child, an open root whose children are all closed, a finished root with no `closed_at` numbered
+  above the dated ones, a finished and an unfinished sub-family, a relation into a finished family, an
+  HTML title, a repo of two singles and an empty one. 35 checks: no "Finished families" switch; the
+  defaults, counts, roving `tabIndex` and order words; each radio's accessible name, label and count
+  apart ("To do 6", read from Chromium's accessibility tree; it read "To do6" before #51's check); both orders, the root with no date last and
+  counted; the closing date on a row; sub-families per state; each of the six views; the arrows, their
+  wrap, Home, End, Space and one Tab stop per group; a refresh keeping the choice and focus on a radio;
+  a tab switch keeping the choice; both empty lines; a search result into a finished family switching
+  to Finished · All, one into a to-do single keeping Single, and one under a finished family; a
+  relations go-to; no transition under reduced motion; the checked radio's colours in dark; no page
+  scroll. 18 mutations of the new code each failed the checks named for them. Against the real binary
+  serving two real self-hosted trackers with its CSP (2026-12-01), each of the six views listed exactly
+  the roots its rule picks, in its order, under the count its button showed, with no console message,
+  and a screenshot of each was looked at. Enter on a radio was not checked: CDP's key event did not
+  activate the button, and the radio pattern does not ask for it. The harness is not committed.
 - Two `/api/families` chains can run at once: a refresh clicked before the page's first `/api/families` answers is accepted, and when the server is still reading both answers are `reading` and each schedules its own `load`. The second `ready` turns "Up to date" back to "Refresh" and paints again, which reads the selected family's tree once more. Shown in a harness that holds answers (#30's review, 2026-11-23); the window is the first request's round trip, a few ms on localhost. Present since the page landed; closing it (the first `load` marking the button busy) was left open by the maintainer (2026-11-23).
 - That `App::start` marks the read before its thread runs is not tested: the race it closes needs
   the thread scheduled late, which a test cannot arrange without a seam (2026-11-23).

@@ -41,9 +41,9 @@ the walk this adapter serves, not the adapter.
   Source: `glab_config_paths`, `read_glab_config`, `login`.
 - **Reads** are GraphQL. `level` writes the item numbers into the query text (`iids:["3","12"]`), at
   most `LEVEL_BATCH` = 100 per request with `linkedItems(first:100)` each; an overflow of linked items
-  is an error, since a short tree would look complete. It asks `webUrl` and labels for each item and
-  each linked item, so a walked tree carries them as a snapshot's does (#26); `brief` reads both, for
-  `level` and `all_items` alike. `level` is one query for every caller: the walk, `live_tree`'s
+  is an error, since a short tree would look complete. It asks `webUrl`, `closedAt` and labels for each item and
+  each linked item, so a walked tree carries them as a snapshot's does (#26; `closedAt` #51); `brief` reads all three, for
+  `level`, `all_items` and the one-item reads alike. `level` is one query for every caller: the walk, `live_tree`'s
   blockers, and `new`, `edit`, `move` and `sync`, so its cost and its failures are theirs too.
   `all_items` pages 100 at a time with links, labels, type, `closedAt` and `webUrl`. Comments have
   reads of their own ([keeping-a-snapshot](keeping-a-snapshot.md)).
@@ -120,7 +120,10 @@ the walk this adapter serves, not the adapter.
   `url`, `labels` and `extra` filled (one read-only run, 2026-11-19). With labels asked a page of 100
   and `hasNextPage` (#28), `tree --all`, `tree N` over a 54-item family, `show`, `snapshot` and
   `check` all read without a complexity error, and no item there held more than 12 labels (one
-  read-only run, 2026-11-20).
+  read-only run, 2026-11-20). With `closedAt` added for each item and each linked item (#51), the walk
+  of six finished families on two self-hosted servers was accepted; the query's text differs from one
+  walk to the next only in the numbers written in, so its complexity does not grow with the batch
+  (read-only runs, 2026-12-01).
 
 ## Cross-cutting invariants
 - [Not recorded is not none](not-recorded-is-not-none.md) — `parse_page` records links, `brief` and `read_item_with_comments` leave them `None`.

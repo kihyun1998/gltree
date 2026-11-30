@@ -2,18 +2,18 @@
 
 ## The fact
 A family is finished when its root is closed and its `closed` equals its `total`: every item drawn
-under it is closed. `gltree tree` with no number leaves such a family out, and `serve`'s page hides
-it behind the same toggle; both must use this one rule.
+under it is closed. `gltree tree` with no number leaves such a family out, and `serve`'s page lists
+it under Finished and every other root under To do (#51); both must use this one rule.
 
 ## Why it is cross-cutting
 The rule lives twice and the two do not call each other: `tree::with_open_work` in Rust, and
 `finished` in `src/serve.html`, which filters the kept full read in the browser without asking the
-server again (issue #27: the page applies the toggle itself). Nothing tests that they agree; a change
+server again (issue #27: the page applies the rule itself). Nothing tests that they agree; a change
 to one leaves the page and `tree` disagreeing about which families are done, with no test failing.
 
 ## Territories it holds in
 - [drawing-a-tree](drawing-a-tree.md) — `with_open_work`, called by `Command::Tree` without a number.
-- [serving-the-viewer](serving-the-viewer.md) — `finished` in the page, read by `pick` for the toggle (every count on the page spans every family), by `subs` to list a finished sub-family only with the toggle on, and by `branch` to fold a parent's done children.
+- [serving-the-viewer](serving-the-viewer.md) — `finished` in the page, read by `inState` for the state buttons and their counts (a state button counts every root of every kind), by `land` to switch a go-to's state, by `subs` to list a sub-family in its root's state (a finished one under a root with work left in no view), and by `branch` to fold a parent's done children.
 
 ## What a violation looks like
 A family `gltree tree` prints shows up as finished on the page, or the page's default view lists a

@@ -8,13 +8,15 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The version of the JSON shape `to_json` prints.
-pub const JSON_VERSION: u32 = 4;
+pub const JSON_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Node {
     pub iid: u64,
     pub title: String,
     pub state: State,
+    /// When it was closed, as the server's UTC timestamp; `None` when open or not recorded.
+    pub closed_at: Option<String>,
     /// The item's address; `None` when the source did not record it.
     pub url: Option<String>,
     pub labels: Vec<String>,
@@ -186,6 +188,7 @@ fn node(
         iid: n,
         title: it.title.clone(),
         state: it.state,
+        closed_at: it.closed_at.clone(),
         url: it.url.clone(),
         labels: it.labels.clone(),
         extra: header::extra_json(&h),
@@ -238,7 +241,7 @@ pub fn to_json(nodes: &[Node]) -> Value {
 
 fn node_json(n: &Node) -> Value {
     json!({
-        "number": n.iid, "title": n.title, "state": n.state.as_str(),
+        "number": n.iid, "title": n.title, "state": n.state.as_str(), "closed_at": n.closed_at,
         "url": n.url, "labels": n.labels, "extra": n.extra,
         "closed": n.closed, "total": n.total,
         "blocked_by_open": n.blocked_by_open,
@@ -268,7 +271,7 @@ mod tests {
         let lines = draw(items.clone(), Some(1));
         assert_eq!(lines[2], "  #3 [open] t3  1/2  blocked by #5");
         let v = to_json(&tree(&FakeTracker::new(items), &FrontMatter, Some(1)).unwrap());
-        assert_eq!(v["version"], 4);
+        assert_eq!(v["version"], 5);
         assert_eq!(v["roots"][0]["children"][1]["blocked_by_open"], json!([5]));
     }
 
@@ -491,22 +494,43 @@ mod tests {
     }
 
     #[test]
+    fn every_node_carries_closed_at_as_the_source_recorded_it_from_a_full_read_and_a_walk() {
+        let mut items = three_levels();
+        items[1].closed_at = Some("2026-10-21T03:34:56Z".into());
+        let t = FakeTracker::new(linked(items));
+        for nodes in [
+            tree(&t, &FrontMatter, Some(1)).unwrap(),
+            live_tree(&t, &FrontMatter, 1).unwrap(),
+        ] {
+            let v = to_json(&nodes);
+            let root = &v["roots"][0];
+            let (two, three) = (&root["children"][0], &root["children"][1]);
+            assert_eq!(
+                (&root["closed_at"], &two["closed_at"], &three["closed_at"]),
+                (&Value::Null, &json!("2026-10-21T03:34:56Z"), &Value::Null)
+            );
+            assert_eq!(three["children"][0]["state"], "closed");
+            assert_eq!(three["children"][0]["closed_at"], Value::Null);
+        }
+    }
+
+    #[test]
     fn json_nests_the_same_tree_under_a_version() {
         let v = to_json(&tree(&FakeTracker::new(three_levels()), &FrontMatter, Some(3)).unwrap());
         assert_eq!(
             v,
             json!({
-                "version": 4,
+                "version": 5,
                 "roots": [{
-                    "number": 3, "title": "t3", "state": "open", "url": null, "labels": [], "extra": {},
+                    "number": 3, "title": "t3", "state": "open", "closed_at": null, "url": null, "labels": [], "extra": {},
                     "closed": 1, "total": 2, "blocked_by_open": [],
                     "related": [], "from": null, "blocks": [],
                     "children": [
-                        {"number": 4, "title": "t4", "state": "closed",
+                        {"number": 4, "title": "t4", "state": "closed", "closed_at": null,
                          "url": "https://gitlab.example.com/team/app/-/issues/4", "labels": ["bug", "ui"], "extra": {},
                          "closed": 0, "total": 0, "blocked_by_open": [],
                          "related": [], "from": null, "blocks": [], "children": []},
-                        {"number": 5, "title": "t5", "state": "open", "url": null, "labels": [], "extra": {"marker": "K-1"},
+                        {"number": 5, "title": "t5", "state": "open", "closed_at": null, "url": null, "labels": [], "extra": {"marker": "K-1"},
                          "closed": 0, "total": 0, "blocked_by_open": [],
                          "related": [], "from": null, "blocks": [], "children": []}
                     ]

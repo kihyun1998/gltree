@@ -273,11 +273,11 @@ pub fn level_query(project: &str, iids: &[u64]) -> String {
         .collect::<Vec<_>>()
         .join(",");
     format!(
-        "query{{project(fullPath:{project}){{workItems(iids:[{iids}],first:{LEVEL_BATCH}){{nodes{{iid title state webUrl widgets{{\
+        "query{{project(fullPath:{project}){{workItems(iids:[{iids}],first:{LEVEL_BATCH}){{nodes{{iid title state closedAt webUrl widgets{{\
          ... on WorkItemWidgetDescription{{description}} \
          {LABELS_FRAGMENT} \
          ... on WorkItemWidgetLinkedItems{{linkedItems(first:100){{pageInfo{{hasNextPage}} nodes{{workItem{{\
-         iid title state webUrl widgets{{... on WorkItemWidgetDescription{{description}} \
+         iid title state closedAt webUrl widgets{{... on WorkItemWidgetDescription{{description}} \
          {LABELS_FRAGMENT}}}}}}}}}}}}}}}}}}}}}",
         project = Value::String(project.into())
     )
@@ -613,7 +613,6 @@ pub fn parse_page(data: &Value) -> Result<(Vec<Item>, Option<String>), Error> {
             .and_then(Value::as_str)
             .unwrap_or("Issue")
             .to_lowercase();
-        item.closed_at = n["closedAt"].as_str().map(String::from);
         let widgets: Vec<&Value> = n["widgets"].as_array().into_iter().flatten().collect();
         let links = widgets.iter().find_map(|w| w.get("linkedItems"));
         if links
@@ -671,6 +670,7 @@ fn brief(n: &Value) -> Result<Item, Error> {
         .find_map(|w| w.get("descriptionHtml").and_then(Value::as_str))
         .map(String::from);
     item.url = n["webUrl"].as_str().map(String::from);
+    item.closed_at = n["closedAt"].as_str().map(String::from);
     let labels: Vec<&Value> = widgets.iter().filter_map(|w| w.get("labels")).collect();
     if labels
         .iter()
@@ -1418,6 +1418,38 @@ mod tests {
                 Some("https://gitlab.example.com/team/app/-/issues/5"),
                 vec!["bug".to_string(), "ui".to_string()]
             )
+        );
+    }
+
+    #[test]
+    fn the_level_query_asks_when_each_item_and_each_linked_item_closed() {
+        let q = level_query("team/app", &[3]);
+        let (own, linked) = q.split_once("linkedItems").unwrap();
+        for part in [own, linked] {
+            assert!(part.contains(" closedAt "), "{part}");
+        }
+    }
+
+    #[test]
+    fn a_level_answer_gives_when_each_item_and_each_linked_item_closed() {
+        let closed = |iid: u64, at: Option<&str>| {
+            let mut v = wi(iid, if at.is_some() { "CLOSED" } else { "OPEN" }, "", None);
+            v["closedAt"] = json!(at);
+            v
+        };
+        let mut top = closed(3, Some("2026-10-21T03:34:56Z"));
+        top["widgets"].as_array_mut().unwrap().push(json!({ "linkedItems": {
+            "pageInfo": { "hasNextPage": false },
+            "nodes": [{ "workItem": closed(5, Some("2026-11-02T10:00:00Z")) }, { "workItem": closed(6, None) }] } }));
+        let got = parse_level(&level_answer(vec![top])).unwrap();
+        let l = &got[&3];
+        assert_eq!(l.item.closed_at.as_deref(), Some("2026-10-21T03:34:56Z"));
+        assert_eq!(
+            (
+                l.linked[0].closed_at.as_deref(),
+                l.linked[1].closed_at.as_deref()
+            ),
+            (Some("2026-11-02T10:00:00Z"), None)
         );
     }
 

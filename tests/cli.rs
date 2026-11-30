@@ -89,7 +89,7 @@ fn all_with_a_root_number_is_a_usage_error() {
 fn json_leaves_out_the_same_families_and_all_brings_them_back() {
     let roots = |args: &[&str]| -> Vec<u64> {
         let v: serde_json::Value = serde_json::from_str(&tree_text(args)).unwrap();
-        assert_eq!(v["version"], 4);
+        assert_eq!(v["version"], 5);
         v["roots"]
             .as_array()
             .unwrap()
@@ -140,7 +140,7 @@ fn a_tracker_of_only_finished_families_draws_nothing_and_exits_0() {
 fn json_prints_the_versioned_tree() {
     let v: serde_json::Value =
         serde_json::from_str(&tree_text(&["tree", "3", "--snapshot", FIXTURE, "--json"])).unwrap();
-    assert_eq!(v["version"], 4);
+    assert_eq!(v["version"], 5);
     assert_eq!(v["roots"][0]["blocked_by_open"], serde_json::json!([]));
     assert_eq!(
         (
@@ -191,6 +191,38 @@ fn json_prints_the_versioned_tree() {
     assert_eq!(
         v["roots"][0]["children"][1]["title"],
         "A large font keeps its labels apart"
+    );
+}
+
+#[test]
+fn json_carries_closed_at_where_the_snapshot_recorded_it_and_null_where_it_did_not() {
+    let dir = outside_a_clone("tree-closed-at");
+    std::fs::write(
+        dir.join("t.json"),
+        r#"[{"iid": 1, "title": "a", "state": "closed", "desc": "+++\nchildren = [2, 3, 4]\n+++\n", "links": [2, 3, 4], "closed_at": "2026-11-20T08:00:00Z"},
+            {"iid": 2, "title": "b", "state": "closed", "desc": "+++\nparent = 1\n+++\n", "links": [1]},
+            {"iid": 3, "title": "c", "state": "open", "desc": "+++\nparent = 1\n+++\n", "links": [1]},
+            {"iid": 4, "title": "d", "state": "closed", "desc": "+++\nparent = 1\n+++\n", "links": [1], "closed_at": "2026-11-19T08:00:00Z"}]"#,
+    )
+    .unwrap();
+    let out = gltree_in(&dir, &["tree", "1", "--snapshot", "t.json", "--json"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr_of(&out));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let root = &v["roots"][0];
+    let at = |n: &serde_json::Value| n["closed_at"].clone();
+    assert_eq!(
+        (
+            at(root),
+            at(&root["children"][0]),
+            at(&root["children"][1]),
+            at(&root["children"][2])
+        ),
+        (
+            "2026-11-20T08:00:00Z".into(),
+            serde_json::Value::Null,
+            serde_json::Value::Null,
+            "2026-11-19T08:00:00Z".into()
+        )
     );
 }
 
@@ -995,7 +1027,7 @@ fn read_families(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/families"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(4)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(5)), "{v}");
         if v["state"] != "reading" {
             return v;
         }
@@ -1045,7 +1077,7 @@ fn serve_answers_the_page_every_family_with_the_badges_and_one_tree() {
     let v = read_families(&s.base);
     assert_eq!(
         (v["state"].clone(), v["tree"]["version"].clone()),
-        ("ready".into(), 4.into())
+        ("ready".into(), 5.into())
     );
     assert_eq!(family_numbers(&v), [1, 7, 8, 12, 14, 15, 17]);
     assert_eq!(
@@ -1054,8 +1086,12 @@ fn serve_answers_the_page_every_family_with_the_badges_and_one_tree() {
     );
     let (status, t) = json_of("GET", &format!("{}/api/tree/3", s.base));
     assert_eq!(status, 200);
-    assert_eq!(t["version"], 4);
+    assert_eq!(t["version"], 5);
     assert_eq!(t["roots"][0]["number"], 3);
+    assert_eq!(
+        (&t["roots"][0]["state"], &t["roots"][0]["closed_at"]),
+        (&serde_json::json!("closed"), &serde_json::Value::Null)
+    );
     assert_eq!(
         (&t["roots"][0]["related"], &t["roots"][0]["from"]),
         (&serde_json::json!([]), &serde_json::Value::Null)
@@ -1069,7 +1105,7 @@ fn serve_answers_the_page_every_family_with_the_badges_and_one_tree() {
     assert!(e["error"].as_str().unwrap().contains("#42"), "{e}");
     assert_eq!(
         json_of("GET", &format!("{}/api/repos", s.base)),
-        (200, serde_json::json!({"version": 4, "repos": []}))
+        (200, serde_json::json!({"version": 5, "repos": []}))
     );
 }
 
@@ -1234,7 +1270,7 @@ fn serve_prints_its_address_while_the_first_read_still_waits_on_the_server() {
         (status, &v["version"], &v["state"], &v["tree"]),
         (
             200,
-            &serde_json::json!(4),
+            &serde_json::json!(5),
             &serde_json::json!("reading"),
             &serde_json::Value::Null
         ),
@@ -1558,7 +1594,7 @@ fn read_repos(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/repos"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(4)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(5)), "{v}");
         if v["repos"]
             .as_array()
             .unwrap()
@@ -1619,7 +1655,7 @@ fn serve_reads_an_item_with_the_html_gitlab_renders_for_the_repo_named() {
     assert_eq!(
         (&v["version"], &v["number"], &v["title"], &v["body_html"]),
         (
-            &serde_json::json!(4),
+            &serde_json::json!(5),
             &serde_json::json!(1),
             &serde_json::json!("app root"),
             &serde_json::json!("<p>body</p>")
@@ -1796,7 +1832,7 @@ fn serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one
     let s = serve_in_home(&home, &["--snapshot", &fixture_path()]);
     assert_eq!(
         json_of("GET", &format!("{}/api/repos", s.base)),
-        (200, serde_json::json!({"version": 4, "repos": []}))
+        (200, serde_json::json!({"version": 5, "repos": []}))
     );
     assert_eq!(read_families(&s.base)["repo"], serde_json::Value::Null);
 }

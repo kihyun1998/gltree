@@ -36,15 +36,21 @@ the server one depth at a time.
 - **A cycle ends where the path meets itself**: each node carries the items from the root down to it,
   not every item seen, so counts follow each path (`node`). This matched the Python tool's per-path
   counting (commit 2a78fa5, 2026-10-21).
-- **JSON** version 4: `{version, roots: [node]}`, `node = {number, title, state, url, labels, extra,
+- **JSON** version 5: `{version, roots: [node]}`, `node = {number, title, state, closed_at, url, labels, extra,
   closed, total, blocked_by_open, related, from, blocks, children}`. Titles are printed raw. Every node carries `url`,
   `labels` and `extra` in every mode, so a caller can link a node or show its labels and a
   consumer's marker without reading the tracker again (#26). `url` is `null` when the source did not
   record it; `labels` is a list, so a snapshot saved before labels were kept reads as `[]`, not as
   unknown. `extra` is read with `header::loose`, as `roots --json` reads it (`header::extra_json`): every
   `[extra]` key is taken whether or not the repo config declares it, and a header out of form gives
-  `{}`. The walk gets `url` and `labels` from `level`, which asks them for each item and each linked
+  `{}`. The walk gets `url`, `labels` and `closed_at` from `level`, which asks them for each item and each linked
   item ([reading-the-server](reading-the-server.md)).
+- **`closed_at` is the item's own** (#51, for `serve`'s Finished order): the server's UTC timestamp,
+  `null` for an open item and for a closed one whose source did not record it, a snapshot older than
+  #12 ([not-recorded-is-not-none](not-recorded-is-not-none.md)); `state` tells the two apart. The full
+  read, the walk and a snapshot fill it alike: on two real self-hosted trackers six walked finished
+  families (50 closed items) gave the same `closed_at` as the full read and none `null` (2026-12-01).
+  Version 5 because a field was added; the text output does not show it.
 - **`related`, `from` and `blocks` are the header's values as written** (#47, maintainer,
   2026-11-24): read with `header::loose` in the same pass as `extra`, so a header out of form gives
   `[]`, `null` and `[]`, while `blocked_by_open` still reads through `refs_of`, which skips only the
@@ -83,7 +89,7 @@ the server one depth at a time.
 - [reading-the-server](reading-the-server.md) — the walk's cost and correctness rest on `level`: 100 items a request, and an overflow of linked items, or of one item's labels, is an error rather than a short tree.
 - [writing-the-tree](writing-the-tree.md) — `move` refuses a cycle through `subtree`; a walk that misses children lets a move under its own descendant through.
 - [the-command-line-contract](the-command-line-contract.md) — the text and `--json` are read by outside skills.
-- [serving-the-viewer](serving-the-viewer.md) — the page reads the JSON node and copies the finished-family rule (`with_open_work`) into its `finished`; its relations boxes (the family's and an item's own in the issue view) read `blocked_by_open`, `blocks`, `from` and `related`, and a tree row shows `blocks`.
+- [serving-the-viewer](serving-the-viewer.md) — the page reads the JSON node and copies the finished-family rule (`with_open_work`) into its `finished`; its Finished order reads the root's `closed_at`; its relations boxes (the family's and an item's own in the issue view) read `blocked_by_open`, `blocks`, `from` and `related`, and a tree row shows `blocks`.
 
 ## Known holes / open
 - An item with more than 100 links cannot be walked; the error says to draw it from a snapshot.

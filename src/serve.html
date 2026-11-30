@@ -106,19 +106,24 @@ button.rel:hover,.more:hover{background:var(--hair)}.more{color:var(--sub);font-
 .zrow{display:flex;align-items:flex-start;gap:4px;margin:0 -8px}.zrow>.node[data-n]{flex:1;min-width:0;margin:0;width:auto}
 .zchip{flex:none;margin-top:7px;font-size:11px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;padding:0 7px;white-space:nowrap}.zchip:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .rels.own{margin-top:12px}
+.lhead{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--hair);border-radius:999px;background:var(--surface)}
+.seg button{padding:3px 10px;border-radius:999px;font-size:13px;color:var(--sub);white-space:nowrap}.seg button:hover{background:var(--hair)}
+.seg button b{margin-left:1px;font-weight:500;font-variant-numeric:tabular-nums}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--surface)}
+.order{flex-basis:100%;font-size:12px;color:var(--sub)}
 </style></head><body>
 <div class="top"><div class="in">
  <span class="logo">gltree</span>
  <div class="find"><input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Waiting for the full read…" aria-label="Search items by number or title" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div class="results" id="hits" role="listbox" aria-label="Items found" hidden></div></div>
  <span class="grow"></span>
- <span class="switch" id="sw" role="switch" aria-checked="false" tabindex="0"><i></i>Finished families</span>
  <span class="switch" id="sd" role="switch" aria-checked="false" tabindex="0"><i></i>Show done items</span>
  <button class="refresh" id="rf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span>Refresh</span></button>
  <span class="stamp" id="at"></span>
 </div></div>
 <main><nav class="tabs" id="tabs" aria-label="Repos" hidden></nav><p class="banner" id="err" hidden></p><div id="m"><div class="empty">Reading…</div></div></main>
 <script>
-let repos=[],repo=null,gen=0,tabTimer=0,data=null,showAll=false,showDone=false,unfolded=new Set(),relMore=new Set(),aim=null,idx=null,idxOf=null,foldsOf=null,sel=null,last=[null,null],shown=null,listed=null,want=0,walks={},flash=0,view=null,itemWant=0,found=[],hitAt=-1,known=[],zoom=null;
+let repos=[],repo=null,gen=0,tabTimer=0,data=null,fState='todo',fKind='all',showDone=false,unfolded=new Set(),relMore=new Set(),aim=null,idx=null,idxOf=null,foldsOf=null,sel=null,last=[null,null],shown=null,listed=null,want=0,walks={},flash=0,view=null,itemWant=0,found=[],hitAt=-1,known=[],zoom=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=(u,base)=>{if(typeof u!=='string')return null;try{const x=new URL(u,base||undefined);return x.protocol==='http:'||x.protocol==='https:'?x.href:null}catch(e){return null}};
@@ -160,7 +165,7 @@ function rels(r){const fam=flat(r),here=members(r);
  return '<div class="rels">'+gs.map(({k,name,out})=>{const all=relMore.has(k);
   return '<div data-k="'+esc(k)+'"><div class="k">'+esc(name)+'</div>'+(all?out:out.slice(0,5)).map(({src,t})=>relRow(t,relTo(here,t,r.number),src!==r.number?'<span class="src">#'+esc(src)+' →</span>':'',' data-j="'+esc(k+':'+src+':'+t)+'"',' data-t="'+esc(t)+'"')).join('')
    +(!all&&out.length>5?'<button class="more" data-g="'+esc(k)+'">'+esc(out.length-5)+' more</button>':'')+'</div>'}).join('')+'</div>'}
-function detail(r,note){if(!r)return '<div class="detail" id="det"><div class="empty">Nothing left to do</div></div>';
+function detail(r,note){if(!r)return '<div class="detail" id="det"><div class="empty">'+(fState==='todo'&&fKind==='all'?'Nothing left to do':'Nothing in this view')+'</div></div>';
  const p=zoomed(r);return card(p?p[p.length-1]:r,note,p)}
 const zoomed=r=>zoom&&r&&zoom.R===r.number?trail(r,zoom.X):null;
 const crumb=p=>'<nav class="crumb" aria-label="Path">'+p.slice(0,-1).map(n=>'<button data-p="'+esc(n.number)+'"><span>#'+esc(n.number)+'</span><span>'+esc(n.title)+'</span></button><span aria-hidden="true">›</span>').join('')+'<b aria-current="location">#'+esc(p[p.length-1].number)+'</b></nav>';
@@ -172,13 +177,32 @@ function card(r,note,p){const C=2*Math.PI*27,gl=safeUrl(r.url);
    return '<div class="fieldbox">'+chip(m)+(v!=null?'<div><div class="k">extra.'+esc(m.b.extra)+'</div><code>'+esc(text(v))+'</code></div>':m.missing?'<div class="num">Closed with no '+esc(m.b.prefix)+' label</div>':'')+'</div>'}).join('')
  +(note?'<div class="stale">'+esc(note)+'</div>':'')
  +'<div class="tree">'+branch(r,1,[]).join('')+'</div></div>'}
-function pick(){const every=data.tree.roots,roots=every.filter(r=>showAll||!finished(r)).sort((a,b)=>b.number-a.number);
+const AXES={state:[['todo','To do'],['done','Finished']],kind:[['single','Single'],['family','Family'],['all','All']]};
+const inState=(r,s)=>finished(r)===(s==='done');
+const inKind=(r,k)=>k==='all'||!r.children.length===(k==='single');
+const closedAt=r=>{const t=Date.parse(r.closed_at);return isNaN(t)?null:t};
+const ORDER={todo:(a,b)=>left(a)-left(b)||b.number-a.number,
+ done:(a,b)=>{const x=closedAt(a),y=closedAt(b);return (y??0)-(x??0)||b.number-a.number}};
+function pick(){const every=data.tree.roots,roots=every.filter(r=>inState(r,fState)&&inKind(r,fKind)).sort(ORDER[fState]);
  if(!roots.find(r=>r.number===sel))sel=roots.length?roots[0].number:null;return {every,roots}}
-const subs=R=>flat(R).filter(({n,d})=>d>0&&n.children.length&&(showAll||!finished(n)));
+const head=()=>'<div class="lhead" id="lh">'+[['state','State'],['kind','Kind']].map(([a,name])=>'<div class="seg" role="radiogroup" aria-label="'+name+'">'+AXES[a].map(([k,t])=>'<button role="radio" id="'+a+'-'+k+'" data-'+a+'="'+k+'">'+t+' <b></b></button>').join('')+'</div>').join('')+'<span class="order" id="order" aria-live="polite"></span></div>';
+function lhead(){const h=$('#lh');if(!h||!data)return;const every=data.tree.roots;
+ h.querySelectorAll('[role=radio]').forEach(b=>{const a=b.dataset.state!=null?'state':'kind',k=b.dataset[a],on=k===(a==='state'?fState:fKind);
+  b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;
+  b.querySelector('b').textContent=every.filter(r=>a==='state'?inState(r,k):inState(r,fState)&&inKind(r,k)).length});
+ const none=every.filter(r=>inState(r,'done')&&inKind(r,fKind)&&closedAt(r)===null).length;
+ $('#order').textContent=fState==='todo'?'Fewest left first, then newest':'Most recently closed first'+(none?'; '+none+' with no closing date recorded last':'')}
+function axis(b){const a=b.dataset.state!=null?'state':'kind',v=b.dataset[a];if(v===(a==='state'?fState:fKind))return;
+ if(a==='state')fState=v;else fKind=v;relist()}
+function arrow(e){const b=e.target.closest('.seg [role=radio]');if(!b)return;const g=[...b.parentNode.children],i=g.indexOf(b),d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+ const to=d?g[(i+d+g.length)%g.length]:e.key==='Home'?g[0]:e.key==='End'?g[g.length-1]:null;if(!to)return;e.preventDefault();to.focus();axis(to)}
+const subs=R=>flat(R).filter(({n,d})=>d>0&&n.children.length&&inState(n,fState));
 const bar=n=>'<span class="pg"><i style="width:'+pct(n)+'%"></i></span>';
 const ahead=n=>{const k=left(n);return k?'<span class="left">'+k+' left</span>':'<span class="left none">done</span>'};
 const sub=({n,d})=>'<button class="li sub" data-x="'+esc(n.number)+'" style="padding-left:'+(12+d*18)+'px">'+mark(n)+'<span>'+title(n,'<span aria-hidden="true">↳ </span>')+'<small>#'+esc(n.number)+' · '+n.children.length+(n.children.length===1?' child':' children')+bar(n)+'</small></span><span class="r">'+ahead(n)+'</span></button>';
-const rows=roots=>roots.length?roots.map(x=>'<button class="li" data-s="'+esc(x.number)+'">'+mark(x)+'<span>'+title(x)+'<small>#'+esc(x.number)+bar(x)+blk(x)+'</small></span><span class="r">'+ahead(x)+marks(x).map(chip).join('')+'</span></button>'+subs(x).map(sub).join('')).join(''):'<div class="empty">None</div>';
+const day=t=>new Date(t).toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'});
+const closedOn=x=>{const t=x.state==='closed'?closedAt(x):null;return t===null?'':' · closed '+esc(day(t))};
+const rows=roots=>roots.length?roots.map(x=>'<button class="li" data-s="'+esc(x.number)+'">'+mark(x)+'<span>'+title(x)+'<small>#'+esc(x.number)+closedOn(x)+bar(x)+blk(x)+'</small></span><span class="r">'+ahead(x)+marks(x).map(chip).join('')+'</span></button>'+subs(x).map(sub).join('')).join(''):'<div class="empty">None</div>';
 const still=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function roll(){const calm=still();document.querySelectorAll('[data-roll]').forEach(el=>{const to=+el.dataset.roll,t0=performance.now();if(calm){el.textContent=to;return}const f=t=>{const k=Math.min(1,(t-t0)/300);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
 function moveHl(stay){const l=$('#lst');if(!l)return;const x=zoom&&zoom.R===sel?by('x',String(zoom.X)):null,b=x||l.querySelector('[data-s="'+sel+'"]'),h=l.querySelector('.hl');
@@ -193,7 +217,7 @@ function ring(){const c=$('.ring .fg');if(c)requestAnimationFrame(()=>requestAni
 function fail(m){const e=$('#err');e.textContent=m;e.hidden=false}
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 function stamp(){$('#at').textContent=data?'Read '+clock(data.read_at):'';$('#find').placeholder=data?'Search # or title':'Waiting for the full read…'}
-function sync(){[[$('#sw'),showAll],[$('#sd'),showDone]].forEach(([s,on])=>{s.classList.toggle('on',on);s.setAttribute('aria-checked',String(on))})}
+function sync(){const s=$('#sd');s.classList.toggle('on',showDone);s.setAttribute('aria-checked',String(showDone));lhead()}
 function by(k,v){const w=$(k==='s'||k==='x'?'#rows':'#det');return w&&[...w.querySelectorAll('[data-'+k+']')].find(e=>e.dataset[k]===v)}
 function go(n){if(!n)return;n.focus({preventScroll:true});if(document.activeElement!==n){n.tabIndex=-1;n.addEventListener('blur',()=>n.removeAttribute('tabindex'),{once:true});n.focus({preventScroll:true})}const l=$('#lst');if(l&&n.parentNode===$('#rows'))into(l,n)}
 function hold(root){const a=document.activeElement;if(!a||!root.contains(a))return ()=>{};
@@ -202,7 +226,7 @@ function hold(root){const a=document.activeElement;if(!a||!root.contains(a))retu
   go(n||(inList?by('s',String(sel))||$('#lst'):sel===fam&&i>=0&&t&&t.children.length?rowOf(t.children[Math.min(i,t.children.length-1)]):$('#det')))}}
 const rowOf=c=>c.matches('.zrow')?c.firstElementChild:c;
 function paint(){if(!data)return;const was=sel,d=$('#det'),top=d?d.scrollTop:0,back=hold($('#m')),{every,roots}=pick();
- $('#m').innerHTML=hero(every)+'<div class="split enter"><div><div class="list" id="lst"><span class="hl"></span><div id="rows">'+(listed=rows(roots))+'</div></div></div><div id="det"></div></div>';
+ $('#m').innerHTML=hero(every)+'<div class="split enter"><div>'+head()+'<div class="list" id="lst"><span class="hl"></span><div id="rows">'+(listed=rows(roots))+'</div></div></div><div id="det"></div></div>';
  sync();roll();moveHl();stamp();choose();if(sel===was)$('#det').scrollTop=top;back();if(!$('#hits').hidden)find()}
 function relist(){if(!data)return;const was=sel,{roots}=pick(),html=rows(roots);
  if(html!==listed){listed=html;fade($('#rows'),'<div id="rows">'+html+'</div>')}sync();moveHl();
@@ -229,7 +253,7 @@ function aimAt(){if(!aim||sel!==aim.fam||view)return;const gone=Date.now()-aim.t
  if(!aim.done){aim.done=true;go(el);el.scrollIntoView({block:'nearest'})}}
 function jump(t){const r=last[0],w=r&&trail(r,t)?null:where(t);if(!w&&!r)return;closeView();land(t,w?w.root.number:r.number)}
 function land(t,R){const away=R!==sel;
- if(away){const root=kept(R);if(!root)return;if(!showAll&&finished(root))showAll=true;sel=R;reset(R)}
+ if(away){const root=kept(R);if(!root)return;fState=finished(root)?'done':'todo';if(!inKind(root,fKind))fKind='all';sel=R;reset(R)}
  else if(zoom&&!inZoom(t)){zoom=null;moveHl(true)}
  clearTimeout(aim&&aim.off);aim={n:t,fam:R,head:t===(zoom&&zoom.R===R?zoom.X:R),t0:Date.now()};if(away){relist();choose()}else draw(...last)}
 function inZoom(t){const p=last[0]&&trail(last[0],zoom.X);return !!(p&&trail(p[p.length-1],t))}
@@ -272,12 +296,13 @@ async function boot(){let v=null;try{v=await call('GET','/api/repos')}catch(e){}
  t.onclick=e=>{const b=e.target.closest('[data-r]');if(b)location.hash=encodeURIComponent(b.dataset.r)};
  addEventListener('hashchange',()=>{const n=named();if(n!==null&&n!==repo)show(n)});
  const n=named()??repos[0];if(named()===null)history.replaceState(null,'','#'+encodeURIComponent(n));show(n)}
-function toggle(){showAll=!showAll;sync();relist()}
 function done(){showDone=!showDone;sync();if(data)draw(...last)}
-[[$('#sw'),toggle],[$('#sd'),done]].forEach(([s,f])=>{s.onclick=f;s.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();f()}}});
+[[$('#sd'),done]].forEach(([s,f])=>{s.onclick=f;s.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();f()}}});
 $('#rf').onclick=()=>{if(busy())return;button(true,'Reading…');ask('POST','/api/refresh'+q(),'The refresh failed: ')};
 function unfold(u){unfolded.add(+u.dataset.u);draw(...last)}
-$('#m').onclick=e=>{if(e.target.closest('#vb')){leave();return}
+$('#m').onkeydown=arrow;
+$('#m').onclick=e=>{const ax=e.target.closest('.seg [role=radio]');if(ax){axis(ax);return}
+ if(e.target.closest('#vb')){leave();return}
  const vi=e.target.closest('[data-v]');if(vi){openItem(+vi.dataset.v,'head');return}
  const row=e.target.closest('#det .tree [data-n]');if(row){if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();openItem(+row.dataset.n,'row');return}
  const u=e.target.closest('[data-u]');if(u){unfold(u);return}
