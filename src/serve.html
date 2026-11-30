@@ -106,6 +106,22 @@ button.rel:hover,.more:hover{background:var(--hair)}.more{color:var(--sub);font-
 .zrow{display:flex;align-items:flex-start;gap:4px;margin:0 -8px}.zrow>.node[data-n]{flex:1;min-width:0;margin:0;width:auto}
 .zchip{flex:none;margin-top:7px;font-size:11px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;padding:0 7px;white-space:nowrap}.zchip:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .rels.own{margin-top:12px}
+
+/* PROTOTYPE #51 */
+#sw{display:none}
+.lhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.seg{display:inline-flex;border:1px solid var(--hair);border-radius:999px;padding:2px;background:var(--surface)}
+.seg button{border-radius:999px;padding:4px 10px;font-size:13px;color:var(--sub)}.seg button b{font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums}
+.seg button[aria-checked=true]{background:var(--accent);color:#fff}.seg button[aria-checked=true] b{color:#fff;opacity:.8}
+.srt{font-size:12px;color:var(--sub);display:inline-flex;gap:6px;align-items:center}.srt select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:3px 6px}
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+.presets button{text-align:left;border:1px solid var(--hair);border-radius:10px;padding:6px 10px;background:var(--surface);display:flex;flex-direction:column;gap:2px}
+.presets button span{font-size:13px;color:var(--ink)}.presets button small{font-size:11px;color:var(--faint)}
+.presets button[aria-checked=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sec{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--surface);border-bottom:1px solid var(--hair);padding:8px 12px}
+.sech{display:flex;gap:8px;align-items:baseline;font-weight:600;font-size:13px}.sech b{font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums}
+#pv{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;background:#111;color:#fff;border-radius:999px;padding:6px 12px;display:flex;gap:12px;align-items:center;font:13px system-ui;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#pv button{color:#fff;font-size:15px;padding:0 4px}
 </style></head><body>
 <div class="top"><div class="in">
  <span class="logo">gltree</span>
@@ -172,9 +188,51 @@ function card(r,note,p){const C=2*Math.PI*27,gl=safeUrl(r.url);
    return '<div class="fieldbox">'+chip(m)+(v!=null?'<div><div class="k">extra.'+esc(m.b.extra)+'</div><code>'+esc(text(v))+'</code></div>':m.missing?'<div class="num">Closed with no '+esc(m.b.prefix)+' label</div>':'')+'</div>'}).join('')
  +(note?'<div class="stale">'+esc(note)+'</div>':'')
  +'<div class="tree">'+branch(r,1,[]).join('')+'</div></div>'}
-function pick(){const every=data.tree.roots,roots=every.filter(r=>showAll||!finished(r)).sort((a,b)=>b.number-a.number);
- if(!roots.find(r=>r.number===sel))sel=roots.length?roots[0].number:null;return {every,roots}}
-const subs=R=>flat(R).filter(({n,d})=>d>0&&n.children.length&&(showAll||!finished(n)));
+
+/* PROTOTYPE for #51 — throwaway: three variants of the family list's set and sort, switched by ?variant= */
+const V=((new URLSearchParams(location.search).get('variant'))||'D').toUpperCase();
+
+let dState='todo',dKind='all';
+const single=r=>!r.total;
+const inKind=(r,k)=>k==='single'?single(r):k==='family'?!single(r):true;
+const inState=(r,s)=>s==='todo'?!finished(r):finished(r);
+const VN={D:'D — state (to do / finished) × kind (single / family / all)',A:'A — two controls: which families + sort',B:'B — two sections, each with its own sort',C:'C — one click per purpose (presets)'};
+let fset='open',fsort='num',preset='next',bOpen={todo:true,done:false},bSort={todo:'num',done:'closed'};
+const PRESETS=[['next','To do next','open','left'],['recent','Recently finished','done','closed'],['progress','Progress','open','pct'],['all','Everything','all','num']];
+const SN={num:'Newest',left:'Fewest left',pct:'Most progress',closed:'Recently closed'};
+const SETN={open:'not finished',done:'finished',all:'all'};
+const cat=r=>r.closed_at||'';
+const SORTS={num:(a,b)=>b.number-a.number,left:(a,b)=>left(a)-left(b)||b.number-a.number,pct:(a,b)=>pct(b)-pct(a)||b.number-a.number,
+ closed:(a,b)=>{const x=cat(a),y=cat(b);if(x&&y)return x<y?1:x>y?-1:b.number-a.number;if(x||y)return x?-1:1;return b.number-a.number}};
+const inSet=(r,s)=>s==='open'?!finished(r):s==='done'?finished(r):true;
+const curSet=()=>V==='D'?(dState==='todo'?'open':'done'):V==='A'?fset:V==='C'?PRESETS.find(p=>p[0]===preset)[2]:'split';
+const count=s=>data.tree.roots.filter(r=>inSet(r,s)).length;
+function groups(every){
+ if(V==='D')return [{k:'one',list:every.filter(r=>inState(r,dState)&&inKind(r,dKind)).sort(SORTS[dState==='todo'?'left':'closed'])}];
+ if(V==='B')return [['todo','Left to do',r=>!finished(r)],['done','Finished',finished]].map(([k,label,f])=>{const all=every.filter(f);return {k,label,n:all.length,open:bOpen[k],list:bOpen[k]?all.slice().sort(SORTS[bSort[k]]):[]}});
+ const [s,o]=V==='C'?PRESETS.find(p=>p[0]===preset).slice(2):[fset,fsort];
+ return [{k:'one',list:every.filter(r=>inSet(r,s)).sort(SORTS[o])}]}
+const opts=(ks,cur)=>ks.map(k=>'<option value="'+k+'"'+(k===cur?' selected':'')+'>'+SN[k]+'</option>').join('');
+function head(){if(!data)return '<div id="lh"></div>';
+ if(V==='D'){const R=data.tree.roots,n=(s,k)=>R.filter(r=>inState(r,s)&&inKind(r,k)).length;return '<div class="lhead" id="lh"><div class="seg" role="radiogroup" aria-label="State">'+[['todo','To do'],['done','Finished']].map(([k,t])=>'<button role="radio" aria-checked="'+(dState===k)+'" data-ds="'+k+'">'+t+' <b>'+n(k,'all')+'</b></button>').join('')+'</div><div class="seg" role="radiogroup" aria-label="Kind">'+[['single','Single'],['family','Family'],['all','All']].map(([k,t])=>'<button role="radio" aria-checked="'+(dKind===k)+'" data-dk="'+k+'">'+t+' <b>'+n(dState,k)+'</b></button>').join('')+'</div><span class="srt">'+(dState==='todo'?'fewest left first':'recently closed first')+'</span></div>'}
+ if(V==='A')return '<div class="lhead" id="lh"><div class="seg" role="radiogroup" aria-label="Which families">'+[['open','Not finished'],['done','Finished'],['all','All']].map(([k,t])=>'<button role="radio" aria-checked="'+(fset===k)+'" data-set="'+k+'">'+t+' <b>'+count(k)+'</b></button>').join('')+'</div><label class="srt">Sort <select data-sort="a">'+opts(fset==='open'?['num','left','pct']:['closed','num','left','pct'],fsort)+'</select></label></div>';
+ if(V==='C')return '<div class="lhead" id="lh"><div class="presets" role="radiogroup" aria-label="View">'+PRESETS.map(p=>'<button role="radio" aria-checked="'+(preset===p[0])+'" data-pre="'+p[0]+'"><span>'+p[1]+'</span><small>'+SETN[p[2]]+' · '+SN[p[3]].toLowerCase()+' · '+count(p[2])+'</small></button>').join('')+'</div></div>';
+ return '<div id="lh"></div>'}
+const closedOn=x=>x.state==='closed'&&x.closed_at?' · closed '+esc(x.closed_at.slice(0,10)):'';
+const famRows=roots=>roots.map(x=>'<button class="li" data-s="'+esc(x.number)+'">'+mark(x)+'<span>'+title(x)+'<small>#'+esc(x.number)+closedOn(x)+bar(x)+blk(x)+'</small></span><span class="r">'+ahead(x)+marks(x).map(chip).join('')+'</span></button>'+subs(x).map(sub).join('')).join('');
+function rowsOf(gs){if(V!=='B'){const l=gs[0].list;return l.length?famRows(l):'<div class="empty">No family in this view</div>'}
+ return gs.map(g=>'<div class="sec"><button class="sech" data-sec="'+g.k+'" aria-expanded="'+g.open+'"><span>'+(g.open?'▾ ':'▸ ')+esc(g.label)+'</span><b>'+g.n+'</b></button>'+(g.open?'<label class="srt">Sort <select data-sort="'+g.k+'">'+opts(g.k==='todo'?['num','left','pct']:['closed','num'],bSort[g.k])+'</select></label>':'')+'</div>'+(g.open?(g.list.length?famRows(g.list):'<div class="empty">None</div>'):'')).join('')}
+function rehead(){const h=$('#lh');if(!h)return;const a=document.activeElement,k=a&&(a.dataset.set||a.dataset.pre||a.dataset.sort);h.outerHTML=head();if(k){const n=document.querySelector('[data-set="'+k+'"],[data-pre="'+k+'"],[data-sort="'+k+'"]');if(n)n.focus()}}
+function shown2(root){if(V==='D'){dState=finished(root)?'done':'todo';if(!inKind(root,dKind))dKind='all'}if(V==='A'&&!inSet(root,fset))fset='all';if(V==='C'&&!inSet(root,curSet()))preset='all';if(V==='B'){bOpen[finished(root)?'done':'todo']=true}}
+function protoClick(e){const ds=e.target.closest('[data-ds]');if(ds){dState=ds.dataset.ds;relist();rehead();const n=document.querySelector('[data-ds="'+dState+'"]');if(n)n.focus();return true}
+ const dk=e.target.closest('[data-dk]');if(dk){dKind=dk.dataset.dk;relist();rehead();const n=document.querySelector('[data-dk="'+dKind+'"]');if(n)n.focus();return true}
+ const s=e.target.closest('[data-set]');if(s){fset=s.dataset.set;if(fset==='open'&&fsort==='closed')fsort='num';if(fset==='done'&&fsort==='num')fsort='closed';relist();rehead();return true}
+ const p=e.target.closest('[data-pre]');if(p){preset=p.dataset.pre;relist();rehead();return true}
+ const c=e.target.closest('[data-sec]');if(c){const k=c.dataset.sec;bOpen[k]=!bOpen[k];relist();const n=document.querySelector('[data-sec="'+k+'"]');if(n)n.focus();return true}
+ return !!e.target.closest('select,label.srt')}
+function pick(){const every=data.tree.roots,gs=groups(every),roots=gs.flatMap(g=>g.list);
+ if(!roots.find(r=>r.number===sel))sel=roots.length?roots[0].number:null;return {every,roots,gs}}
+const subs=R=>flat(R).filter(({n,d})=>d>0&&n.children.length&&(finished(R)||!finished(n)||curSet()==='all'));
 const bar=n=>'<span class="pg"><i style="width:'+pct(n)+'%"></i></span>';
 const ahead=n=>{const k=left(n);return k?'<span class="left">'+k+' left</span>':'<span class="left none">done</span>'};
 const sub=({n,d})=>'<button class="li sub" data-x="'+esc(n.number)+'" style="padding-left:'+(12+d*18)+'px">'+mark(n)+'<span>'+title(n,'<span aria-hidden="true">↳ </span>')+'<small>#'+esc(n.number)+' · '+n.children.length+(n.children.length===1?' child':' children')+bar(n)+'</small></span><span class="r">'+ahead(n)+'</span></button>';
@@ -201,10 +259,10 @@ function hold(root){const a=document.activeElement;if(!a||!root.contains(a))retu
  return ()=>{const t=$('#det .tree'),n=k?by(k,v):gl?$('#det .open-gl'):vi?$('#det .view-it'):head?$('#det h3'):id?document.getElementById(id):null;
   go(n||(inList?by('s',String(sel))||$('#lst'):sel===fam&&i>=0&&t&&t.children.length?rowOf(t.children[Math.min(i,t.children.length-1)]):$('#det')))}}
 const rowOf=c=>c.matches('.zrow')?c.firstElementChild:c;
-function paint(){if(!data)return;const was=sel,d=$('#det'),top=d?d.scrollTop:0,back=hold($('#m')),{every,roots}=pick();
- $('#m').innerHTML=hero(every)+'<div class="split enter"><div><div class="list" id="lst"><span class="hl"></span><div id="rows">'+(listed=rows(roots))+'</div></div></div><div id="det"></div></div>';
+function paint(){if(!data)return;const was=sel,d=$('#det'),top=d?d.scrollTop:0,back=hold($('#m')),{every,gs}=pick();
+ $('#m').innerHTML=hero(every)+'<div class="split enter"><div>'+head()+'<div class="list" id="lst"><span class="hl"></span><div id="rows">'+(listed=rowsOf(gs))+'</div></div></div><div id="det"></div></div>';
  sync();roll();moveHl();stamp();choose();if(sel===was)$('#det').scrollTop=top;back();if(!$('#hits').hidden)find()}
-function relist(){if(!data)return;const was=sel,{roots}=pick(),html=rows(roots);
+function relist(){if(!data)return;const was=sel,{gs}=pick(),html=rowsOf(gs);
  if(html!==listed){listed=html;fade($('#rows'),'<div id="rows">'+html+'</div>')}sync();moveHl();
  if(sel!==was||sel===null&&detail(null)!==shown)choose()}
 async function call(method,path){const r=await fetch(path,{method});let v=null;try{v=await r.json()}catch(e){}
@@ -229,7 +287,7 @@ function aimAt(){if(!aim||sel!==aim.fam||view)return;const gone=Date.now()-aim.t
  if(!aim.done){aim.done=true;go(el);el.scrollIntoView({block:'nearest'})}}
 function jump(t){const r=last[0],w=r&&trail(r,t)?null:where(t);if(!w&&!r)return;closeView();land(t,w?w.root.number:r.number)}
 function land(t,R){const away=R!==sel;
- if(away){const root=kept(R);if(!root)return;if(!showAll&&finished(root))showAll=true;sel=R;reset(R)}
+ if(away){const root=kept(R);if(!root)return;shown2(root);rehead();sel=R;reset(R)}
  else if(zoom&&!inZoom(t)){zoom=null;moveHl(true)}
  clearTimeout(aim&&aim.off);aim={n:t,fam:R,head:t===(zoom&&zoom.R===R?zoom.X:R),t0:Date.now()};if(away){relist();choose()}else draw(...last)}
 function inZoom(t){const p=last[0]&&trail(last[0],zoom.X);return !!(p&&trail(p[p.length-1],t))}
@@ -277,7 +335,8 @@ function done(){showDone=!showDone;sync();if(data)draw(...last)}
 [[$('#sw'),toggle],[$('#sd'),done]].forEach(([s,f])=>{s.onclick=f;s.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();f()}}});
 $('#rf').onclick=()=>{if(busy())return;button(true,'Reading…');ask('POST','/api/refresh'+q(),'The refresh failed: ')};
 function unfold(u){unfolded.add(+u.dataset.u);draw(...last)}
-$('#m').onclick=e=>{if(e.target.closest('#vb')){leave();return}
+$('#m').onchange=e=>{const s=e.target.closest('[data-sort]');if(!s)return;const k=s.dataset.sort;if(k==='a')fsort=s.value;else bSort[k]=s.value;relist();rehead();const n=document.querySelector('[data-sort="'+k+'"]');if(n)n.focus()};
+$('#m').onclick=e=>{if(protoClick(e))return;if(e.target.closest('#vb')){leave();return}
  const vi=e.target.closest('[data-v]');if(vi){openItem(+vi.dataset.v,'head');return}
  const row=e.target.closest('#det .tree [data-n]');if(row){if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();openItem(+row.dataset.n,'row');return}
  const u=e.target.closest('[data-u]');if(u){unfold(u);return}
@@ -358,4 +417,10 @@ $('#hits').onclick=e=>{const r=e.target.closest('[data-k]');if(r)choice(+r.datas
 $('.find').addEventListener('focusout',e=>{if(!$('.find').contains(e.relatedTarget))hideHits()});
 addEventListener('resize',()=>moveHl(true));
 boot();
+
+/* PROTOTYPE #51 switcher */
+(()=>{const ks=['D','A','B','C'],b=document.createElement('div');b.id='pv';b.innerHTML='<button id="pvl" aria-label="Previous variant">←</button><span>PROTOTYPE · '+esc(VN[V]||V)+'</span><button id="pvr" aria-label="Next variant">→</button>';document.body.append(b);
+ const to=d=>{const i=(ks.indexOf(V)+d+ks.length)%ks.length;const u=new URL(location.href);u.searchParams.set('variant',ks[i]);location.href=u.href};
+ $('#pvl').onclick=()=>to(-1);$('#pvr').onclick=()=>to(1);
+ addEventListener('keydown',e=>{const t=e.target;if(t.closest&&t.closest('input,textarea,select,[contenteditable]'))return;if(e.key==='ArrowLeft')to(-1);if(e.key==='ArrowRight')to(1)})})();
 </script></body></html>

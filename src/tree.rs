@@ -30,6 +30,7 @@ pub struct Node {
     pub from: Option<u64>,
     /// The header's `blocks`, the derived list kept in step with the other ends' `blocked_by`.
     pub blocks: Vec<u64>,
+    pub closed_at: Option<String>,
     pub children: Vec<Node>,
 }
 
@@ -195,6 +196,7 @@ fn node(
         related: h.related,
         from: h.from,
         blocks: h.blocks,
+        closed_at: it.closed_at.clone(),
         children,
     }
 }
@@ -242,7 +244,7 @@ fn node_json(n: &Node) -> Value {
         "url": n.url, "labels": n.labels, "extra": n.extra,
         "closed": n.closed, "total": n.total,
         "blocked_by_open": n.blocked_by_open,
-        "related": n.related, "from": n.from, "blocks": n.blocks,
+        "related": n.related, "from": n.from, "blocks": n.blocks, "closed_at": n.closed_at,
         "children": n.children.iter().map(node_json).collect::<Vec<_>>(),
     })
 }
