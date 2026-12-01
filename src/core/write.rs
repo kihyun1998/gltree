@@ -1,11 +1,11 @@
 //! Writing the tree: a new item, a move and an edit, each with its header, its links and the
 //! lists derived on the other ends, in one step.
 
-use crate::check::{Family, StatePolicy};
-use crate::derived;
-use crate::header::{self, Header};
-use crate::item::{Item, State};
-use crate::scheme::FrontMatter;
+use crate::core::check::{Family, StatePolicy};
+use crate::core::derived;
+use crate::core::header::{self, Header};
+use crate::core::item::{Item, State};
+use crate::core::scheme::FrontMatter;
 use crate::tracker::{Created, Error, Tracker};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashSet};
@@ -155,7 +155,7 @@ pub fn require_opt_in(opted_in: bool) -> Result<(), Error> {
     }
     Err(Error::Refused(format!(
         "this repo has no {}; gltree writes only to a tracker whose repo commits one",
-        crate::config::FILE
+        crate::adapters::config::FILE
     )))
 }
 
@@ -320,7 +320,7 @@ pub fn move_item(
                 "#{p} is #{n}'s `from`; drop it before making #{p} its parent"
             )));
         }
-        let below = crate::tree::subtree(tracker, &FrontMatter, n)?;
+        let below = crate::core::tree::subtree(tracker, &FrontMatter, n)?;
         if below.iter().any(|it| it.iid == p) {
             return Err(Error::Refused(format!(
                 "#{p} is #{n} or below it; moving #{n} there would make a cycle"
@@ -555,7 +555,7 @@ pub fn edited_json(e: &Edited) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tracker::FakeTracker;
+    use crate::tracker::fake::FakeTracker;
 
     /// A body whose header names `n` as the parent.
     fn p(n: u64) -> String {
@@ -573,7 +573,7 @@ mod tests {
     fn rules(opted_in: bool) -> Rules<'static> {
         Rules {
             opted_in,
-            policy: &crate::check::RootsOnly,
+            policy: &crate::core::check::RootsOnly,
             extra_keys: &[],
         }
     }
@@ -588,11 +588,11 @@ mod tests {
         l.iter().map(|s| s.to_string()).collect()
     }
 
-    fn clean(t: &FakeTracker) -> Vec<crate::check::Finding> {
-        crate::check::check(
+    fn clean(t: &FakeTracker) -> Vec<crate::core::check::Finding> {
+        crate::core::check::check(
             &t.all_items().unwrap(),
             &FrontMatter,
-            &crate::check::RootsOnly,
+            &crate::core::check::RootsOnly,
             &[],
         )
     }
@@ -867,7 +867,7 @@ mod tests {
 
     fn every_parent() -> Rules<'static> {
         Rules {
-            policy: &crate::check::EveryParent,
+            policy: &crate::core::check::EveryParent,
             ..rules(true)
         }
     }
@@ -1192,10 +1192,10 @@ mod tests {
             Err(Error::Refused(m)) if m.contains("`other`")
         ));
         assert_eq!(t.writes.borrow().len(), writes);
-        let found = crate::check::check(
+        let found = crate::core::check::check(
             &t.all_items().unwrap(),
             &FrontMatter,
-            &crate::check::RootsOnly,
+            &crate::core::check::RootsOnly,
             &declared,
         );
         assert!(found.is_empty(), "{found:?}");

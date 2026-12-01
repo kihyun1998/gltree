@@ -502,12 +502,12 @@ reasons below.
 
 ## Code
 - `src/serve.rs — JSON_VERSION, DEFAULT_PORT, PAGE, Open, Configure, Repo, Repo::named, App, Kept, Kept::new, Done, App::new, App::registered, App::start, App::repos_json, App::repo, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::summary, Repo::tree_of, Repo::item_of, ReadOne, open_items, App::ours, App::handle, Request, Head, Status, Response, utc, bind, serve, answer, parse_head, write`
-- `src/item.rs — Item::desc_html, Comment::body_html` (never written to a snapshot or `show --json`)
-- `src/tracker.rs — Tracker::item_rendered` (a source that renders nothing answers `item_with_comments`)
-- `src/repos.rs — Repo, RepoList, RepoList::file_in, RepoList::load, RepoList::add, RepoList::remove, RepoList::save, name_error, clone_at, default_name`
-- `src/snapshot.rs — SnapshotFile::open` (the check before the address, a directory refused)
-- `src/config.rs — Badge` (serialised as it is into `/api/families`' `badges`)
-- `src/tracker.rs — FakeTracker::fail_all_items` (the unit test that a walk reads no full tracker)
+- `src/core/item.rs — Item::desc_html, Comment::body_html` (never written to a snapshot or `show --json`)
+- `src/tracker/mod.rs — Tracker::item_rendered` (a source that renders nothing answers `item_with_comments`)
+- `src/adapters/repos.rs — Repo, RepoList, RepoList::file_in, RepoList::load, RepoList::add, RepoList::remove, RepoList::save, name_error, clone_at, default_name`
+- `src/adapters/snapshot.rs — SnapshotFile::open` (the check before the address, a directory refused)
+- `src/adapters/config.rs — Badge` (serialised as it is into `/api/families`' `badges`)
+- `src/tracker/fake.rs — FakeTracker::fail_all_items` (the unit test that a walk reads no full tracker)
 - `src/serve.html`
 - `src/main.rs — Command::Serve, ServeList, serve_command, repo_list, registered_clone, registered_config, registered_tracker, serve_clone, serve_registered, listen, print_address, source, server, server_in`
 - `tests/cli.rs — serve_in, read_families, serve_that_stops, the serve_* tests, at_home, in_home, stand_in, read_repos`; `gltree` and `gltree_cmd` give every command they start a temporary home (`HOME` and `USERPROFILE`), and every test that runs `serve` or a `serve` subcommand starts it through them; the few tests that start the binary by hand run `tree`, `check`, `new`, `move` and `sync`, which never read `~/.gltree`; `serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one_named` serves three registered clones, two backed by local stand-ins that answer every GraphQL request with one page of work items and count the requests, and one whose folder is deleted, then rewrites one clone's `.gltree.toml` and breaks it, refreshing after each; `serve_prints_its_address_while_the_first_read_still_waits_on_the_server` holds the first read behind a local listener that never answers, since a snapshot's read ends too fast to show the order

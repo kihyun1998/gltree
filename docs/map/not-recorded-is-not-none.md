@@ -5,7 +5,7 @@ An item's `links`, `comments`, `closed_at` and `url` are `None` when the source 
 empty list (or an open item's absent date) only when it did; nothing reads `None` as "there are none".
 
 ## Why it is cross-cutting
-`Item` carries the distinction as `Option` (`src/item.rs`), but the type does not enforce the meaning:
+`Item` carries the distinction as `Option` (`src/core/item.rs`), but the type does not enforce the meaning:
 each site that fills an item decides whether it recorded the field, and each site that reads one
 decides what `None` means there. They do not call each other. A reader that treats `None` as empty, or
 a source that writes `Some(vec![])` for a field it never asked for, makes a command report a falsehood

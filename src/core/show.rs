@@ -1,6 +1,6 @@
 //! One item as `gltree show` prints it: title, state, labels, body and comments.
 
-use crate::item::{Comment, Item};
+use crate::core::item::{Comment, Item};
 use serde_json::{Value, json};
 
 pub const JSON_VERSION: u32 = 1;

@@ -51,7 +51,7 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
   is now reviewed and the golden rewritten from gltree's own output (maintainer, 2026-11-19).
 
 ## Code
-- `src/check.rs — Finding, check, check_with, render, to_json, JSON_VERSION`
+- `src/core/check.rs — Finding, check, check_with, render, to_json, JSON_VERSION`
 - `src/main.rs — Command::Check`
 - `tests/cli.rs — check_matches_its_golden_and_exits_1, check_json_lists_each_finding`; `tests/golden/check.txt`; `tests/fixtures/tracker.json`
 

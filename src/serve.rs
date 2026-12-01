@@ -1,9 +1,9 @@
 //! The local viewer: a page and a small JSON API over the tracker of the clone it runs in, or over
 //! every registered repo's, on 127.0.0.1 only.
 
-use crate::config::RepoConfig;
+use crate::adapters::config::RepoConfig;
+use crate::core::tree;
 use crate::tracker::{Error, Tracker};
-use crate::tree;
 use serde_json::{Value, json};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
@@ -641,9 +641,9 @@ fn write(mut stream: &TcpStream, res: &Response, head_only: bool) -> io::Result<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Badge;
-    use crate::item::{Item, State};
-    use crate::tracker::FakeTracker;
+    use crate::adapters::config::Badge;
+    use crate::core::item::{Item, State};
+    use crate::tracker::fake::FakeTracker;
 
     fn items() -> Vec<Item> {
         let mut root = Item::new(1, State::Open, "root", "+++\nchildren = [2]\n+++\n");
@@ -748,14 +748,14 @@ mod tests {
         child.labels = vec!["bug".into()];
         child.desc_html = Some("<p>child body</p>".into());
         child.comments = Some(vec![
-            crate::item::Comment {
+            crate::core::item::Comment {
                 author: Some("mina".into()),
                 created_at: "2026-01-01T00:00:00Z".into(),
                 body: "first".into(),
                 internal: false,
                 body_html: Some("<p>first</p>".into()),
             },
-            crate::item::Comment {
+            crate::core::item::Comment {
                 author: None,
                 created_at: "2026-01-02T00:00:00Z".into(),
                 body: "second".into(),

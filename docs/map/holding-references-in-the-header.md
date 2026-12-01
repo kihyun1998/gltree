@@ -17,7 +17,7 @@ it writes it back without touching the body after it.
   `parse` is strict and returns the reason a block is out of form; `refs_of` takes the four keys a
   person writes (`parent`, `from`, `related`, `blocked_by`) as far as each value can be read, so one
   bad key hides nothing else; `parent_of` reads `parent` alone; `loose` takes every `[extra]` key the
-  block holds and reads a block out of form as none, for display. Source: `src/header.rs`.
+  block holds and reads a block out of form as none, for display. Source: `src/core/header.rs`.
 - **Strict means** (`parse`): valid TOML; only the keys of `REFS` plus `notes` and `extra`; numbers
   are positive integers; lists ascending, no number twice, never empty; `[notes]` keys from `NOTED`,
   each naming a key the header holds; `[extra]` keys the repo config declares; `from` not equal to
@@ -39,8 +39,8 @@ it writes it back without touching the body after it.
 - Input bound: a description is whatever the server returns; nothing here bounds its size.
 
 ## Code
-- `src/header.rs — FENCE, REFS, NOTED, Header, Header::drop_orphan_notes, Header::has, Header::naming, Split, fenced, parse, refs_of, OLD_HEAD_KEYS, old_head, loose, extra_json, parent_of, render, with_header`
-- `src/scheme.rs — FrontMatter::parent_of, ParentLine::parse` (`ParentLine` has no caller outside its test; ADR-0004 says only `migrate` reads the old format, and `migrate` has its own reader)
+- `src/core/header.rs — FENCE, REFS, NOTED, Header, Header::drop_orphan_notes, Header::has, Header::naming, Split, fenced, parse, refs_of, OLD_HEAD_KEYS, old_head, loose, extra_json, parent_of, render, with_header`
+- `src/core/scheme.rs — FrontMatter::parent_of, ParentLine::parse` (`ParentLine` has no caller outside its test; ADR-0004 says only `migrate` reads the old format, and `migrate` has its own reader)
 
 ## Reference behaviour
 **None.**

@@ -1,6 +1,6 @@
 //! A tracker read from a snapshot file: a JSON list of items.
 
-use crate::item::Item;
+use crate::core::item::Item;
 use crate::tracker::{Created, Error, Linked, Tracker, level_of};
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
@@ -134,7 +134,7 @@ impl Tracker for SnapshotFile {
 #[cfg(test)]
 mod tests {
     use super::{SnapshotFile, replace_file};
-    use crate::item::{Comment, State};
+    use crate::core::item::{Comment, State};
     use std::io::Write;
     use std::path::{Path, PathBuf};
 
@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn comments_survive_the_file_and_an_item_without_them_stays_not_recorded() {
-        let mut a = crate::item::Item::new(1, State::Open, "t", "");
+        let mut a = crate::core::item::Item::new(1, State::Open, "t", "");
         a.comments = Some(vec![Comment {
             author: None,
             created_at: "2026-01-02T03:04:05Z".into(),
@@ -289,9 +289,9 @@ mod tests {
             internal: true,
             body_html: None,
         }]);
-        let mut b = crate::item::Item::new(2, State::Open, "t", "");
+        let mut b = crate::core::item::Item::new(2, State::Open, "t", "");
         b.comments = Some(vec![]);
-        let c = crate::item::Item::new(3, State::Open, "t", "");
+        let c = crate::core::item::Item::new(3, State::Open, "t", "");
         let bytes = SnapshotFile::to_bytes(&[a.clone(), b.clone(), c.clone()]);
         assert_eq!(SnapshotFile::parse(&bytes).unwrap(), vec![a, b, c]);
     }
@@ -333,13 +333,13 @@ mod tests {
     #[test]
     fn what_to_bytes_writes_parse_reads_back() {
         let mut a =
-            crate::item::Item::new(2, State::Closed, "설정 「외관」", "Parent: #1\r\n\r\nx");
+            crate::core::item::Item::new(2, State::Closed, "설정 「외관」", "Parent: #1\r\n\r\nx");
         a.kind = "task".into();
         a.labels = vec!["SPEC".into()];
         a.links = Some(vec![1]);
         a.closed_at = Some("2026-10-21T03:34:56Z".into());
         a.url = Some("https://gitlab.example.com/team/app/-/issues/2".into());
-        let b = crate::item::Item::new(1, State::Open, "t1", "");
+        let b = crate::core::item::Item::new(1, State::Open, "t1", "");
         let back = SnapshotFile::parse(&SnapshotFile::to_bytes(&[a.clone(), b.clone()])).unwrap();
         assert_eq!(back, vec![b, a]);
     }

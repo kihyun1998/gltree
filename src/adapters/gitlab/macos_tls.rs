@@ -1,8 +1,8 @@
 //! TLS to the tracker on macOS when a CA is configured: a pinned rustls verifier, in place of
 //! native-tls. The agent is built here only on macOS; every other platform keeps native-tls in
-//! `gitlab.rs`. Territory: `docs/map/reading-the-server.md`.
+//! `GitLab::new`. Territory: `docs/map/reading-the-server.md`.
 
-use crate::gitlab::{TRACKER, ca_name};
+use super::{TRACKER, ca_name};
 use crate::tracker::Error;
 use std::io::{Read, Write};
 use std::path::Path;

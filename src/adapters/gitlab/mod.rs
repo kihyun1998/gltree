@@ -1,11 +1,16 @@
 //! The tracker on a GitLab server, over its GraphQL API.
 
-use crate::item::{Comment, Item, State};
-use crate::login::Login;
+use crate::core::item::{Comment, Item, State};
 use crate::tracker::{Created, Error, Linked, Tracker};
+use login::Login;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use ureq::Agent;
+
+pub mod login;
+#[cfg(target_os = "macos")]
+pub mod macos_tls;
+pub mod remote;
 // Every platform but macOS hands the configured CA to native-tls. macOS goes through the pinned
 // verifier in `macos_tls`, because Security.framework refuses a long-lived self-signed sheet.
 #[cfg(not(target_os = "macos"))]
@@ -37,7 +42,7 @@ impl GitLab {
                     .map_err(|e| Error::unreadable(ca_name(path), e.to_string()))?;
 
                 #[cfg(target_os = "macos")]
-                let agent = crate::macos_tls::agent(config.build(), &pem, path)?;
+                let agent = macos_tls::agent(config.build(), &pem, path)?;
 
                 #[cfg(not(target_os = "macos"))]
                 let agent = {

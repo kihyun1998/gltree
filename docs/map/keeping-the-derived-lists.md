@@ -14,7 +14,7 @@ holds, and written back by `gltree sync`.
 - **One calculation.** `expected` lists, for item N, the items whose `parent`, `blocked_by` or
   `related` names N (read with `refs_of`); `rebuilt` sets the lists from it; `changes` names each list
   that differs. `check` (the `derived` finding), `sync`, every write's sync step and `migrate`'s plan
-  all call these, so they cannot disagree. Source: `src/derived.rs` and its callers.
+  all call these, so they cannot disagree. Source: `src/core/derived.rs` and its callers.
 - **`related` is the union of both ends**: a mirror is added, never taken away. Removing a related
   item is therefore an edit on both ends ([writing-the-tree](writing-the-tree.md)), not a sync.
   Source: `rebuilt`.
@@ -39,7 +39,7 @@ holds, and written back by `gltree sync`.
   (commit 643a6c2, 2026-10-22).
 
 ## Code
-- `src/derived.rs — Expected, expected, Change, rebuilt, changes, sync_one, sync_all, naming_index, write, render, to_json, JSON_VERSION`
+- `src/core/derived.rs — Expected, expected, Change, rebuilt, changes, sync_one, sync_all, naming_index, write, render, to_json, JSON_VERSION`
 - `src/main.rs — Command::Sync`
 
 ## Reference behaviour

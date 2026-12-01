@@ -54,8 +54,11 @@ something in the repo commits to it — code, a decision record, or an open issu
 absent note means nothing does.
 
 ## The shape
-A pure core — the header, the derived lists, check, tree, roots, migrate, show — works on `Item`
-values behind one port (`Tracker`), with three adapters: the GitLab server, a snapshot file, and an
-in-memory fake for tests. `src/main.rs` reads the repo config once and dispatches, except for `serve`, which reads the config of each repo it shows, and `update`, which reads GitHub's latest release and replaces the running binary (`src/update.rs`); `src/serve.rs` serves a local page and a JSON API over the same core, for the clone it runs in or for every repo registered in `~/.gltree/repos.toml` (`src/repos.rs`). The largest gap:
+The module tree shows the layers. A pure core (`src/core/`) — the item, the header and the relation
+scheme, the derived lists, check, tree, roots, migrate, show and the writes — works on `Item` values
+behind one port (`Tracker`, `src/tracker/`), with three adapters: the GitLab server with its login,
+remote and macOS TLS (`src/adapters/gitlab/`), a snapshot file (`src/adapters/snapshot.rs`), and an
+in-memory fake for tests (`src/tracker/fake.rs`). The repo config and the repo list are read beside
+them, in `src/adapters/`. `src/main.rs` reads the repo config once and dispatches, except for `serve`, which reads the config of each repo it shows, and `update`, which reads GitHub's latest release and replaces the running binary (`src/update.rs`); `src/serve.rs` serves a local page and a JSON API over the same core, for the clone it runs in or for every repo registered in `~/.gltree/repos.toml` (`src/adapters/repos.rs`). The largest gap:
 callers outside the repository read its JSON and flags, and nothing in the repository checks those
 fields against what they read.

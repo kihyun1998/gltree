@@ -22,15 +22,15 @@ hanging an open item under a closed one.
 - **`every-parent`**: every item with children, on its **direct** children only. A closed grandparent
   over a closed child and an open grandchild is not reported; the child is. Source:
   `EveryParent::judge`, test `every_parent_judges_direct_children_only`.
-- **The write-time guard** (`refuse_closed_above` in `src/write.rs`): the policy judges the target
+- **The write-time guard** (`refuse_closed_above` in `src/core/write.rs`): the policy judges the target
   parent and each ancestor, with the moving item as a direct child of the target and a descendant of
   all, one `level` per ancestor. Under `roots-only` a closed slice still takes a child; a closed root
   above it does not (test `a_closed_item_may_go_under_a_closed_parent` and the roots-only case).
 
 ## Code
-- `src/check.rs — StatePolicy, Family, RootsOnly, EveryParent, descendants`
-- `src/config.rs — POLICIES, RepoConfig::policy`
-- `src/write.rs — refuse_closed_above`
+- `src/core/check.rs — StatePolicy, Family, RootsOnly, EveryParent, descendants`
+- `src/adapters/config.rs — POLICIES, RepoConfig::policy`
+- `src/core/write.rs — refuse_closed_above`
 
 ## Reference behaviour
 **None.**

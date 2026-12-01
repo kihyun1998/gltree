@@ -1,8 +1,8 @@
 //! The tracker's roots, filtered for tools that act on finished features.
 
-use crate::header;
-use crate::item::{Item, State};
-use crate::scheme::RelationScheme;
+use crate::core::header;
+use crate::core::item::{Item, State};
+use crate::core::scheme::RelationScheme;
 use crate::tracker::Error;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -143,7 +143,7 @@ pub fn to_json(roots: &[&Item], states: &HashMap<u64, State>) -> Value {
                 "url": it.url,
                 "from": h.from,
                 "extra": extra,
-                "blocked_by_open": crate::tree::open_blockers(&it.desc, states),
+                "blocked_by_open": crate::core::tree::open_blockers(&it.desc, states),
             })
         })
         .collect();
@@ -153,7 +153,7 @@ pub fn to_json(roots: &[&Item], states: &HashMap<u64, State>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scheme::FrontMatter;
+    use crate::core::scheme::FrontMatter;
 
     fn it(iid: u64, state: State, desc: &str, labels: &[&str], closed: Option<&str>) -> Item {
         let mut i = Item::new(iid, state, &format!("t{iid}"), desc);
@@ -364,7 +364,7 @@ mod tests {
             None,
         );
         r.links = Some(vec![1, 4]);
-        let v = &to_json(&[&r], &crate::tree::states(&all))["roots"][0];
+        let v = &to_json(&[&r], &crate::core::tree::states(&all))["roots"][0];
         assert_eq!(v["blocked_by_open"], json!([4]));
     }
 
@@ -379,7 +379,7 @@ mod tests {
                 "#4 [open] closed:- labels:SPEC t4"
             ]
         );
-        let v = to_json(&picked, &crate::tree::states(&all));
+        let v = to_json(&picked, &crate::core::tree::states(&all));
         assert_eq!(v["version"], 2);
         assert_eq!(v["roots"][0]["first_line"], "REG: K-1");
         assert_eq!(v["roots"][0]["closed_at"], "2026-10-19T23:59:59Z");

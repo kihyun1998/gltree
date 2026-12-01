@@ -8,7 +8,7 @@ no `pageInfo`, since it cannot hold more than it asked: `level_query`'s `workIte
 with at most `LEVEL_BATCH` numbers a request, and the single-item queries' `workItems(iids:[N],first:1)`.
 
 ## Why it is cross-cutting
-Each connection is asked and parsed at its own site in `src/gitlab.rs`, and nothing ties them
+Each connection is asked and parsed at its own site in `src/adapters/gitlab/mod.rs`, and nothing ties them
 together: a selection left without `pageInfo`, or a parser that does not read it, returns the
 server's first page with no error. What reads the result cannot tell a short list from a full one —
 a short tree draws as complete, `check` reports links as missing, a short label list shows a decided

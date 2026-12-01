@@ -42,9 +42,9 @@ the links and the lists on the other ends in step, and a failure partway says ex
   `check` at its baseline (commit 971f508).
 
 ## Code
-- `src/write.rs — Rules, Steps, run, link, sync, unlink_unexplained, sorted, refuse_closed_above, require_all, split_labels, require_opt_in, Refs, New, new_item, new_json, Moved, read, move_item, moved_json, Edits, Edited, blocked_through, edit_item, edited_json, JSON_VERSION, NEW_JSON_VERSION`
+- `src/core/write.rs — Rules, Steps, run, link, sync, unlink_unexplained, sorted, refuse_closed_above, require_all, split_labels, require_opt_in, Refs, New, new_item, new_json, Moved, read, move_item, moved_json, Edits, Edited, blocked_through, edit_item, edited_json, JSON_VERSION, NEW_JSON_VERSION`
 - `src/main.rs — Command::New, Command::Edit, Command::Move, parse_extra`
-- `src/tracker.rs — FakeTracker (fail_links, fail_unlinks, fail_descs)`
+- `src/tracker/fake.rs — FakeTracker (fail_links, fail_unlinks, fail_descs)`
 
 ## Reference behaviour
 **None.**

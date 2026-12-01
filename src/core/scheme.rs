@@ -1,6 +1,6 @@
 //! Relation schemes: where a tracker records an item's parent.
 
-use crate::item::Item;
+use crate::core::item::Item;
 
 pub trait RelationScheme {
     fn parent_of(&self, item: &Item) -> Option<u64>;
@@ -11,7 +11,7 @@ pub struct FrontMatter;
 
 impl RelationScheme for FrontMatter {
     fn parent_of(&self, item: &Item) -> Option<u64> {
-        crate::header::parent_of(&item.desc)
+        crate::core::header::parent_of(&item.desc)
     }
 }
 
@@ -33,7 +33,7 @@ impl ParentLine {
 #[cfg(test)]
 mod tests {
     use super::{FrontMatter, ParentLine, RelationScheme};
-    use crate::item::{Item, State};
+    use crate::core::item::{Item, State};
 
     #[test]
     fn the_parent_comes_from_the_header_only() {

@@ -71,8 +71,8 @@ the server one depth at a time.
 - Input bound: a snapshot is read whole into memory; the walk is bounded by the tree.
 
 ## Code
-- `src/tree.rs — Node, tree, live_tree, with_open_work, states, blockers, open_blockers, subtree, draw, node, render, render_into, to_json, node_json, JSON_VERSION`
-- `src/scheme.rs — RelationScheme, FrontMatter`
+- `src/core/tree.rs — Node, tree, live_tree, with_open_work, states, blockers, open_blockers, subtree, draw, node, render, render_into, to_json, node_json, JSON_VERSION`
+- `src/core/scheme.rs — RelationScheme, FrontMatter`
 - `src/main.rs — Command::Tree`
 - `tests/cli.rs`; `tests/golden/tree-1.txt, tree-3.txt, tree-9.txt, tree-all.txt, tree--all.txt`; `.gitattributes`
 

@@ -93,4 +93,4 @@ implementation, which is why its output is what callers read; it does not decide
 - [updating-gltree](updating-gltree.md) — `update`'s text and exit status.
 
 ## Known holes / open
-- Shapes are tested (`show_as_json_carries_the_same_fields` in `tests/cli.rs`; `json_carries_from_and_extra_and_the_first_line_after_the_header` in `src/roots.rs`), but a test is edited along with a rename: nothing here marks which fields are read outside, besides this note.
+- Shapes are tested (`show_as_json_carries_the_same_fields` in `tests/cli.rs`; `json_carries_from_and_extra_and_the_first_line_after_the_header` in `src/core/roots.rs`), but a test is edited along with a rename: nothing here marks which fields are read outside, besides this note.

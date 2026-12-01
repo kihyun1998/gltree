@@ -1,9 +1,9 @@
 //! Every way a tracker breaks the tree convention.
 
-use crate::derived;
-use crate::header;
-use crate::item::{Item, State};
-use crate::scheme::RelationScheme;
+use crate::core::derived;
+use crate::core::header;
+use crate::core::item::{Item, State};
+use crate::core::scheme::RelationScheme;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -274,7 +274,7 @@ pub fn to_json(findings: &[Finding]) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scheme::FrontMatter;
+    use crate::core::scheme::FrontMatter;
     use State::{Closed, Open};
 
     /// A body whose header names `n` as the parent.

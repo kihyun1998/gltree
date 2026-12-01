@@ -1,8 +1,8 @@
 //! The lists gltree keeps on the other end of a relation — `children`, `blocks` and the `related`
 //! mirror — worked out from the truth, checked, and written back by `sync` (ADR-0004).
 
-use crate::header::{self, Header};
-use crate::item::Item;
+use crate::core::header::{self, Header};
+use crate::core::item::Item;
 use crate::tracker::{Error, Tracker};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashMap};
@@ -204,8 +204,8 @@ pub fn to_json(changes: &[Change], dry_run: bool) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::item::State::Open;
-    use crate::tracker::FakeTracker;
+    use crate::core::item::State::Open;
+    use crate::tracker::fake::FakeTracker;
 
     fn item(iid: u64, desc: &str, links: &[u64]) -> Item {
         let mut it = Item::new(iid, Open, &format!("t{iid}"), desc);
@@ -284,10 +284,10 @@ mod tests {
             bare()[1].desc,
             "the truth is never rewritten"
         );
-        let found = crate::check::check(
+        let found = crate::core::check::check(
             &t.all_items().unwrap(),
-            &crate::scheme::FrontMatter,
-            &crate::check::RootsOnly,
+            &crate::core::scheme::FrontMatter,
+            &crate::core::check::RootsOnly,
             &[],
         );
         assert!(found.is_empty(), "{found:?}");

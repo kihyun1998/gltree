@@ -71,7 +71,7 @@ the walk this adapter serves, not the adapter.
   (`CaUsedAsEndEntity`), while the OS verifiers accept a trusted self-signed sheet. A wrong CA is
   refused ("untrusted root"), measured on Windows (commit 2bcb3f2, 2026-10-21). Without a configured
   CA, ureq's default rustls with the WebPki roots (commit 9e25da8, 2026-10-22).
-- **TLS with a configured CA, on macOS: gltree's pinned verifier** (`src/macos_tls.rs`). macOS
+- **TLS with a configured CA, on macOS: gltree's pinned verifier** (`src/adapters/gitlab/macos_tls.rs`). macOS
   native-tls is Security.framework, which refuses a server certificate whose validity exceeds Apple's
   825-day maximum, and a self-hosted CE's sheet is routinely a decade long — measured (#9). The
   verifier trusts only the configured CA: the presented leaf must be byte-identical to one of its
@@ -83,11 +83,12 @@ the walk this adapter serves, not the adapter.
   (commit e5fe873, 2026-10-22).
 
 ## Code
-- `src/tracker.rs — Tracker, Error, Linked, Created, FakeTracker, level_of`
-- `src/remote.rs — Remote::parse, Remote::of_clone`
-- `src/login.rs — Login, TOKEN_ENV, CA_ENV, glab_config_paths, read_glab_config, login`
-- `src/gitlab.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, level_query, parse_level, page_query, parse_page, next_cursor, brief, answer, created, linked, link_id, encode_path`
-- `src/macos_tls.rs — agent, parse_ca_ders, PinnedVerifier, check_name_and_validity, host_matches, PinnedConnector, PinnedTlsTransport`
+- `src/tracker/mod.rs — Tracker, Error, Linked, Created, level_of`
+- `src/tracker/fake.rs — FakeTracker`
+- `src/adapters/gitlab/remote.rs — Remote::parse, Remote::of_clone`
+- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, glab_config_paths, read_glab_config, login`
+- `src/adapters/gitlab/mod.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, level_query, parse_level, page_query, parse_page, next_cursor, brief, answer, created, linked, link_id, encode_path`
+- `src/adapters/gitlab/macos_tls.rs — agent, parse_ca_ders, PinnedVerifier, check_name_and_validity, host_matches, PinnedConnector, PinnedTlsTransport`
 - `src/main.rs — server, server_in, source`
 - `Cargo.toml — ureq features, the macOS-only rustls and x509-parser dependencies`
 

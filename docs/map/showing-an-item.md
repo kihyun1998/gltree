@@ -25,8 +25,8 @@ a person reads during an outage or as JSON.
   server, in text and `--json` (commit 4cec8b2, 2026-11-06).
 
 ## Code
-- `src/show.rs — clean, body_lines, render, comment_head, to_json, JSON_VERSION`
-- `src/gitlab.rs — read_item_with_comments, item_query`
+- `src/core/show.rs — clean, body_lines, render, comment_head, to_json, JSON_VERSION`
+- `src/adapters/gitlab/mod.rs — read_item_with_comments, item_query`
 - `src/main.rs — Command::Show`
 
 ## Reference behaviour

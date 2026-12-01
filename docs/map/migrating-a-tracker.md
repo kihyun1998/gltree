@@ -36,7 +36,7 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
   links between related issues that no head line names (commit 11bddfb, 2026-10-22).
 
 ## Code
-- `src/migrate.rs — Words, Change, Plan, numbers, Line, read_line, read_head, plan, applied, apply, counts, render, to_json, JSON_VERSION`
+- `src/core/migrate.rs — Words, Change, Plan, numbers, Line, read_line, read_head, plan, applied, apply, counts, render, to_json, JSON_VERSION`
 - `src/main.rs — Command::Migrate`
 
 ## Reference behaviour

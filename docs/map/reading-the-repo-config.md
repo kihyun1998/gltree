@@ -47,10 +47,10 @@ its own first-line words, and the badges `serve` shows.
   folder as the path it registers.
 
 ## Code
-- `src/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::of_clone, bare_key, toplevel`
-- `src/write.rs — require_opt_in`
+- `src/adapters/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::of_clone, bare_key, toplevel`
+- `src/core/write.rs — require_opt_in`
 - `src/main.rs — run_in_clone` (reads the config once, before the command), `serve_clone`, `registered_config`
-- `src/repos.rs — clone_at` (calls `toplevel`)
+- `src/adapters/repos.rs — clone_at` (calls `toplevel`)
 
 ## Reference behaviour
 **None.**
@@ -66,5 +66,5 @@ its own first-line words, and the badges `serve` shows.
 - [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there; a key renamed here is a page that shows nothing.
 
 ## Known holes / open
-- `root_label` is parsed and defaulted but nothing reads it (`git grep root_label -- src`: only `src/config.rs`) (commit 6be32e0, 2026-10-22, recorded it; still true at HEAD).
-- `RepoConfig::scheme` ignores `relation_scheme`, since `front-matter` is the only name `parse` admits; the write path uses `FrontMatter` directly (`src/write.rs`).
+- `root_label` is parsed and defaulted but nothing reads it (`git grep root_label -- src`: only `src/adapters/config.rs`) (commit 6be32e0, 2026-10-22, recorded it; still true at HEAD).
+- `RepoConfig::scheme` ignores `relation_scheme`, since `front-matter` is the only name `parse` admits; the write path uses `FrontMatter` directly (`src/core/write.rs`).

@@ -1,7 +1,7 @@
 //! The repo config: `.gltree.toml` at a consuming repo's root, saying it uses gltree and how.
 
-use crate::check::{EveryParent, RootsOnly, StatePolicy};
-use crate::scheme::{FrontMatter, RelationScheme};
+use crate::core::check::{EveryParent, RootsOnly, StatePolicy};
+use crate::core::scheme::{FrontMatter, RelationScheme};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -244,8 +244,8 @@ mod tests {
     fn every_parent_reaches_the_policy_itself() {
         let c = RepoConfig::parse(Some("state_policy = \"every-parent\"")).unwrap();
         // a closed non-root over an open child is judged by every-parent, not by roots-only
-        use crate::check::Family;
-        use crate::item::{Item, State};
+        use crate::core::check::Family;
+        use crate::core::item::{Item, State};
         let parent = Item::new(2, State::Closed, "t2", "+++\nparent = 1\n+++\n");
         let child = Item::new(3, State::Open, "t3", "+++\nparent = 2\n+++\n");
         let kids = [&child];

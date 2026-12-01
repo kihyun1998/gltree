@@ -2,9 +2,9 @@
 //! key lines become the header, the lists derived on the other ends are filled, and every
 //! reference gets its link. The only reader of the old format left.
 
-use crate::derived;
-use crate::header::{self, Header};
-use crate::item::Item;
+use crate::core::derived;
+use crate::core::header::{self, Header};
+use crate::core::item::Item;
 use crate::tracker::{Error, Tracker};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -336,7 +336,7 @@ pub fn to_json(plan: &Plan, applied: bool) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::item::State::Open;
+    use crate::core::item::State::Open;
 
     fn item(iid: u64, desc: &str, links: &[u64]) -> Item {
         let mut it = Item::new(iid, Open, &format!("t{iid}"), desc);
@@ -454,10 +454,10 @@ mod tests {
             ]
         );
         assert_eq!(p.links, [(2, 4)]);
-        let checked = crate::check::check(
+        let checked = crate::core::check::check(
             &applied(&items, &p),
-            &crate::scheme::FrontMatter,
-            &crate::check::RootsOnly,
+            &crate::core::scheme::FrontMatter,
+            &crate::core::check::RootsOnly,
             &["marker".into()],
         );
         assert!(checked.is_empty(), "{checked:?}");
@@ -490,7 +490,7 @@ mod tests {
             ),
             (4, 1, 2, 1, 1, 1)
         );
-        let t = crate::tracker::FakeTracker::new(items);
+        let t = crate::tracker::fake::FakeTracker::new(items);
         apply(&t, &p).unwrap();
         assert_eq!(
             *t.writes.borrow(),
@@ -505,7 +505,7 @@ mod tests {
     fn a_refused_write_says_to_fix_what_it_names_before_applying_again() {
         let items = tracker();
         let p = plan(&items, &words(), &["marker".into()]).unwrap();
-        let t = crate::tracker::FakeTracker::new(items);
+        let t = crate::tracker::fake::FakeTracker::new(items);
         t.fail_descs.set(Some(1));
         let e = apply(&t, &p).unwrap_err().to_string();
         assert!(e.starts_with("1 of 4 items written, then #2 failed"), "{e}");

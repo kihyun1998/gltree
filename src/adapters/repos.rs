@@ -1,7 +1,7 @@
 //! The repos `gltree serve` shows: `~/.gltree/repos.toml`, each a name and the path of a clone.
 
-use crate::remote::Remote;
-use crate::snapshot::replace_file;
+use crate::adapters::gitlab::remote::Remote;
+use crate::adapters::snapshot::replace_file;
 use crate::tracker::Error;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -138,7 +138,7 @@ pub fn name_error(name: &str) -> Option<String> {
 /// The clone `serve add` registers for `path`: its top folder and the GitLab project its `origin`
 /// names. Refuses a path that is not inside a git clone.
 pub fn clone_at(path: &Path) -> Result<(PathBuf, Remote), Error> {
-    let Some(top) = crate::config::toplevel(path) else {
+    let Some(top) = super::config::toplevel(path) else {
         return Err(Error::Refused(format!(
             "`{}` is not a git clone",
             path.display()

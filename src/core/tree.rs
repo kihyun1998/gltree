@@ -1,8 +1,8 @@
 //! A tree of items under a root, with closed/all descendants per node.
 
-use crate::header;
-use crate::item::{Item, State};
-use crate::scheme::RelationScheme;
+use crate::core::header;
+use crate::core::item::{Item, State};
+use crate::core::scheme::RelationScheme;
 use crate::tracker::{Error, Tracker};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -83,7 +83,7 @@ pub fn states(items: &[Item]) -> HashMap<u64, State> {
 fn blockers(items: &[Item]) -> Vec<u64> {
     let set: std::collections::BTreeSet<u64> = items
         .iter()
-        .flat_map(|it| crate::header::refs_of(&it.desc))
+        .flat_map(|it| crate::core::header::refs_of(&it.desc))
         .filter(|(k, _)| *k == "blocked_by")
         .map(|(_, b)| b)
         .collect();
@@ -93,7 +93,7 @@ fn blockers(items: &[Item]) -> Vec<u64> {
 /// The items `desc`'s `blocked_by` names that are open in `states`; an item the states do not know
 /// is left out, since `check` reports it as missing.
 pub fn open_blockers(desc: &str, states: &HashMap<u64, State>) -> Vec<u64> {
-    crate::header::refs_of(desc)
+    crate::core::header::refs_of(desc)
         .into_iter()
         .filter(|(k, b)| *k == "blocked_by" && states.get(b) == Some(&State::Open))
         .map(|(_, b)| b)
@@ -253,8 +253,8 @@ fn node_json(n: &Node) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scheme::FrontMatter;
-    use crate::tracker::FakeTracker;
+    use crate::core::scheme::FrontMatter;
+    use crate::tracker::fake::FakeTracker;
 
     fn item(iid: u64, state: State, desc: &str) -> Item {
         Item::new(iid, state, &format!("t{iid}"), desc)

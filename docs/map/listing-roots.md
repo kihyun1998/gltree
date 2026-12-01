@@ -30,7 +30,7 @@ finished features.
   draws, so a closed item whose parent is absent counts there and not here.
 
 ## Code
-- `src/roots.rs — Filter, label_matches, check_date, roots, closed_day, render, to_json, JSON_VERSION`
+- `src/core/roots.rs — Filter, label_matches, check_date, roots, closed_day, render, to_json, JSON_VERSION`
 - `src/main.rs — Command::Roots`
 
 ## Reference behaviour
