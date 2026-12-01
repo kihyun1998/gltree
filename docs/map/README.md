@@ -57,8 +57,17 @@ absent note means nothing does.
 The module tree shows the layers. A pure core (`src/core/`) — the item, the header and the relation
 scheme, the derived lists, check, tree, roots, migrate, show and the writes — works on `Item` values
 behind one port (`Tracker`, `src/tracker/`), with three adapters: the GitLab server with its login,
-remote and macOS TLS (`src/adapters/gitlab/`), a snapshot file (`src/adapters/snapshot.rs`), and an
-in-memory fake for tests (`src/tracker/fake.rs`). The repo config and the repo list are read beside
-them, in `src/adapters/`. `src/main.rs` hands the command line to `src/cli/`, where `commands.rs` defines each command with its help and `dispatch.rs` runs it: it reads the repo config once and dispatches, except for `serve`, which reads the config of each repo it shows, and `update`, which reads GitHub's latest release and replaces the running binary (`src/update.rs`); `src/serve/` serves a local page and a JSON API over the same core, for the clone it runs in or for every repo registered in `~/.gltree/repos.toml` (`src/adapters/repos.rs`). The largest gap:
+remote and macOS TLS (`src/adapters/gitlab/`: `query.rs` builds the queries, `answer.rs` reads the
+answers, `read.rs` follows the pages, `mod.rs` makes the calls), a snapshot file
+(`src/adapters/snapshot.rs`), and an in-memory fake for tests (`src/tracker/fake.rs`). The repo
+config and the repo list are read beside them, in `src/adapters/`. `src/main.rs` hands the command
+line to `src/cli/`: `commands.rs` defines each command with its help, `dispatch.rs` runs it, reading
+the repo config once, `sources.rs` opens its tracker; `serve` reads the config of each repo it shows
+(`src/cli/serve.rs`), and `update` reads GitHub's latest release and replaces the running binary
+(`src/update.rs`). `src/serve/` serves a local page and a JSON API over the same core, for the clone
+it runs in or for every repo registered in `~/.gltree/repos.toml` (`src/adapters/repos.rs`): `http.rs`
+reads requests and writes answers, `app.rs` and `repo.rs` hold what it serves, `routes.rs` answers
+each path, and `page/` is the page in markup, styles and a script by view. The CLI tests sit in
+`tests/cli/`, one file per command area, with the stand-ins they share in `support.rs`. The largest gap:
 callers outside the repository read its JSON and flags, and nothing in the repository checks those
 fields against what they read.

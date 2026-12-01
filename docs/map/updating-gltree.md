@@ -76,7 +76,8 @@ binary a package manager installed back to that manager.
 ## Code
 - `src/update.rs — API_ENV, Version, target, archive_name, Manager, manager_of, Report, render, Mode, update, install, latest, get, sum_for, Scratch, unpack, unchanged, replace, swap, clear_leftovers`
 - `src/cli/commands.rs — Command::Update`; `src/cli/dispatch.rs — run`
-- `tests/cli.rs — local_server (the one local stand-in that answers, shared with serve's `stand_in_keeping`), github_stand_in, release_stand_in, release_archive, binary_copy, update_with, left_beside, refuse_new_files, and the tests named update_* and a_plain_bin_folder_is_not_taken_for_cargo, a_binary_whose_replacement_cannot_be_written_is_left_as_it_was, a_staging_name_an_earlier_run_left_does_not_block_the_update`
+- `tests/cli/support.rs — local_server` (the one local stand-in that answers, shared with serve's `stand_in_keeping`)
+- `tests/cli/update.rs — github_stand_in, release_stand_in, release_archive, binary_copy, update_with, left_beside, refuse_new_files, and the tests named update_* and a_plain_bin_folder_is_not_taken_for_cargo, a_binary_whose_replacement_cannot_be_written_is_left_as_it_was, a_staging_name_an_earlier_run_left_does_not_block_the_update`
 
 ## Reference behaviour
 **None.**

@@ -61,7 +61,7 @@ implementation, which is why its output is what callers read; it does not decide
   `serve list`), and every argument a help line
   (`every_command_explains_itself_with_examples_that_parse`); every line but an example fits 80
   columns (`every_help_line_but_an_example_fits_80_columns`); both tests walk `serve`'s subcommands
-  too; `tests/cli.rs` reads `--help` and `-h`
+  too; `tests/cli/help.rs` reads `--help` and `-h`
   for every command.
 - **What callers are known to read** (read in the callers, 2026-11-19; not named here, maintainer,
   2026-11-19): consuming repositories commit `.gltree.toml` with `state_policy` and `extra_keys` and
@@ -78,7 +78,7 @@ implementation, which is why its output is what callers read; it does not decide
 - `src/cli/sources.rs — unreadable_dir, current_dir, server, server_in, source`
 - `src/cli/serve.rs — serve_command`
 - `src/cli/commands.rs — tests::every_command_explains_itself_with_examples_that_parse, tests::every_help_line_but_an_example_fits_80_columns, tests::the_usage_line_names_gltree_on_every_platform`
-- `tests/cli.rs`
+- `tests/cli/` — one file per command area, named for it (`config.rs` holds the repo config and the glab login, `write.rs` new, move and sync), and `support.rs`, the stand-ins they share: running the binary in a temporary home, the fixture, the clones, the goldens and the one local listener
 - `README.md` (the user-facing shapes)
 
 ## Reference behaviour
@@ -97,4 +97,4 @@ implementation, which is why its output is what callers read; it does not decide
 - [updating-gltree](updating-gltree.md) — `update`'s text and exit status.
 
 ## Known holes / open
-- Shapes are tested (`show_as_json_carries_the_same_fields` in `tests/cli.rs`; `json_carries_from_and_extra_and_the_first_line_after_the_header` in `src/core/roots.rs`), but a test is edited along with a rename: nothing here marks which fields are read outside, besides this note.
+- Shapes are tested (`show_as_json_carries_the_same_fields` in `tests/cli/show.rs`; `json_carries_from_and_extra_and_the_first_line_after_the_header` in `src/core/roots.rs`), but a test is edited along with a rename: nothing here marks which fields are read outside, besides this note.

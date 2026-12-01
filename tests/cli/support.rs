@@ -1,0 +1,214 @@
+use std::path::Path;
+use std::process::{Command, Output};
+pub(crate) fn gltree(args: &[&str]) -> Output {
+    let home = std::env::temp_dir().join("gltree-no-home");
+    Command::new(env!("CARGO_BIN_EXE_gltree"))
+        .args(args)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .output()
+        .unwrap()
+}
+
+pub(crate) fn gltree_cmd(dir: &Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_gltree"));
+    cmd.args(args)
+        .current_dir(dir)
+        .env("GIT_CEILING_DIRECTORIES", dir.parent().unwrap());
+    at_home(&mut cmd, &dir.join(".home"));
+    cmd
+}
+
+pub(crate) fn at_home<'a>(cmd: &'a mut Command, home: &Path) -> &'a mut Command {
+    cmd.env("HOME", home).env("USERPROFILE", home)
+}
+
+pub(crate) fn gltree_in(dir: &Path, args: &[&str]) -> Output {
+    gltree_cmd(dir, args).output().unwrap()
+}
+
+/// An empty directory outside any clone, so a command that reached for the server would fail.
+pub(crate) fn outside_a_clone(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("gltree-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+pub(crate) fn stderr_of(out: &Output) -> String {
+    String::from_utf8_lossy(&out.stderr).into_owned()
+}
+
+pub(crate) fn text_of(out: &Output) -> (Option<i32>, String, String) {
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+pub(crate) fn help_text(args: &[&str]) -> String {
+    let out = gltree(args);
+    assert_eq!(out.status.code(), Some(0), "{args:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+pub(crate) fn tree_text(args: &[&str]) -> String {
+    let out = gltree(args);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}
+
+pub(crate) const FIXTURE: &str = "tests/fixtures/tracker.json";
+
+pub(crate) fn fixture_path() -> String {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(FIXTURE)
+        .to_string_lossy()
+        .into_owned()
+}
+
+pub(crate) const COMMENTED: &str = r#"[
+  {"iid": 7, "title": "A drawer", "state": "open", "desc": "body line", "labels": ["SPEC", "bug"],
+   "comments": [
+     {"author": "mina", "created_at": "2026-01-02T03:04:05Z", "body": "first", "internal": false},
+     {"author": null, "created_at": "2026-01-03T03:04:05Z", "body": "second\nline", "internal": true}
+   ]},
+  {"iid": 8, "title": "Quiet", "state": "closed", "desc": "", "comments": []},
+  {"iid": 9, "title": "Old", "state": "open", "desc": "kept"}
+]"#;
+
+pub(crate) fn clone_without_config(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("gltree-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&dir)
+            .status()
+            .unwrap()
+            .success()
+    );
+    dir
+}
+
+pub(crate) fn clone_declaring_extra_marker(name: &str) -> std::path::PathBuf {
+    let dir = clone_without_config(name);
+    std::fs::write(dir.join(".gltree.toml"), "extra_keys = [\"marker\"]\n").unwrap();
+    dir
+}
+
+pub(crate) fn clone_with_origin(name: &str) -> std::path::PathBuf {
+    let dir = clone_without_config(name);
+    assert!(
+        Command::new("git")
+            .args([
+                "remote",
+                "add",
+                "origin",
+                "https://gitlab.example.invalid/team/app.git"
+            ])
+            .current_dir(&dir)
+            .status()
+            .unwrap()
+            .success()
+    );
+    dir
+}
+
+pub(crate) fn golden(name: &str) -> String {
+    std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/golden")
+            .join(name),
+    )
+    .unwrap()
+}
+
+pub(crate) fn http(method: &str, url: &str) -> (u16, String) {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let mut res = match method {
+        "POST" => agent.post(url).send_empty(),
+        _ => agent.get(url).call(),
+    }
+    .unwrap();
+    let status = res.status().as_u16();
+    (status, res.body_mut().read_to_string().unwrap())
+}
+
+pub(crate) struct Request {
+    pub(crate) path: String,
+    pub(crate) body: String,
+}
+
+pub(crate) fn local_server<F>(answering: impl FnOnce(u16) -> F) -> u16
+where
+    F: Fn(Request) -> Answer + Send + 'static,
+{
+    use std::io::{BufRead, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let answer = answering(port);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+            let mut first = String::new();
+            let _ = reader.read_line(&mut first);
+            let mut length = 0usize;
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                    break;
+                }
+                if let Some((k, v)) = line.split_once(':')
+                    && k.eq_ignore_ascii_case("content-length")
+                {
+                    length = v.trim().parse().unwrap_or(0);
+                }
+            }
+            let mut sink = vec![0; length];
+            let _ = reader.read_exact(&mut sink);
+            let reply = answer(Request {
+                path: first.split(' ').nth(1).unwrap_or("").to_string(),
+                body: String::from_utf8_lossy(&sink).into_owned(),
+            });
+            let mut head = format!(
+                "HTTP/1.1 {} X\r\nContent-Length: {}\r\nConnection: close\r\n",
+                reply.status,
+                reply.body.len()
+            );
+            for (k, v) in &reply.headers {
+                head.push_str(&format!("{k}: {v}\r\n"));
+            }
+            head.push_str("\r\n");
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(&reply.body);
+        }
+    });
+    port
+}
+
+#[derive(Clone)]
+pub(crate) struct Answer {
+    pub(crate) status: u16,
+    pub(crate) headers: Vec<(String, String)>,
+    pub(crate) body: Vec<u8>,
+}
+
+pub(crate) fn ok(body: impl Into<Vec<u8>>) -> Answer {
+    Answer {
+        status: 200,
+        headers: vec![],
+        body: body.into(),
+    }
+}

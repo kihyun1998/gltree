@@ -43,7 +43,7 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
   whose links overflow one page fails the read, since `unlinked` needs every link, and so does one
   whose labels overflow one page
   ([reading-the-server](reading-the-server.md), `parse_page`).
-- **Tests**: `tests/golden/check.txt` against `tests/fixtures/tracker.json` (`tests/cli.rs`), run in a
+- **Tests**: `tests/golden/check.txt` against `tests/fixtures/tracker.json` (`tests/cli/check.rs`), run in a
   clone whose `.gltree.toml` declares `marker` (`clone_declaring_extra_marker`): fixture #5 holds
   `[extra] marker`, so from the repository root, which has no config, `check` adds a `header`
   finding for it (#26). The
@@ -53,7 +53,7 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 ## Code
 - `src/core/check.rs — Finding, check, check_with, render, to_json, JSON_VERSION`
 - `src/cli/commands.rs — Command::Check`; `src/cli/dispatch.rs — run_in_clone`
-- `tests/cli.rs — check_matches_its_golden_and_exits_1, check_json_lists_each_finding`; `tests/golden/check.txt`; `tests/fixtures/tracker.json`
+- `tests/cli/check.rs — check_matches_its_golden_and_exits_1, check_json_lists_each_finding`; `tests/golden/check.txt`; `tests/fixtures/tracker.json`
 
 ## Reference behaviour
 - The consumers' Python tree tool: the kinds, order and text of the first-line era's findings were

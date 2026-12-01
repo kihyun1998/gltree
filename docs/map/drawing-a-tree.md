@@ -74,7 +74,7 @@ the server one depth at a time.
 - `src/core/tree.rs — Node, tree, live_tree, with_open_work, states, blockers, open_blockers, subtree, draw, node, render, render_into, to_json, node_json, JSON_VERSION`
 - `src/core/scheme.rs — RelationScheme, FrontMatter`
 - `src/cli/commands.rs — Command::Tree`; `src/cli/dispatch.rs — run_in_clone`
-- `tests/cli.rs`; `tests/golden/tree-1.txt, tree-3.txt, tree-9.txt, tree-all.txt, tree--all.txt`; `.gitattributes`
+- `tests/cli/tree.rs`; `tests/golden/tree-1.txt, tree-3.txt, tree-9.txt, tree-all.txt, tree--all.txt`; `.gitattributes`
 
 ## Reference behaviour
 - The consumers' Python tree tool, byte for byte, until it was deleted (commit 2a78fa5; live on both
