@@ -14,7 +14,7 @@ the walk this adapter serves, not the adapter.
 - **The port** (`Tracker`): `all_items`, `item_with_comments`, `item_rendered`, `level`, `create_item`,
   `add_link`, `set_desc`, `remove_link`. `GitLab`, `SnapshotFile` (read only) and `FakeTracker`
   implement it; `item_rendered` has a default, `item_with_comments`, which only `GitLab` replaces.
-- **The rendered read** (#48, `read_item_rendered`, for `serve`'s `/api/item/N`) is
+- **The rendered read** (#48, `read_item` with `Html::With`, for `serve`'s `/api/item/N`) is
   `item_with_comments`' query with `descriptionHtml` beside `description` and `bodyHtml` beside each
   comment's `body`, on its first page and every comment page after it (`Html::field`, `item_query`,
   `comments_query`); `brief` and `parse_comments` read either field wherever an answer carries
@@ -39,7 +39,9 @@ the walk this adapter serves, not the adapter.
   since the config may hold the host's `ca_cert`, `api_host` and `api_protocol`. Bytes that are not
   YAML in UTF-8 are a malformed config, judged by the YAML parser (`login`).
   Source: `glab_config_paths`, `read_glab_config`, `login`.
-- **Reads** are GraphQL. `level` writes the item numbers into the query text (`iids:["3","12"]`), at
+- **Reads** are GraphQL. `level` writes the item numbers into the query text (`iids:["3","12"]`)
+  rather than passing them as an array variable, since glab-style array variables do not survive
+  every client (`level_query`; moved here from a code comment, #52), at
   most `LEVEL_BATCH` = 100 per request with `linkedItems(first:100)` each; an overflow of linked items
   is an error, since a short tree would look complete. It asks `webUrl`, `closedAt` and labels for each item and
   each linked item, so a walked tree carries them as a snapshot's does (#26; `closedAt` #51); `brief` reads all three, for
@@ -87,9 +89,12 @@ the walk this adapter serves, not the adapter.
 - `src/tracker/fake.rs — FakeTracker`
 - `src/adapters/gitlab/remote.rs — Remote::parse, Remote::of_clone`
 - `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, glab_config_paths, read_glab_config, login`
-- `src/adapters/gitlab/mod.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, level_query, parse_level, page_query, parse_page, next_cursor, brief, answer, created, linked, link_id, encode_path`
+- `src/adapters/gitlab/mod.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, encode_path`
+- `src/adapters/gitlab/query.rs — level_query, page_query`
+- `src/adapters/gitlab/read.rs — read_items, read_level, read_item, read_items_with_comments`
+- `src/adapters/gitlab/answer.rs — parse_level, parse_page, next_cursor, brief, answer, created, linked, link_id`
 - `src/adapters/gitlab/macos_tls.rs — agent, parse_ca_ders, PinnedVerifier, check_name_and_validity, host_matches, PinnedConnector, PinnedTlsTransport`
-- `src/main.rs — server, server_in, source`
+- `src/cli/sources.rs — server, server_in, source`
 - `Cargo.toml — ureq features, the macOS-only rustls and x509-parser dependencies`
 
 ## Reference behaviour
@@ -127,7 +132,7 @@ the walk this adapter serves, not the adapter.
   (read-only runs, 2026-12-01).
 
 ## Cross-cutting invariants
-- [Not recorded is not none](not-recorded-is-not-none.md) — `parse_page` records links, `brief` and `read_item_with_comments` leave them `None`.
+- [Not recorded is not none](not-recorded-is-not-none.md) — `parse_page` records links, `brief` and `read_item` leave them `None`.
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — every connection gltree asks is followed to its end or fails naming the item.
 - [An error names what it read](an-error-names-what-it-read.md) — an unreadable or broken glab config, a missing token, a CA certificate, git's `origin` remote, the tracker and an answer gltree cannot read each say which; an answer is called refused only on GraphQL `errors` or a non-2xx status.
 

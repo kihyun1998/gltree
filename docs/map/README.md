@@ -59,6 +59,6 @@ scheme, the derived lists, check, tree, roots, migrate, show and the writes — 
 behind one port (`Tracker`, `src/tracker/`), with three adapters: the GitLab server with its login,
 remote and macOS TLS (`src/adapters/gitlab/`), a snapshot file (`src/adapters/snapshot.rs`), and an
 in-memory fake for tests (`src/tracker/fake.rs`). The repo config and the repo list are read beside
-them, in `src/adapters/`. `src/main.rs` reads the repo config once and dispatches, except for `serve`, which reads the config of each repo it shows, and `update`, which reads GitHub's latest release and replaces the running binary (`src/update.rs`); `src/serve.rs` serves a local page and a JSON API over the same core, for the clone it runs in or for every repo registered in `~/.gltree/repos.toml` (`src/adapters/repos.rs`). The largest gap:
+them, in `src/adapters/`. `src/main.rs` hands the command line to `src/cli/`, where `commands.rs` defines each command with its help and `dispatch.rs` runs it: it reads the repo config once and dispatches, except for `serve`, which reads the config of each repo it shows, and `update`, which reads GitHub's latest release and replaces the running binary (`src/update.rs`); `src/serve/` serves a local page and a JSON API over the same core, for the clone it runs in or for every repo registered in `~/.gltree/repos.toml` (`src/adapters/repos.rs`). The largest gap:
 callers outside the repository read its JSON and flags, and nothing in the repository checks those
 fields against what they read.

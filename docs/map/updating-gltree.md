@@ -14,7 +14,7 @@ binary a package manager installed back to that manager.
   departs from issue #44's "OS, architecture and environment" wording (maintainer, 2026-11-25).
 
 ## Design model
-- **Dispatch**: `Command::Update` sits beside `Serve` outside `InClone` in `src/main.rs`, so it reads
+- **Dispatch**: `Command::Update` sits beside `Serve` outside `InClone` in `src/cli/commands.rs`, so it reads
   no repo config, clone, glab login or tracker; `run` maps `--check` and `--force` to
   `update::Mode` (`Check`, `Install`, `ForceInstall`; clap refuses the two flags together, so no
   value stands for both) and prints `update::render`'s lines.
@@ -75,7 +75,7 @@ binary a package manager installed back to that manager.
 
 ## Code
 - `src/update.rs — API_ENV, Version, target, archive_name, Manager, manager_of, Report, render, Mode, update, install, latest, get, sum_for, Scratch, unpack, unchanged, replace, swap, clear_leftovers`
-- `src/main.rs — Command::Update, run`
+- `src/cli/commands.rs — Command::Update`; `src/cli/dispatch.rs — run`
 - `tests/cli.rs — local_server (the one local stand-in that answers, shared with serve's `stand_in_keeping`), github_stand_in, release_stand_in, release_archive, binary_copy, update_with, left_beside, refuse_new_files, and the tests named update_* and a_plain_bin_folder_is_not_taken_for_cargo, a_binary_whose_replacement_cannot_be_written_is_left_as_it_was, a_staging_name_an_earlier_run_left_does_not_block_the_update`
 
 ## Reference behaviour

@@ -8,14 +8,14 @@ no `pageInfo`, since it cannot hold more than it asked: `level_query`'s `workIte
 with at most `LEVEL_BATCH` numbers a request, and the single-item queries' `workItems(iids:[N],first:1)`.
 
 ## Why it is cross-cutting
-Each connection is asked and parsed at its own site in `src/adapters/gitlab/mod.rs`, and nothing ties them
+Each connection is asked (`src/adapters/gitlab/query.rs`) and parsed (`answer.rs`) at its own site, and nothing ties them
 together: a selection left without `pageInfo`, or a parser that does not read it, returns the
 server's first page with no error. What reads the result cannot tell a short list from a full one —
 a short tree draws as complete, `check` reports links as missing, a short label list shows a decided
 root as `missing`.
 
 ## Territories it holds in
-- [reading-the-server](reading-the-server.md) — `workItems` is followed by cursor and a next page without a cursor is `Malformed` (`GitLab::all_items`, `read_items_with_comments`, `parse_page`, #32); `notes` is followed by cursor and a next page without a cursor is `Malformed` (`parse_comments`, `all_comments`); both take the next cursor from `next_cursor`, the one place that tells a last page from a page that says there is more and gives no cursor; `linkedItems(first:100)` fails on overflow (`parse_level`, `parse_page`); `labels(first:100)` fails on overflow in `brief` (#28).
+- [reading-the-server](reading-the-server.md) — `workItems` is followed by cursor and a next page without a cursor is `Malformed` (`read_items`, `read_items_with_comments`, `parse_page`, #32); `notes` is followed by cursor and a next page without a cursor is `Malformed` (`parse_comments`, `all_comments`); both take the next cursor from `next_cursor`, the one place that tells a last page from a page that says there is more and gives no cursor; `linkedItems(first:100)` fails on overflow (`parse_level`, `parse_page`); `labels(first:100)` fails on overflow in `brief` (#28).
 - [drawing-a-tree](drawing-a-tree.md) — the walk and `serve` trust `level` for every linked item and every label.
 - [checking-the-tracker](checking-the-tracker.md) — `unlinked` and `stray-link` need every link of every item.
 - [listing-roots](listing-roots.md) — the label filters need every label.

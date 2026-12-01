@@ -13,7 +13,7 @@ the server one depth at a time.
 
 ## Design model
 - **Three sources.** `tree N --snapshot F` and `tree --snapshot F` draw from the file; `tree` with no
-  number reads every item from the server; `tree N` from the server walks (`main`, `Command::Tree`).
+  number reads every item from the server; `tree N` from the server walks (`run_in_clone`, `Command::Tree`).
 - **The walk** (`subtree`): one `level` per depth — the level's items and every item linked to them,
   bodies included. A linked item joins only when the scheme names the node as its parent; a link has
   no direction, so the parent itself and unrelated links come back and are dropped. A seen-set stops a
@@ -73,7 +73,7 @@ the server one depth at a time.
 ## Code
 - `src/core/tree.rs — Node, tree, live_tree, with_open_work, states, blockers, open_blockers, subtree, draw, node, render, render_into, to_json, node_json, JSON_VERSION`
 - `src/core/scheme.rs — RelationScheme, FrontMatter`
-- `src/main.rs — Command::Tree`
+- `src/cli/commands.rs — Command::Tree`; `src/cli/dispatch.rs — run_in_clone`
 - `tests/cli.rs`; `tests/golden/tree-1.txt, tree-3.txt, tree-9.txt, tree-all.txt, tree--all.txt`; `.gitattributes`
 
 ## Reference behaviour

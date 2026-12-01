@@ -39,9 +39,12 @@ the safe replace that `snapshot` and `migrate --out` share.
 
 ## Code
 - `src/adapters/snapshot.rs — SnapshotFile, SnapshotFile::open, SnapshotFile::to_bytes, SnapshotFile::parse, SnapshotFile::save, replace_file, Tracker for SnapshotFile`
-- `src/adapters/gitlab/mod.rs — GitLab::items_with_comments, read_items_with_comments, read_item_with_comments, all_comments, parse_comments, notes_fragment, page_query_with_comments, item_query, comments_query`
+- `src/adapters/gitlab/mod.rs — GitLab::items_with_comments`
+- `src/adapters/gitlab/read.rs — read_items_with_comments, read_item, all_comments`
+- `src/adapters/gitlab/answer.rs — parse_comments`
+- `src/adapters/gitlab/query.rs — notes_fragment, page_query_with_comments, item_query, comments_query`
 - `src/core/item.rs — Item, Comment`
-- `src/main.rs — Command::Snapshot`
+- `src/cli/commands.rs — Command::Snapshot`; `src/cli/dispatch.rs — run_in_clone`
 
 ## Reference behaviour
 - GitLab's `notes_type.rb` at v17.3.0-ee, v17.10.0-ee and v17.11.0-ee, for the floor (commit 4cec8b2).

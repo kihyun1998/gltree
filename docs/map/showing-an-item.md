@@ -10,7 +10,7 @@ a person reads during an outage or as JSON.
 ## Design model
 - **From the server** it reads one item with its own query (`item_query` without HTML), since
   `level` brings no comments, closing date or type; it does not ask for links, which it does not print, so more than 100 links
-  does not stop it (`read_item_with_comments` sets `links` to `None`); more than 100 labels does
+  does not stop it (`read_item` sets `links` to `None`); more than 100 labels does
   ([reading-the-server](reading-the-server.md)).
 - **The text cannot be forged by what it prints**: gltree's own lines sit at the margin and what people
   wrote is indented, with control characters taken out (a tab stays), so a body cannot pass for a
@@ -26,8 +26,9 @@ a person reads during an outage or as JSON.
 
 ## Code
 - `src/core/show.rs — clean, body_lines, render, comment_head, to_json, JSON_VERSION`
-- `src/adapters/gitlab/mod.rs — read_item_with_comments, item_query`
-- `src/main.rs — Command::Show`
+- `src/adapters/gitlab/read.rs — read_item`
+- `src/adapters/gitlab/query.rs — item_query`
+- `src/cli/commands.rs — Command::Show`; `src/cli/dispatch.rs — run_in_clone`
 
 ## Reference behaviour
 **None.**

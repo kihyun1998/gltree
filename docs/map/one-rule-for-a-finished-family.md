@@ -7,7 +7,7 @@ it under Finished and every other root under To do (#51); both must use this one
 
 ## Why it is cross-cutting
 The rule lives twice and the two do not call each other: `tree::with_open_work` in Rust, and
-`finished` in `src/serve.html`, which filters the kept full read in the browser without asking the
+`finished` in `src/serve/page.html`, which filters the kept full read in the browser without asking the
 server again (issue #27: the page applies the rule itself). Nothing tests that they agree; a change
 to one leaves the page and `tree` disagreeing about which families are done, with no test failing.
 

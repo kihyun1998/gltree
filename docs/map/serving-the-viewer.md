@@ -23,7 +23,7 @@ reasons below.
   Windows and `HOME` on Unix (std 1.96, `library/std/src/sys/paths/windows.rs`), as the glab config
   lookup already does. Only `serve` reads it; every other command keeps taking its tracker from the
   clone it runs in, so the skills and scripts that call gltree inside clones are unchanged. `serve add
-  PATH [--name N]`, `serve list` and `serve remove N` keep it (`main::serve_command`): `add` stores
+  PATH [--name N]`, `serve list` and `serve remove N` keep it (`cli::serve::serve_command`): `add` stores
   the clone's top folder (`repos::clone_at`, through `config::toplevel`), named by the last part of
   its project path (`repos::default_name`), and refuses a path outside a git clone, an `origin` that
   gives no host and project path, and a name taken; it needs no `.gltree.toml`, since `serve` runs
@@ -38,11 +38,11 @@ reasons below.
   it does not take; it is written through `snapshot::replace_file`, so a failed write leaves the old
   list. `serve add`, `serve list` and `serve remove` read no repo config, so they run anywhere.
 - **What `serve` shows** (#45). With no `--snapshot` and at least one repo registered, every
-  registered repo, wherever it runs (`main::serve_registered`); with none, the clone it runs in, as
-  before (`main::serve_clone`); with `--snapshot`, that file alone, the list not even read, so a
+  registered repo, wherever it runs (`cli::serve::serve_registered`); with none, the clone it runs in, as
+  before (`cli::serve::serve_clone`); with `--snapshot`, that file alone, the list not even read, so a
   broken list does not stop it. A list that cannot be read stops `serve` with exit 2 before the
-  address. Each registered repo is a `serve::Repo`: its name, its `Open` over `main::registered_tracker`,
-  its `Configure` over `main::registered_config` and its kept read. Before the address, each clone's
+  address. Each registered repo is a `serve::Repo`: its name, its `Open` over `cli::sources::registered_tracker`,
+  its `Configure` over `cli::sources::registered_config` and its kept read. Before the address, each clone's
   `origin` and glab login are read with no network (`server_in`, the same as `server` with the
   clone's folder); a failure there (a clone that is gone, an `origin` or login that fails) becomes that
   repo's first read, so its tab fails with the reason and the others run. Every
@@ -68,7 +68,7 @@ reasons below.
   the server it walks from N (`walk`, as `tree N` does), from a snapshot it reads the file again. A
   full read of a tracker of a few thousand items took about 45 s (maintainer, measured, 2026-11-19),
   so the page shows the kept read at once and swaps in the walked tree when it arrives.
-- **The tracker is opened per read** through `serve::Open`, a closure `main` builds over `source`,
+- **The tracker is opened per read** through `serve::Open`, a closure `serve_clone` builds over `source`,
   the same opener every other command uses (for a registered repo, over `registered_tracker`, which
   checks the clone is there before `server_in` and reads no config): a `SnapshotFile` for `--snapshot`, otherwise `server()`,
   with a failure to open kept as the tracker's own error — so a refresh after a new login picks it up,
@@ -87,7 +87,7 @@ reasons below.
 - **The address comes first, the first read after it** (issue #35, confirmed with the maintainer,
   2026-11-23; it reverses #27's "the first full read happens at start, before the address is printed",
   maintainer, 2026-11-20). On a tracker of 2,803 items on a self-hosted CE the old order showed nothing
-  in the terminal for about a minute (maintainer, measured, 2026-11-20). Before the address, `main`
+  in the terminal for about a minute (maintainer, measured, 2026-11-20). Before the address, `serve_clone`
   calls `source` once: for the server that reads git's `origin`, the glab login and the CA certificate
   with no network; for `--snapshot` it opens the file and refuses a directory (`SnapshotFile::open`; on Linux and
   macOS opening a directory succeeds, so the open alone would let one through). Either failing exits
@@ -140,7 +140,7 @@ reasons below.
   that failed, with the tracker's message.
 - **Default port 7420**, a free pick (worker's judgement, 2026-11-19); `--port 0` takes a free one and
   the printed address says which.
-- **The page** (`src/serve.html`, `include_str!` into `PAGE`): hand-written HTML, CSS and JS, no
+- **The page** (`src/serve/page.html`, `include_str!` into `PAGE` in `src/serve/routes.rs`): hand-written HTML, CSS and JS, no
   framework, no build step, and no outside address in it (a unit test refuses `://`). Its layout
   follows the Split prototype the maintainer chose (2026-11-19). It applies the state
   axis itself with `tree`'s rule — a root closed with `closed == total` — and computes badges
@@ -501,15 +501,22 @@ reasons below.
   keeps [listing-roots](listing-roots.md)' boundary: label meanings are the caller's.
 
 ## Code
-- `src/serve.rs — JSON_VERSION, DEFAULT_PORT, PAGE, Open, Configure, Repo, Repo::named, App, Kept, Kept::new, Done, App::new, App::registered, App::start, App::repos_json, App::repo, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::summary, Repo::tree_of, Repo::item_of, ReadOne, open_items, App::ours, App::handle, Request, Head, Status, Response, utc, bind, serve, answer, parse_head, write`
+- `src/serve/mod.rs — JSON_VERSION, DEFAULT_PORT`
+- `src/serve/repo.rs — Open, Configure, Repo, Repo::named, Repo::of_clone, Kept, Kept::new, Done, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
+- `src/serve/app.rs — App, App::new, App::registered, App::start, App::repos_json, App::repo, App::ours`
+- `src/serve/routes.rs — PAGE, ReadOne, App::handle`
+- `src/serve/http.rs — Request, Head, Status, Response, bind, serve, answer, parse_head, write`
+- `src/serve/tests/` — the server's answers through `App::handle`: `requests.rs` (refusals, methods, the page), `reads.rs` (full reads, walks, item reads), `registered.rs` (registered repos and their configs)
 - `src/core/item.rs — Item::desc_html, Comment::body_html` (never written to a snapshot or `show --json`)
 - `src/tracker/mod.rs — Tracker::item_rendered` (a source that renders nothing answers `item_with_comments`)
 - `src/adapters/repos.rs — Repo, RepoList, RepoList::file_in, RepoList::load, RepoList::add, RepoList::remove, RepoList::save, name_error, clone_at, default_name`
 - `src/adapters/snapshot.rs — SnapshotFile::open` (the check before the address, a directory refused)
 - `src/adapters/config.rs — Badge` (serialised as it is into `/api/families`' `badges`)
 - `src/tracker/fake.rs — FakeTracker::fail_all_items` (the unit test that a walk reads no full tracker)
-- `src/serve.html`
-- `src/main.rs — Command::Serve, ServeList, serve_command, repo_list, registered_clone, registered_config, registered_tracker, serve_clone, serve_registered, listen, print_address, source, server, server_in`
+- `src/serve/page.html`
+- `src/cli/commands.rs — Command::Serve, ServeList`
+- `src/cli/serve.rs — serve_command, serve_clone, serve_registered, listen, print_address`
+- `src/cli/sources.rs — repo_list, registered_clone, registered_config, registered_tracker, source, server, server_in`
 - `tests/cli.rs — serve_in, read_families, serve_that_stops, the serve_* tests, at_home, in_home, stand_in, read_repos`; `gltree` and `gltree_cmd` give every command they start a temporary home (`HOME` and `USERPROFILE`), and every test that runs `serve` or a `serve` subcommand starts it through them; the few tests that start the binary by hand run `tree`, `check`, `new`, `move` and `sync`, which never read `~/.gltree`; `serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one_named` serves three registered clones, two backed by local stand-ins that answer every GraphQL request with one page of work items and count the requests, and one whose folder is deleted, then rewrites one clone's `.gltree.toml` and breaks it, refreshing after each; `serve_prints_its_address_while_the_first_read_still_waits_on_the_server` holds the first read behind a local listener that never answers, since a snapshot's read ends too fast to show the order
 
 ## Reference behaviour
@@ -521,7 +528,7 @@ reasons below.
 - [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing`; a finished root without `closed_at` sorts last under Finished, counted in the order words.
 
 ## Blast radius
-- [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `finished` in `src/serve.html` too.
+- [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `finished` in `src/serve/page.html` too.
 - [reading-the-repo-config](reading-the-repo-config.md) — `badges` is read there and checked against `extra_keys`.
 - [the-command-line-contract](the-command-line-contract.md) — a new command, its flags and the API's JSON.
 - [reading-the-server](reading-the-server.md) — a refresh costs a full read; selecting a family costs a walk.

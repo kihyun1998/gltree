@@ -14,7 +14,7 @@ the links and the lists on the other ends in step, and a failure partway says ex
 
 ## Design model
 - **Refuse before any write.** Every command needs the repo config (`require_opt_in`, also called by
-  `main` before any login), reads its item strictly (`read`: a header out of form is refused, so a write
+  `run_in_clone` before any login), reads its item strictly (`read`: a header out of form is refused, so a write
   never rewrites a block it cannot read whole), and checks every named item exists in one read
   (`require_all`). `new` also refuses a body opening with `+++` and `--from` equal to `--parent`; `move`
   a target that is the item's `from`, the item or below it (walked with `tree::subtree`, so an unlinked
@@ -43,7 +43,7 @@ the links and the lists on the other ends in step, and a failure partway says ex
 
 ## Code
 - `src/core/write.rs — Rules, Steps, run, link, sync, unlink_unexplained, sorted, refuse_closed_above, require_all, split_labels, require_opt_in, Refs, New, new_item, new_json, Moved, read, move_item, moved_json, Edits, Edited, blocked_through, edit_item, edited_json, JSON_VERSION, NEW_JSON_VERSION`
-- `src/main.rs — Command::New, Command::Edit, Command::Move, parse_extra`
+- `src/cli/commands.rs — Command::New, Command::Edit, Command::Move, parse_extra`; `src/cli/dispatch.rs — run_in_clone`
 - `src/tracker/fake.rs — FakeTracker (fail_links, fail_unlinks, fail_descs)`
 
 ## Reference behaviour

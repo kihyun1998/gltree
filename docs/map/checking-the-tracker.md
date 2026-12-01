@@ -52,7 +52,7 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 
 ## Code
 - `src/core/check.rs — Finding, check, check_with, render, to_json, JSON_VERSION`
-- `src/main.rs — Command::Check`
+- `src/cli/commands.rs — Command::Check`; `src/cli/dispatch.rs — run_in_clone`
 - `tests/cli.rs — check_matches_its_golden_and_exits_1, check_json_lists_each_finding`; `tests/golden/check.txt`; `tests/fixtures/tracker.json`
 
 ## Reference behaviour

@@ -16,7 +16,7 @@ its own first-line words, and the badges `serve` shows.
   `check --snapshot tests/fixtures/tracker.json` there adds a `header` finding for #5's `[extra] marker`
   (proving run for #34, 2026-11-20).
 - **`present` is the opt-in.** `new`, `edit`, `move`, `migrate --apply` and `sync` without
-  `--dry-run` refuse without it (`write::require_opt_in`), before any login, since `main` calls it
+  `--dry-run` refuse without it (`write::require_opt_in`), before any login, since `run_in_clone` calls it
   before `server()`. Reading never needs it.
 - Every key is optional: `root_label` (default `SPEC`), `relation_scheme` (`front-matter` only),
   `state_policy` (`roots-only` or `every-parent`), `extra_keys` (bare TOML keys), `old_head_keys`,
@@ -33,7 +33,7 @@ its own first-line words, and the badges `serve` shows.
 
 - **A refusal and an unreadable file are a `config::Error`**, printed `gltree: .gltree.toml: <reason>`
   and exiting 2, the file name coming from its `Display` (#29). It is the config's own type, not a
-  `tracker::Error` variant: reading the config touches no tracker, and its callers in `main`
+  `tracker::Error` variant: reading the config touches no tracker, and its callers in `src/cli/`
   (`run_in_clone`, `serve_clone`) return `Box<dyn Error>`, so no conversion is needed (worker's
   judgement, 2026-11-20).
 - **A registered repo's config is read from its clone** (#45): `serve` with repos registered reads
@@ -49,7 +49,7 @@ its own first-line words, and the badges `serve` shows.
 ## Code
 - `src/adapters/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::of_clone, bare_key, toplevel`
 - `src/core/write.rs — require_opt_in`
-- `src/main.rs — run_in_clone` (reads the config once, before the command), `serve_clone`, `registered_config`
+- `src/cli/dispatch.rs — run_in_clone` (reads the config once, before the command); `src/cli/serve.rs — serve_clone`; `src/cli/sources.rs — registered_config`
 - `src/adapters/repos.rs — clone_at` (calls `toplevel`)
 
 ## Reference behaviour

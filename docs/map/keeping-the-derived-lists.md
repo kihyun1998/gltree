@@ -33,14 +33,14 @@ holds, and written back by `gltree sync`.
   An error before the first write is returned as it is. `sync N` writes N alone and `--dry-run` writes
   nothing, so neither can stop part way. `--json` prints nothing on a failure; the message goes to
   stderr. Source: `sync_all`.
-- `sync` without `--dry-run` needs the repo config; `--dry-run` does not (`main`, `Command::Sync`).
+- `sync` without `--dry-run` needs the repo config; `--dry-run` does not (`run_in_clone`, `Command::Sync`).
 - Measured on a real tracker's snapshot with parents turned into headers: `check` reported one
   `derived` per parent; an in-memory sync wrote those, and a second sync wrote nothing
   (commit 643a6c2, 2026-10-22).
 
 ## Code
 - `src/core/derived.rs — Expected, expected, Change, rebuilt, changes, sync_one, sync_all, naming_index, write, render, to_json, JSON_VERSION`
-- `src/main.rs — Command::Sync`
+- `src/cli/commands.rs — Command::Sync`; `src/cli/dispatch.rs — run_in_clone`
 
 ## Reference behaviour
 **None.**

@@ -37,7 +37,7 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
 
 ## Code
 - `src/core/migrate.rs — Words, Change, Plan, numbers, Line, read_line, read_head, plan, applied, apply, counts, render, to_json, JSON_VERSION`
-- `src/main.rs — Command::Migrate`
+- `src/cli/commands.rs — Command::Migrate`; `src/cli/dispatch.rs — run_in_clone`
 
 ## Reference behaviour
 **None.**

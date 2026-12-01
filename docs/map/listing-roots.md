@@ -31,7 +31,7 @@ finished features.
 
 ## Code
 - `src/core/roots.rs — Filter, label_matches, check_date, roots, closed_day, render, to_json, JSON_VERSION`
-- `src/main.rs — Command::Roots`
+- `src/cli/commands.rs — Command::Roots`; `src/cli/dispatch.rs — run_in_clone`
 
 ## Reference behaviour
 **None.**
