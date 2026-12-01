@@ -3,7 +3,7 @@ use std::process::Command;
 
 #[test]
 fn new_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
-    let dir = std::env::temp_dir().join("gltree-no-config");
+    let dir = scratch("no-config");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     assert!(
@@ -38,7 +38,7 @@ fn new_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
 
 #[test]
 fn new_refuses_a_body_file_that_is_not_utf8() {
-    let dir = std::env::temp_dir().join("gltree-bad-body");
+    let dir = scratch("bad-body");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("body.md"), [0xff, 0xfe, 0x41]).unwrap();
@@ -64,7 +64,7 @@ fn move_needs_exactly_one_of_to_and_to_root() {
 
 #[test]
 fn move_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
-    let dir = std::env::temp_dir().join("gltree-move-no-config");
+    let dir = scratch("move-no-config");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     assert!(
@@ -90,7 +90,7 @@ fn move_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() 
 
 #[test]
 fn sync_writes_only_with_a_repo_config_and_a_dry_run_needs_none() {
-    let dir = std::env::temp_dir().join("gltree-sync-no-config");
+    let dir = scratch("sync-no-config");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     assert!(

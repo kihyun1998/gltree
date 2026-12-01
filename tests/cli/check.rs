@@ -21,7 +21,7 @@ fn check_json_lists_each_finding() {
 
 #[test]
 fn a_clean_tracker_checks_with_exit_0() {
-    let dir = std::env::temp_dir().join("gltree-clean");
+    let dir = scratch("clean");
     std::fs::create_dir_all(&dir).unwrap();
     let snap = dir.join("clean.json");
     std::fs::write(

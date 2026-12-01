@@ -1,7 +1,11 @@
 use std::path::Path;
 use std::process::{Command, Output};
+pub(crate) fn scratch(name: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("gltree-{}-{name}", std::process::id()))
+}
+
 pub(crate) fn gltree(args: &[&str]) -> Output {
-    let home = std::env::temp_dir().join("gltree-no-home");
+    let home = scratch("no-home");
     Command::new(env!("CARGO_BIN_EXE_gltree"))
         .args(args)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
@@ -30,7 +34,7 @@ pub(crate) fn gltree_in(dir: &Path, args: &[&str]) -> Output {
 
 /// An empty directory outside any clone, so a command that reached for the server would fail.
 pub(crate) fn outside_a_clone(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("gltree-{name}"));
+    let dir = scratch(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -84,7 +88,7 @@ pub(crate) const COMMENTED: &str = r#"[
 ]"#;
 
 pub(crate) fn clone_without_config(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("gltree-{name}"));
+    let dir = scratch(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     assert!(

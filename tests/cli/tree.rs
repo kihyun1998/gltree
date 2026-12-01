@@ -211,7 +211,7 @@ fn an_unknown_root_or_a_missing_snapshot_exits_2_with_a_message() {
 
 #[test]
 fn a_live_tree_outside_a_clone_says_where_to_run_it() {
-    let dir = std::env::temp_dir().join("gltree-not-a-clone");
+    let dir = scratch("not-a-clone");
     std::fs::create_dir_all(&dir).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_gltree"))
         .args(["tree", "1"])

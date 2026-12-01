@@ -107,7 +107,7 @@ fn an_unreadable_glab_config_fails_even_with_gitlab_token_set() {
 
 #[test]
 fn an_unknown_state_policy_in_the_repo_config_stops_every_command() {
-    let dir = std::env::temp_dir().join("gltree-bad-config");
+    let dir = scratch("bad-config");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     assert!(
