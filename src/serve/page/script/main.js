@@ -1,0 +1,84 @@
+function onPageClick(e) {
+  const radio = e.target.closest('.seg [role=radio]');
+  if (radio) return chooseAxisValue(radio);
+  if (e.target.closest('#vb')) return leaveIssue();
+  const viewIssue = e.target.closest('[data-v]');
+  if (viewIssue) return openIssue(+viewIssue.dataset.v, 'head');
+  const treeRow = e.target.closest('#det .tree [data-n]');
+  if (treeRow) {
+    if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    return openIssue(+treeRow.dataset.n, 'row');
+  }
+  const fold = e.target.closest('[data-u]');
+  if (fold) return unfold(fold);
+  const zoomButton = e.target.closest('[data-z],[data-p]');
+  if (zoomButton) {
+    return zoomTo(page.selected, +(zoomButton.dataset.z ?? zoomButton.dataset.p), true);
+  }
+  const subRow = e.target.closest('[data-x]');
+  if (subRow) {
+    const item = +subRow.dataset.x, found = locate(item);
+    if (found) zoomTo(found.root.number, item, false);
+    return;
+  }
+  const ownRelation = e.target.closest('[data-iv]');
+  if (ownRelation) {
+    const target = +ownRelation.dataset.iv;
+    if (page.last.root && pathTo(page.last.root, target)) {
+      openIssue(target, 'row', page.view && page.view.top);
+    } else {
+      goTo(target);
+    }
+    return;
+  }
+  const relation = e.target.closest('[data-t]');
+  if (relation) return goTo(+relation.dataset.t);
+  const more = e.target.closest('[data-g]');
+  if (more) return showMoreRelations(more.dataset.g);
+  const rootRow = e.target.closest('[data-s]');
+  if (rootRow) chooseRootRow(+rootRow.dataset.s);
+}
+
+function chooseRootRow(number) {
+  page.aim = null;
+  const closed = closeIssue(), zoom = page.zoom;
+  page.zoom = null;
+  if (number === page.selected) {
+    if (closed) {
+      restoreTree(closed, false);
+    } else if (zoom) {
+      redrawDetail();
+      query('#det').scrollTop = 0;
+    }
+    moveHighlight();
+    walkFamily(number);
+    return;
+  }
+  page.selected = number;
+  moveHighlight();
+  chooseFamily();
+}
+
+query('#sd').onclick = toggleShowDone;
+query('#sd').onkeydown = e => {
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    toggleShowDone();
+  }
+};
+query('#rf').onclick = refresh;
+query('#m').onkeydown = onRadioKey;
+query('#m').onclick = onPageClick;
+query('#find').oninput = runSearch;
+query('#find').onkeydown = onSearchKey;
+query('#hits').onmousedown = e => e.preventDefault();
+query('#hits').onclick = e => {
+  const row = e.target.closest('[data-k]');
+  if (row) chooseResult(+row.dataset.k);
+};
+query('.find').addEventListener('focusout', e => {
+  if (!query('.find').contains(e.relatedTarget)) hideResults();
+});
+addEventListener('resize', () => moveHighlight(true));
+boot();

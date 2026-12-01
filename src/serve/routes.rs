@@ -3,8 +3,53 @@ use super::http::{Request, Response, Status, error, method_not_allowed, ok};
 use super::repo::Repo;
 use crate::tracker::Error;
 use serde_json::Value;
+use std::sync::LazyLock;
 
-const PAGE: &str = include_str!("page.html");
+const INDEX: &str = include_str!("page/index.html");
+const STYLE_MARK: &str = "/* style.css */";
+const SCRIPT_MARK: &str = "// script.js";
+
+const _: () = assert!(
+    holds(INDEX, STYLE_MARK) && holds(INDEX, SCRIPT_MARK),
+    "page/index.html must keep its /* style.css */ and // script.js comments"
+);
+
+const fn holds(text: &str, mark: &str) -> bool {
+    let (text, mark) = (text.as_bytes(), mark.as_bytes());
+    let mut at = 0;
+    while at + mark.len() <= text.len() {
+        let mut i = 0;
+        while i < mark.len() && text[at + i] == mark[i] {
+            i += 1;
+        }
+        if i == mark.len() {
+            return true;
+        }
+        at += 1;
+    }
+    false
+}
+
+static PAGE: LazyLock<String> = LazyLock::new(|| {
+    INDEX
+        .replacen(STYLE_MARK, include_str!("page/style.css"), 1)
+        .replacen(SCRIPT_MARK, SCRIPT, 1)
+});
+
+const SCRIPT: &str = concat!(
+    include_str!("page/script/state.js"),
+    include_str!("page/script/common.js"),
+    include_str!("page/script/focus.js"),
+    include_str!("page/script/list.js"),
+    include_str!("page/script/tree.js"),
+    include_str!("page/script/relations.js"),
+    include_str!("page/script/detail.js"),
+    include_str!("page/script/issue.js"),
+    include_str!("page/script/search.js"),
+    include_str!("page/script/tabs.js"),
+    include_str!("page/script/reads.js"),
+    include_str!("page/script/main.js"),
+);
 
 type ReadOne = fn(&Repo, u64) -> Result<Value, Error>;
 

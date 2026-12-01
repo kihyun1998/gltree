@@ -140,8 +140,24 @@ reasons below.
   that failed, with the tracker's message.
 - **Default port 7420**, a free pick (worker's judgement, 2026-11-19); `--port 0` takes a free one and
   the printed address says which.
-- **The page** (`src/serve/page.html`, `include_str!` into `PAGE` in `src/serve/routes.rs`): hand-written HTML, CSS and JS, no
-  framework, no build step, and no outside address in it (a unit test refuses `://`). Its layout
+- **The page** (`src/serve/page/`): hand-written HTML (`index.html`), CSS (`style.css`) and JS
+  (`script/`, one file per view: `list.js` the root list and its head, `detail.js` the detail pane
+  and the zoom, `relations.js` the relation rows the detail pane and the issue view share, `tree.js`
+  the tree rows and folds, `issue.js` the issue view, `search.js`, `tabs.js` the repo tabs and
+  `boot`, `reads.js` the reads and the whole-page paint, `focus.js` the redraw focus rule,
+  `common.js` the shared helpers, the finished rule among them, `state.js` the page state, and
+  `main.js` the event wiring), each embedded at compile time (`include_str!`) and put together once
+  into `PAGE` (`src/serve/routes.rs`): the scripts joined in the order `SCRIPT` lists them,
+  `main.js` last since it runs `boot`, and the CSS and the scripts each put in place of the comment
+  that ends the `<style>` and `<script>` element in `index.html`. The comment is matched without a
+  line end, since git on Windows checks the files out with CRLF by default, and a marker matched with
+  its `\n` left the page without its style and script in such a checkout (measured on this tree,
+  2026-12-01); a `const` assertion in `routes.rs` stops the build when either comment is missing
+  from `index.html`. What the page keeps between acts is the fields of one object, `page`, so every
+  write to it reads `page.<field>` and a search for the field finds them all (#52: the bugs of #30,
+  #31, #37 and #42 came from 28 globals and hand-made redraws meeting); two states stay in the DOM as
+  before, the refresh button's `busy` class and the results' `hidden`. No
+  framework, no build step, and no outside address in it (a unit test refuses `://` in the assembled `PAGE`, so it covers every part). Its layout
   follows the Split prototype the maintainer chose (2026-11-19). It applies the state
   axis itself with `tree`'s rule — a root closed with `closed == total` — and computes badges
   and counts from `labels`, `extra` and the config's `badges`. Every hero number (families, open
@@ -151,53 +167,53 @@ reasons below.
   say.
 - **What the page shows** (issue #41: the maintainer picked variant A of three, run on a real
   tracker of about 630 families and 2,800 items, 2026-11-23). A mark tells three states apart, the
-  same in the list, the detail head and the tree (`mark`): to do, an open item with no open blocker,
+  same in the list, the detail head and the tree (`stateMark`): to do, an open item with no open blocker,
   is a hollow ring in `--accent`; blocked, open with an open blocker, a ring in `--warn` with a
   bar; done a filled check in `--done`, its title in `--sub`. The family list's order is its state's (below; #41 had it by number, highest first);
   children inside a family keep `tree`'s ascending order, the order the work was
   split in, which follows `blocked by` (maintainer, #41). A list row is the mark, the title clamped to
-  two lines, the number, a progress bar of `pct`, the blockers, and `N left` in `--accent`, or
-  `done` when nothing is left, beside the badge chips. `left` is the open descendants, or the family
+  two lines, the number, a progress bar of `percentDone`, the blockers, and `N left` in `--accent`, or
+  `done` when nothing is left, beside the badge chips. `itemsLeft` is the open descendants, or the family
   itself, 1 or 0, when it has no children. A tree row is a grid of mark, number and title, the title
   taking the rest of the width and wrapping anywhere; the blockers and at most 3 labels, then a `+k`
-  chip whose `title` names the rest, sit on a second line under the title (`node`); since #50,
+  chip whose `title` names the rest, sit on a second line under the title (`treeRowHtml`); since #50,
   `blocks #N, …` in `--accent` follows `blocked by #N` there when the item names items it blocks
-  (`bks`, the item's `blocks` as the tree JSON carries it). On that tracker
+  (`blocksChip`, the item's `blocks` as the tree JSON carries it). On that tracker
   labels per item ran to 12 and titles to 149 characters, and the one-line row let labels take the
   title's width and run past the card. The detail head shows the family's own labels in full.
 - **Two axes over the root list** (#51: the maintainer picked variant D of four, run on two real
-  self-hosted trackers of 632 and 261 roots, 2026-11-30). Above the list, in its column (`head`,
-  `.lhead`), two radio groups choose which roots it lists: state, To do (not `finished`) or Finished,
+  self-hosted trackers of 632 and 261 roots, 2026-11-30). Above the list, in its column (`listHeadHtml`,
+  `.lhead`), two radio groups choose which roots it lists: state, To do (not `isFinished`) or Finished,
   and kind, Single (a root with no children), Family (a root with children) or All (`AXES`,
-  `inState`, `inKind`, `pick`). Each button shows its count: a state's over every kind, as the
-  prototype counted them, and a kind's within the chosen state (`lhead`). The defaults are To do · All;
-  the choice is page state (`fState`, `fKind`) that a refresh and a tab switch keep and a reload
+  `matchesState`, `matchesKind`, `pickRoots`). Each button shows its count: a state's over every kind, as the
+  prototype counted them, and a kind's within the chosen state (`updateListHead`). The defaults are To do · All;
+  the choice is page state (`page.axes.state`, `page.axes.kind`) that a refresh and a tab switch keep and a reload
   starts again (maintainer). The order is fixed per state, with no menu, and named in words under the
-  buttons (`ORDER`, `#order`, an `aria-live` region): To do by `left`, fewest first, then newest
+  buttons (`ORDERS`, `#order`, an `aria-live` region): To do by `itemsLeft`, fewest first, then newest
   (highest number); Finished by the root's `closed_at`, most recent first, then newest. A finished root
   whose `closed_at` is not recorded sorts after every dated one and the words add how many (worker's
   judgement, 2026-11-30: no date is made up for it, [not-recorded-is-not-none](not-recorded-is-not-none.md)).
   On the larger tracker 33 of 40 roots to do were singles, which is why the kind axis was asked for (the
   issue's Decided design). A closed root's row shows `closed` and its date in the browser's locale, as
-  prototype D did (`closedOn`). Each group follows the WAI-ARIA radio group pattern: one Tab stop, the
+  prototype D did (`closedOnHtml`). Each group follows the WAI-ARIA radio group pattern: one Tab stop, the
   checked radio (`tabIndex` 0, the rest -1); the arrow keys move and choose, wrapping, and Home and End
-  go to the ends (`arrow`); a click or Space chooses (`axis`). The checked radio is `--ink` on
+  go to the ends (`onRadioKey`); a click or Space chooses (`chooseAxisValue`). The checked radio is `--ink` on
   `--surface`, so it reads in both themes. An empty view says "None" in the list, and the detail
   "Nothing left to do" under To do · All and "Nothing in this view" otherwise. A go-to into a root
   outside the view (a search result, a relations row) switches to that root's state, and to All when its
-  kind is not the one chosen (`land`). The "Finished families" switch went with this.
+  kind is not the one chosen (`landOn`). The "Finished families" switch went with this.
 - **Done items fold** (#41). Under each parent, the root included, the children whose whole subtree
-  is closed (`finished`, the page's copy of the one rule) fold into one `✓ N done — show` row, N counting those children, placed where
-  the first of them stood (`branch`). Clicking it unfolds that parent's done children with their
+  is closed (`isFinished`, the page's copy of the one rule) fold into one `✓ N done — show` row, N counting those children, placed where
+  the first of them stood (`branchRows`). Clicking it unfolds that parent's done children with their
   whole subtrees: a revealed done subtree folds nothing inside it, since it would only show another
   fold row (worker's judgement, 2026-11-23). A lone done child folds too, so the rule has no
-  exception. The top bar's "Show done items" switch (`showDone`) unfolds every fold; it is a page
-  setting and stays through every act. Which parents the reader unfolded is `unfolded`, a set of
-  numbers that belongs to the selected family: `choose` empties it when the selection changes to
-  another family (`foldsOf`), so a walk drawn in place and a refresh that keeps the family selected
+  exception. The top bar's "Show done items" switch (`page.showDone`) unfolds every fold; it is a page
+  setting and stays through every act. Which parents the reader unfolded is `page.unfolded`, a set of
+  numbers that belongs to the selected family: `chooseFamily` empties it when the selection changes to
+  another family (`page.foldsOf`), so a walk drawn in place and a refresh that keeps the family selected
   keep the folds as the reader left them, and a new selection starts folded (worker's judgement,
   2026-11-23, following how the detail's scroll is kept). An unfold and the switch redraw the detail
-  in place through `draw` with the tree and note last drawn (`last`), so the detail keeps its
+  in place through `drawDetail` with the tree and note last drawn (`page.last`), so the detail keeps its
   scroll and plays no fade; an unfold made while its fold row has focus moves focus to the first row
   it revealed, since the row it was on is gone. That is an unfold from the keyboard, and a click too
   in a browser that focuses a clicked button, as Chromium does (#41's lens review, CDP mouse input:
@@ -205,10 +221,10 @@ reasons below.
   the fold row has no counterpart, and the first revealed row stands where it stood (#37).
 - **The relations box** (#47: the maintainer picked variant 2 of three, run on a real tracker of
   about 2,800 items, 2026-11-24; there 96 of 106 `related` links and 114 of 153 `from` pointed into
-  another family). Under the detail's head, `rels` gathers the `blocked_by_open`, `blocks`, `from`
+  another family). Under the detail's head, `relationsBoxHtml` gathers the `blocked_by_open`, `blocks`, `from`
   and `related` of every node of the drawn item's subtree (the family, or the zoomed item, below),
   that item's first and then each item's in the tree's order, into four groups, Blocked by, Blocks,
-  From, Related (`KINDS`; #50, maintainer, 2026-11-26: Blocked by added first, the order shared with
+  From, Related (`RELATION_KINDS`; #50, maintainer, 2026-11-26: Blocked by added first, the order shared with
   the issue view's box, and "Found while working on" renamed From after the header key), each left
   out when empty, and the whole box left out when all four are. A relation whose two ends are both in
   the drawn subtree shows in both of its groups, `#A → #B` under Blocked by and `#B → #A` under
@@ -217,37 +233,37 @@ reasons below.
   the relation is item S's rather than the root's, and `in #R` after it when the target's family is
   not the drawn one and the target is not R itself, since `#R … in #R` would name it twice (maintainer,
   2026-11-24, after #47 shipped it on every relation to a one-item family). A target in the drawn family is read from it; one in another family from the
-  kept full read (`where`, an index of `data.tree` built once per full read), which holds every
+  kept full read (`locate`, an index of `data.tree` built once per full read), which holds every
   family, finished ones included. A target in neither (deleted, or newer than the full read) shows
   its number alone and is not a button (worker's judgement, 2026-11-24: there is nothing to go to).
-  Each group shows its first 5 rows and a `N more` button that shows the rest (`relMore`, emptied
-  with `unfolded` when the family changes); it moves focus to the first row it revealed, as an
-  unfold does. Choosing a row goes to the target (`jump`): another family is selected, with the list switched to
+  Each group shows its first 5 rows and a `N more` button that shows the rest (`page.moreRelations`, emptied
+  with `page.unfolded` when the family changes); it moves focus to the first row it revealed, as an
+  unfold does. Choosing a row goes to the target (`goTo`): another family is selected, with the list switched to
   that family's state first, and to All when the kind chosen does not hold it (#51), and its folds reset as any new
-  selection's are (`reset`). A target outside the zoomed item's subtree zooms out first (`land`,
-  `inZoom`; worker's judgement, 2026-11-26: the zoomed tree does not hold it, so the go-to would
-  lead nowhere). The target stays the page's aim (`aim`) until a family row is clicked,
+  selection's are (`resetFolds`). A target outside the zoomed item's subtree zooms out first (`landOn`,
+  `insideZoom`; worker's judgement, 2026-11-26: the zoomed tree does not hold it, so the go-to would
+  lead nowhere). The target stays the page's aim (`page.aim`) until a family row is clicked,
   another jump is made or the tab changes: every detail drawn for its family, the full read's first
   and the walk's after it, first unfolds the parent of the first finished item on the path from the
-  drawn item (the root, or the zoomed item) to the target (`reveal`, `trail`, `zoomed`), the one fold that hides it, so a walk that finds the
+  drawn item (the root, or the zoomed item) to the target (`revealAim`, `pathTo`, `zoomPath`), the one fold that hides it, so a walk that finds the
   target newly closed does not fold it away again (#47's bug review). The target's tree row, or the
   detail's title when the target is the drawn item (the family's root, or the zoomed item), is focused once, scrolled into view and
-  marked with `hit` for 1.6 s (`aimAt`), the mark put back on each redraw within that time. The
-  title is a counterpart of its own in `hold`, so a redraw keeps focus on it (#47's spec review).
+  marked with `hit` for 1.6 s (`markAim`), the mark put back on each redraw within that time. The
+  title is a counterpart of its own in `holdFocus`, so a redraw keeps focus on it (#47's spec review).
 - **Search** (#48: the maintainer picked variant A of two, run on a real self-hosted tracker,
   2026-11-25). A box in the top bar, "Search # or title", searches the kept full read of the repo
-  shown (`index`, the one index of every item under every root that `where` reads too, finished families included, built once
+  shown (`itemIndex`, the one index of every item under every root that `locate` reads too, finished families included, built once
   per full read, each item with its root and the numbers above it; an item reached from two roots is
   listed under the first). A query that is a number, with or without `#`, lists
   that item and the items whose number starts with it, lowest first, at most 10; since every number
-  starting with N is at least N, the exact item comes first (`search`; the issue says "a few", 10 and
+  starting with N is at least N, the exact item comes first (`searchItems`; the issue says "a few", 10 and
   the order are the worker's judgement, 2026-11-25). Any other query lists the titles holding every
   word, lowercased (`toLowerCase`) on both sides, open before closed and then highest number first,
   at most 30, each word marked in the title with `mark` when lowercasing keeps the title's length,
-  and nothing marked otherwise (`lit`). A result row is the item's mark, number, title and its place:
-  `family` for a root, `in #R › #P` for an item under one (`hitRow`). Choosing one, by Enter, which
+  and nothing marked otherwise (`highlightWords`). A result row is the item's mark, number, title and its place:
+  `family` for a root, `in #R › #P` for an item under one (`resultRowHtml`). Choosing one, by Enter, which
   takes the highlighted row (the first until an arrow moves it), or by a click, goes there as a
-  relations row does (`jump`, which closes the view first, then `land`); the arrows move through the
+  relations row does (`goTo`, which closes the view first, then `landOn`); the arrows move through the
   rows (`aria-activedescendant` on the box, a `combobox` with a `listbox`), and Escape closes them
   and keeps the text, so an arrow opens them again (worker's judgement, 2026-11-25; a `search`
   input clears itself on Escape unless the key is taken). Leaving the box closes them. With no kept
@@ -255,70 +271,70 @@ reasons below.
   until that repo is read, and a full read that lands while the rows are open runs the query again.
 - **The issue view** (#48: the maintainer picked variant 1 of three, 2026-11-25). "View issue" in the
   detail's head, or a tree row, opens an item in the detail pane, replacing its contents in place
-  (`openItem`, `putView`): "← Back to the tree", "Open in GitLab", the mark, number, state and,
+  (`openIssue`, `drawIssueView`): "← Back to the tree", "Open in GitLab", the mark, number, state and,
   for an item under the root, the path to it, `#R › #M ›` (#50; it replaced `in #R`), the title,
-  the item's own relations, the labels, then the body and the comments. The relations box (`own`;
+  the item's own relations, the labels, then the body and the comments. The relations box (`ownRelationsHtml`;
   #50, the maintainer picked variant 1 of three, 2026-11-26) holds the opened item's
-  `blocked_by_open`, `blocks`, `from` and `related` alone, in `KINDS`' groups, each headed with
+  `blocked_by_open`, `blocks`, `from` and `related` alone, in `RELATION_KINDS`' groups, each headed with
   its count and left out when empty, the box left out when all are; it is drawn from the tree node
   the view was opened with, so it shows while the item is still read. A target in the drawn family is
-  read from it; one elsewhere from `where`, with `in #R` as the family box shows it; one in neither
+  read from it; one elsewhere from `locate`, with `in #R` as the family box shows it; one in neither
   is its number alone and no button. Choosing a target in the drawn family opens its issue view, which
   keeps the tree's scroll from the first open for "← Back"; one in another family goes to it as a
-  relations row does (`jump`). Finds (the items whose `from` names this one) are not listed: the
+  relations row does (`goTo`). Finds (the items whose `from` names this one) are not listed: the
   API carries no reverse list (maintainer, 2026-11-26). The head
   is drawn at once from the drawn tree, with "Reading #N from GitLab…" under it, and redrawn from
   `GET /api/item/N` when it answers; a failure shows "Cannot read #N: " and the server's message, with
   "Open in GitLab" still in the head. The item is read on every open and nothing is kept
-  (`itemWant` drops an answer that arrives after the view closed or another opened). A tree row is
+  (`page.itemRequest` drops an answer that arrives after the view closed or another opened). A tree row is
   entered as variant 3 of the prototype showed: every row ends in a `›`, `--faint`, `--accent` while
   the row is hovered, with no transition; a plain click opens the view, and a click with Ctrl, Cmd,
   Shift or Alt, or the middle button (`auxclick`), keeps the row's own link to GitLab in a new tab.
   A row whose item has no `http:` or `https:` URL is a button, so it opens the view too. While the view
-  is open, `draw` only records the tree it was given (`last`): a walk, the "Show done items" switch
-  and a refresh leave the view, and "← Back" draws `last`, so it shows the newest tree with the folds
+  is open, `drawDetail` only records the tree it was given (`page.last`): a walk, the "Show done items" switch
+  and a refresh leave the view, and "← Back" draws `page.last`, so it shows the newest tree with the folds
   and the switch as they now are, at the scroll the tree had when the view opened, with no ring fill
-  (`restore`). A refresh that keeps the family selected keeps the view (`choose`); selecting a family,
+  (`restoreTree`). A refresh that keeps the family selected keeps the view (`chooseFamily`); selecting a family,
   the selected one included, which shows its tree at once, choosing a search result, and a tab
-  switch close it (`closeView`). Opening moves focus to "← Back"; Back puts it on the row that opened
+  switch close it (`closeIssue`). Opening moves focus to "← Back"; Back puts it on the row that opened
   it, or on "View issue", and on the detail when that row is gone. A redraw keeps focus on both by
   the keys *Focus survives a redraw* lists.
 - **Sub-families and the zoom** (#50: the maintainer picked variant A of three, run on a real
   self-hosted tracker, 2026-11-25). A sub-family is an item that is not a root and has at least one
   child. Each root's row in the list is followed by its sub-families in tree order, depth first
-  (`subs`, `sub`): a button indented 18 px per level below the root, its mark, `↳` and the title,
+  (`subFamilies`, `subRowHtml`): a button indented 18 px per level below the root, its mark, `↳` and the title,
   `#X · N children`, its progress bar and `N left` or `done`. A sub-family is listed in its
-  root's state ([one rule for a finished family](one-rule-for-a-finished-family.md), `inState`): every
+  root's state ([one rule for a finished family](one-rule-for-a-finished-family.md), `matchesState`): every
   one under a finished root, under Finished; under a root with work left, under To do, only those not
   finished. So a finished sub-family under a root with work left is listed in no view, and is reached
   through the root's tree by its `▸ N` chip (maintainer, 2026-12-01, at #51's check: the rule variant D
   showed; the "Finished families" switch had listed it under its root). Every sub-family of a root out
   of the view goes with it. The list stays one flat
   list with no folding of its own (issue #50, story 23); the prototype saw at most 4 sub-families in
-  a repo and the issue estimates 30, unmeasured. Zoom is one piece of page state, `zoom`, the root
+  a repo and the issue estimates 30, unmeasured. Zoom is one piece of page state, `page.zoom`, the root
   and the item zoomed into or `null`, and zooming to the root itself clears it (`zoomTo`).
-  `detail` takes the family's root as before and draws the zoomed item through the same `card` a
-  root gets, with a path in front (`crumb`, a `nav` of one button per ancestor, `#N` and the
+  `detailHtml` takes the family's root as before and draws the zoomed item through the same `cardHtml` a
+  root gets, with a path in front (`pathHtml`, a `nav` of one button per ancestor, `#N` and the
   title, then `#X`), so the ring, the relations box and the tree are the item's with no code of
-  their own; `last`, the walk, the folds and the issue view keep the family's root. A sub row
+  their own; `page.last`, the walk, the folds and the issue view keep the family's root. A sub row
   zooms into its item, selecting its family first; a tree row with children carries a `▸ N` button
   after the row's link, outside it, labelled "Zoom into #X" (`zrow`, `zchip`); an ancestor on the
   path zooms out to it, and the root's button returns to the whole family; the chip and the path
   move focus to the detail's title. The list's highlight and `aria-current` sit on the zoomed
-  item's sub row while it is listed, and otherwise on the root's row (`moveHl`). What clears the
+  item's sub row while it is listed, and otherwise on the root's row (`moveHighlight`). What clears the
   zoom: the root's row (the same family clicked again) and the root on the path, another family
-  (`choose`), a tab switch (`show`, since two repos can hold the same numbers), and a search result
-  (`choice`); clearing redraws the detail and moves the highlight with it. A refresh and a walk keep
+  (`chooseFamily`), a tab switch (`showRepo`, since two repos can hold the same numbers), and a search result
+  (`chooseResult`); clearing redraws the detail and moves the highlight with it. A refresh and a walk keep
   it while the item is still under that root in what they drew, and drop it otherwise
-  (`keepZoom`, in both `choose` and `draw`, so the kept read's first frame already shows the whole
+  (`keepZoom`, in both `chooseFamily` and `drawDetail`, so the kept read's first frame already shows the whole
   family when the item moved).
 - **Cleaning GitLab's HTML** (#48). GitLab's GraphQL gives the rendered HTML of a description
   (`WorkItemWidgetDescription.descriptionHtml`) and of a comment (`Note.bodyHtml`), both measured
   present on a self-hosted GitLab by the conductor, a body of about 22,000 characters rendered with its
   table (2026-11-25), so the page needs no Markdown renderer (maintainer, 2026-11-25, over a
-  hand-written renderer and a vendored library). The page never inserts it as it came: `clean` parses
+  hand-written renderer and a vendored library). The page never inserts it as it came: `cleanHtml` parses
   it with `DOMParser`, which runs no script and loads nothing, and rebuilds it element by element
-  (`put`): an allow-listed tag (`KEEP`) is made anew with no attribute but `colspan` and `rowspan` up
+  (`rebuildNodes`): an allow-listed tag (`KEPT_TAGS`) is made anew with no attribute but `colspan` and `rowspan` up
   to three digits, a `text-align` of left, center or right on a cell, `start` on a list and `open` on
   `details`; a link keeps only an `http:` or `https:` `href`, resolved against the item's URL (`safeUrl` with a base),
   and opens in a new tab with `noopener noreferrer`, a link inside a link is left as its text, and a
@@ -326,35 +342,35 @@ reasons below.
   the self-hosted server, conductor, 2026-11-25), which would otherwise be an unnamed link; a
   checkbox becomes a disabled one; an image becomes a link to its `data-src` or `src` named "Image: "
   and its alt, or that text alone inside a link, since GitLab's uploads need a sign-in and the CSP
-  allows only `data:` images; `DROP` (`script`, `style`, `iframe`, `svg`, `math`, form controls and
+  allows only `data:` images; `DROPPED_TAGS` (`script`, `style`, `iframe`, `svg`, `math`, form controls and
   the like) goes with its contents; any other tag is dropped and its children kept. No `id`, `class`,
   `style` or event attribute survives, so a body cannot pose as the page's own `#vb` or a `data-n` row.
   GitLab renders the TOML header as a code block marked `data-lang-params="frontmatter"`, the first
   element of the description, in a `div.markdown-code-block` (conductor, live self-hosted GitLab,
-  2026-11-25); `clean` drops that block when it is the first element, and leaves a later one, which a
+  2026-11-25); `cleanHtml` drops that block when it is the first element, and leaves a later one, which a
   person wrote. A snapshot keeps no HTML (`Item::desc_html` and `Comment::body_html` are never
   written or read, `#[serde(skip)]`), so `body_html` is `null` and the page shows the Markdown as
-  escaped text with its line breaks, the header cut as `header::parse` cuts it (`unfence`); comments
+  escaped text with its line breaks, the header cut as `header::parse` cuts it (`stripHeader`); comments
   not recorded say "Comments not recorded; take a fresh snapshot", as `gltree show` does.
 - **Repo tabs** (#45: the maintainer picked variant A of three, run on a real tracker of about 630
   families plus two synthetic repos, 2026-11-24). With repos registered, a row of tabs above the hero
   (`#tabs`, a `nav` of buttons) names each repo in the order `/api/repos` gives, with its open items
   (`N left`) once it has a kept read, a dot in `--accent` while it is read and one in `--warn` when its
   read failed, its `title` naming why. The chosen tab has `aria-current="page"` and shows today's page
-  for that repo unchanged: every API call carries `?repo=` (`q`). With none registered (`repos`
+  for that repo unchanged: every API call carries `?repo=` (`repoQuery`). With none registered (`page.repos`
   empty) the row stays hidden and no call carries `repo`. The page asks `/api/repos` first (`boot`),
-  again every 1.5 s while any repo is read (`tabs`, one timer), and again when the shown repo's read
-  ends (`take`), or a refresh of it fails with an error status (`ask`), so its tab shows the failure; the buttons are made once and updated in place (`tab`), compared by name as strings
+  again every 1.5 s while any repo is read (`refreshTabs`, one timer), and again when the shown repo's read
+  ends (`takeFamilies`), or a refresh of it fails with an error status (`request`), so its tab shows the failure; the buttons are made once and updated in place (`updateTab`), compared by name as strings
   and never put into a selector, so a tab with focus keeps it through an update. The chosen tab is
   the address after `#`, the name through `encodeURIComponent`: a click sets `location.hash` and the
-  `hashchange` that follows switches (`show`), so the back button goes to the tab before and a reload
+  `hashchange` that follows switches (`showRepo`), so the back button goes to the tab before and a reload
   or reopened page shows the same repo; a hash naming no registered repo changes nothing, and with no
   hash the first repo is chosen and written with `history.replaceState`. A switch resets the page to
   that repo's first paint (no data, no selection, no kept walks or folds, "Reading…", the button idle)
   and loads its families (worker's judgement, 2026-11-24: the issue keeps the chosen repo, not the
-  family chosen in each). `gen` counts switches: an `/api/families` or `/api/refresh` answer, a
-  failure included, that arrives after a switch is dropped, and so is the next `load` a `reading`
-  answer scheduled, so an old repo's refresh never paints over the new one; a walk is dropped by `want`
+  family chosen in each). `page.generation` counts switches: an `/api/families` or `/api/refresh` answer, a
+  failure included, that arrives after a switch is dropped, and so is the next `loadFamilies` a `reading`
+  answer scheduled, so an old repo's refresh never paints over the new one; a walk is dropped by `page.treeRequest`
   as before, which a switch also raises. The tabs add no motion: the dots do not pulse.
 - **No filter bar** (#41, taking over #40). The page once had a filter per badge value and per
   badge's `missing`; the maintainer does not use them (2026-11-23), and with no `[[badges]]` the bar
@@ -362,10 +378,10 @@ reasons below.
   "Finished families" while one was chosen went with them. `[[badges]]` and `/api/families` are
   unchanged and the badge chips still show where configured.
 - **Reading state.** While `/api/families` answers `reading` the page asks again every
-  second (`take`, `load`; worker's judgement, 2026-11-23) and shows the refresh button's busy state; the
+  second (`takeFamilies`, `loadFamilies`; worker's judgement, 2026-11-23) and shows the refresh button's busy state; the
   list area keeps "Reading…" until there is a kept read. When the read ends, `ready` paints the page
   and flashes "Up to date", as a refresh does; `failed` shows its `error` in the banner through
-  `fail`, "The read failed" with no kept read and "The refresh failed" with one, and the button can
+  `showBanner`, "The read failed" with no kept read and "The refresh failed" with one, and the button can
   read again. A refresh answered `reading` takes the same path. Open
   blockers show on every node, the root in the list and the detail included. Counting motion is off
   under reduced motion, as the fades are.
@@ -379,12 +395,12 @@ reasons below.
   the detail fill by the grid's stretch, the column with `min-height:0` so that `.list` (`flex:1`) takes
   it; `.list` and `.detail` are the two scroll containers. The banner, "Reading…" and an empty list
   lay out inside the same column. A new selection gives the detail a new element
-  (`fade`), so it starts at its top; a walk's tree drawn in place (`draw`) keeps the detail's scroll,
+  (`crossfade`), so it starts at its top; a walk's tree drawn in place (`drawDetail`) keeps the detail's scroll,
   and a refresh that leaves the same family selected gives the new detail the scroll the old one had
-  (`paint`; the maintainer, 2026-11-23, at #38's review: a refresh used to keep the page's scroll). A
+  (`paintPage`; the maintainer, 2026-11-23, at #38's review: a refresh used to keep the page's scroll). A
   refresh that selects another family starts it at its top.
-  The selected row is brought into view inside the list, nearest edge and with no motion (`into`, from
-  `moveHl`), whenever the list is drawn or the selection moves: a refresh draws the list again at its
+  The selected row is brought into view inside the list, nearest edge and with no motion (`scrollIntoList`, from
+  `moveHighlight`), whenever the list is drawn or the selection moves: a refresh draws the list again at its
   top, and a change of state or kind can leave the selected row outside the part shown; a row that keeps focus
   through a refresh is brought into view after it (*Focus survives a redraw*, below). A resize moves the
   highlight only, so it does not take the list away from where the reader scrolled it. A row reached by
@@ -420,33 +436,33 @@ reasons below.
   toggling the switch starts none).
 - **What each act draws** (maintainer, 2026-11-19: selecting a family must not stutter; a detail
   drawn a second time when the walk's tree arrives plays its entrance and ring again). The first read
-  and a refresh draw the whole page (`paint`): the hero counts up, and the list and the detail fade in.
-  A change of state or kind (`relist`) sets the radios' state, their counts and the order words in
-  place (`sync`, `lhead`), so a radio operated by keyboard keeps focus; the "Show done items" switch
+  and a refresh draw the whole page (`paintPage`): the hero counts up, and the list and the detail fade in.
+  A change of state or kind (`redrawList`) sets the radios' state, their counts and the order words in
+  place (`updateListHead`), so a radio operated by keyboard keeps focus; the "Show done items" switch
   sits in the top bar, which no act draws again.
-  `relist` crossfades the list rows when their markup changed; the
+  `redrawList` crossfades the list rows when their markup changed; the
   hero counts every family, so a change of state or kind does not change it, and the highlight stays the same element and
   moves to the selected row. A selected family that stays in the list keeps its detail as it is, a
   stale note included, and is not read again. A list that drops it selects its first family and
-  crossfades the detail as `choose` does; a list left empty crossfades the detail to
+  crossfades the detail as `chooseFamily` does; a list left empty crossfades the detail to
   its empty line. A change whose rows come out the same changes nothing.
-  Selecting a family moves the highlight and crossfades the detail, its ring filling once (`choose`).
-  The tree `/api/tree/N` brings replaces the detail's contents in place (`draw`), keeping the detail
+  Selecting a family moves the highlight and crossfades the detail, its ring filling once (`chooseFamily`).
+  The tree `/api/tree/N` brings replaces the detail's contents in place (`drawDetail`), keeping the detail
   element, so a fade-in still running carries on uninterrupted and the new ring starts from the offset
   the old one showed. A tree whose markup is the same as what is shown changes nothing; on a live
   self-hosted tracker the walk and the full read gave the same JSON for families of 1, 2, 5 and 54
   items, so a selection there takes this path (read-only run, 2026-11-20). Clicking the
-  selected family again reads `/api/tree/N` again and puts it in place through `draw`, with no fade
+  selected family again reads `/api/tree/N` again and puts it in place through `drawDetail`, with no fade
   (worker's judgement, 2026-11-19).
 - **Focus survives a redraw** (issue #37, 2026-11-24). The two acts that rebuild what may hold
-  focus, `paint` (the first read and a refresh) and `draw` (a walked tree, an unfold, the "Show done
-  items" switch), note before they redraw whether focus is inside what they replace (`hold`), and
-  afterwards focus its counterpart in what was drawn (`go`), by a key that survives the redraw: a
+  focus, `paintPage` (the first read and a refresh) and `drawDetail` (a walked tree, an unfold, the "Show done
+  items" switch), note before they redraw whether focus is inside what they replace (`holdFocus`), and
+  afterwards focus its counterpart in what was drawn (`focusTarget`), by a key that survives the redraw: a
   family row by its number (`data-s`), a sub-family row by its item number (`data-x`), a tree row by
   its item number (`data-n`), a fold row by its parent's number (`data-u`), a zoom chip by its item
   number (`data-z`), a path button by its item number (`data-p`), a relations-box row by its group,
   source and target (`data-j`), an issue-view relations row by its group and target (`data-ik`), a
-  group's `N more` by its group (`data-g`), "Open in GitLab" and "View issue" by their class, the issue view's "← Back" (`#vb`), a state or kind radio (`state-todo`, `kind-all`, …; `paint` draws the list head again) and the detail itself by their id. Keys
+  group's `N more` by its group (`data-g`), "Open in GitLab" and "View issue" by their class, the issue view's "← Back" (`#vb`), a state or kind radio (`state-todo`, `kind-all`, …; `paintPage` draws the list head again) and the detail itself by their id. Keys
   are compared as strings against `dataset`, never put into a selector, so a number the tracker
   sends cannot change what is looked up; the search covers only `#rows` and `#det`, which a fading
   ghost no longer carries as its id. Where the counterpart is gone, focus goes to a fallback (worker's
@@ -454,24 +470,24 @@ reasons below.
   that left the list falls to the selected family's row, or the list when it is empty; something in
   the detail of a family still selected falls to the tree row now at the position it had, the last
   row when the tree got shorter, the row's link where that position holds a row with a zoom chip
-  (`rowOf`). Everything else falls to the detail: the family gone, the tree
+  (`rowLink`). Everything else falls to the detail: the family gone, the tree
   empty, or "Open in GitLab" or the detail itself with nothing in its place.
   A target that cannot take focus (the detail) gets `tabIndex` -1 for as
-  long as it holds focus, and loses it on blur: `draw` keeps the detail element, and a detail left
+  long as it holds focus, and loses it on blur: `drawDetail` keeps the detail element, and a detail left
   at -1 would lose the Tab stop Chromium gives a scroll container once it grows long enough to scroll.
-  Focus is moved with `preventScroll`, so the detail keeps the scroll `paint` gives it back; a
-  family row focused this way is brought into the list's view as the highlight's row is (`into`),
+  Focus is moved with `preventScroll`, so the detail keeps the scroll `paintPage` gives it back; a
+  family row focused this way is brought into the list's view as the highlight's row is (`scrollIntoList`),
   since a rebuilt list starts at the selected row and the focused one may be elsewhere. Focus outside
   what is redrawn (the top bar, or nothing) is left alone, so a redraw never takes focus. Focusing
-  adds no motion. Choosing a family, which crossfades the detail (`choose`), and a change of state or
-  kind, which crossfades the rows (`relist`), keep no focus of their own: each is started from the
+  adds no motion. Choosing a family, which crossfades the detail (`chooseFamily`), and a change of state or
+  kind, which crossfades the rows (`redrawList`), keep no focus of their own: each is started from the
   list or its head, outside what it replaces, as long as the activation puts focus on what was
   activated, as a click does in Chromium and the keyboard does everywhere. An activation that leaves
   focus where it was (a screen reader's browse mode, a click in Safari) can leave it on a detail or
   a row these acts replace, and then it is lost; present since the page landed (#37's lens review,
   2026-11-24), left as it is by the maintainer, since the page is judged on desktop Edge.
 - **Only the latest tree read is drawn** (issue #30, 2026-11-23). Each `/api/tree/N` read takes a number from
-  `want` (`fresh`), and `choose` takes one too, so a change of selection, a selection left empty, and
+  `page.treeRequest` (`walkFamily`), and `chooseFamily` takes one too, so a change of selection, a selection left empty, and
   the repaint after a full read each make every read still out of date. An answer, a success or a
   failure, whose number is not the latest is dropped: it neither draws nor is remembered. So of two
   quick clicks on the selected family only the second answer is drawn, whatever order they arrive
@@ -479,18 +495,18 @@ reasons below.
   that answers while a refresh still runs is drawn, since the page has not changed yet.
 - **A failed re-read shows the newer of the last full read and the family's last walk** (maintainer,
   2026-11-23, at #30's confirm stop; the issue left the choice open). The page keeps each family's
-  last successful walk and its time in `walks`, and empties it when a full read (the first read or a
+  last successful walk and its time in `page.walks`, and empties it when a full read (the first read or a
   refresh) succeeds, so a kept walk is always newer than the kept full read. A failure draws the kept
   walk with "Showing the read of this family at HH:MM:SS" and the error, or the full read with
   "Showing the last full read" and the error. Selecting a family still shows the full read first, as
   before; the kept walk is used only after a failure.
 - **The refresh button's states.** Every change of the button, the "Up to date" flash's `ok` class
-  included, goes through `button`, which cancels the flash's 1.4 s timer (`flash`) first, so a refresh
+  included, goes through `setRefreshButton`, which cancels the flash's 1.4 s timer (`page.flashTimer`) first, so a refresh
   started within those 1.4 s keeps its busy state (issue #30, 2026-11-23). Once the button is busy it
-  refuses a click, and only `take` with `reading` schedules the next `load`, so from then on one
+  refuses a click, and only `takeFamilies` with `reading` schedules the next `loadFamilies`, so from then on one
   `/api/families` chain runs. Before the page's first `/api/families` answers, the button is not yet
   busy, so a refresh clicked then starts a second chain (see Known holes).
-- **Every value the page renders is escaped** (`esc`: `& < > " '`) and **a link is made only from an
+- **Every value the page renders is escaped** (`escapeHtml`: `& < > " '`) and **a link is made only from an
   `http:` or `https:` URL** (`safeUrl`); any other `url`, `null` included, renders the node
   as a button with no link. The one exception is the HTML GitLab renders for a body or a comment,
   which the page rebuilds through an allow-list instead (*Cleaning GitLab's HTML*, below). `tree --json` passes `url`, labels and `[extra]` through as the tracker holds them
@@ -504,7 +520,7 @@ reasons below.
 - `src/serve/mod.rs — JSON_VERSION, DEFAULT_PORT`
 - `src/serve/repo.rs — Open, Configure, Repo, Repo::named, Repo::of_clone, Kept, Kept::new, Done, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
 - `src/serve/app.rs — App, App::new, App::registered, App::start, App::repos_json, App::repo, App::ours`
-- `src/serve/routes.rs — PAGE, ReadOne, App::handle`
+- `src/serve/routes.rs — INDEX, STYLE_MARK, SCRIPT_MARK, holds, PAGE, SCRIPT, ReadOne, App::handle`
 - `src/serve/http.rs — Request, Head, Status, Response, bind, serve, answer, parse_head, write`
 - `src/serve/tests/` — the server's answers through `App::handle`: `requests.rs` (refusals, methods, the page), `reads.rs` (full reads, walks, item reads), `registered.rs` (registered repos and their configs)
 - `src/core/item.rs — Item::desc_html, Comment::body_html` (never written to a snapshot or `show --json`)
@@ -513,7 +529,7 @@ reasons below.
 - `src/adapters/snapshot.rs — SnapshotFile::open` (the check before the address, a directory refused)
 - `src/adapters/config.rs — Badge` (serialised as it is into `/api/families`' `badges`)
 - `src/tracker/fake.rs — FakeTracker::fail_all_items` (the unit test that a walk reads no full tracker)
-- `src/serve/page.html`
+- `src/serve/page/index.html`, `src/serve/page/style.css`, `src/serve/page/script/` (`state.js`, `common.js`, `focus.js`, `list.js`, `tree.js`, `relations.js`, `detail.js`, `issue.js`, `search.js`, `tabs.js`, `reads.js`, `main.js`)
 - `src/cli/commands.rs — Command::Serve, ServeList`
 - `src/cli/serve.rs — serve_command, serve_clone, serve_registered, listen, print_address`
 - `src/cli/sources.rs — repo_list, registered_clone, registered_config, registered_tracker, source, server, server_in`
@@ -524,11 +540,11 @@ reasons below.
 
 ## Cross-cutting invariants
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — the badges read every label, or the read fails.
-- [One rule for a finished family](one-rule-for-a-finished-family.md) — the page's `finished` is a copy of `tree::with_open_work`, and the state axis reads it.
+- [One rule for a finished family](one-rule-for-a-finished-family.md) — the page's `isFinished` is a copy of `tree::with_open_work`, and the state axis reads it.
 - [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing`; a finished root without `closed_at` sorts last under Finished, counted in the order words.
 
 ## Blast radius
-- [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `finished` in `src/serve/page.html` too.
+- [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `isFinished` in `src/serve/page/script/common.js` too.
 - [reading-the-repo-config](reading-the-repo-config.md) — `badges` is read there and checked against `extra_keys`.
 - [the-command-line-contract](the-command-line-contract.md) — a new command, its flags and the API's JSON.
 - [reading-the-server](reading-the-server.md) — a refresh costs a full read; selecting a family costs a walk.
@@ -631,7 +647,7 @@ reasons below.
   the roots its rule picks, in its order, under the count its button showed, with no console message,
   and a screenshot of each was looked at. Enter on a radio was not checked: CDP's key event did not
   activate the button, and the radio pattern does not ask for it. The harness is not committed.
-- Two `/api/families` chains can run at once: a refresh clicked before the page's first `/api/families` answers is accepted, and when the server is still reading both answers are `reading` and each schedules its own `load`. The second `ready` turns "Up to date" back to "Refresh" and paints again, which reads the selected family's tree once more. Shown in a harness that holds answers (#30's review, 2026-11-23); the window is the first request's round trip, a few ms on localhost. Present since the page landed; closing it (the first `load` marking the button busy) was left open by the maintainer (2026-11-23).
+- Two `/api/families` chains can run at once: a refresh clicked before the page's first `/api/families` answers is accepted, and when the server is still reading both answers are `reading` and each schedules its own `loadFamilies`. The second `ready` turns "Up to date" back to "Refresh" and paints again, which reads the selected family's tree once more. Shown in a harness that holds answers (#30's review, 2026-11-23); the window is the first request's round trip, a few ms on localhost. Present since the page landed; closing it (the first `loadFamilies` marking the button busy) was left open by the maintainer (2026-11-23).
 - That `App::start` marks the read before its thread runs is not tested: the race it closes needs
   the thread scheduled late, which a test cannot arrange without a seam (2026-11-23).
 - The page's behaviour (selection, folds, refresh states, escaping, what each act animates) has no test in the repository; it was checked with throwaway Node harnesses, in headless Edge over CDP, and by reading (2026-11-19; the motion again 2026-11-20). The ordering of tree reads, the fallback and the flash timer (#30) were checked in headless Edge with a harness that replaces `fetch`, holds every answer and releases them in a chosen order (2026-11-23). The layout (#38) was checked in headless Edge over CDP at 1440×900 with a stubbed `fetch` serving 150 families and an 86-item family: the page does not scroll in the ready, reading, failed, failed-with-a-kept-read and empty states; the 100th family shows the top of its detail; scrolling the long detail to its end leaves the list in place; a row reached by Tab and one left selected by a refresh or the toggle is inside the list; a resize leaves the list's scroll; `color-scheme` is declared; the detail's ghost keeps the old height; a refresh keeps the detail's scroll for the same family and starts another at its top; #31's focus and the reduced-motion rule hold (2026-11-23). #41 was checked in headless Edge at 1440×900 with a stubbed `fetch` serving families that include an item with 12 labels and a 149-character title and an XSS title, label and `javascript:` URL: the order, the marks, `N left`, the clamp, the `+k` chip, no overflow in the list or the detail, the folds and where they sit, unfolding in place with focus moved, the folds kept through a walk drawn in place and a refresh and reset by a new selection, both switches, and no filter bar with and without `[[badges]]`; each of those checks was seen failing, on the page before #41 or under a mutation of the code it covers (2026-11-23). The reduced-motion rule was read, not run: the new rows add no transition. #37 was checked in headless Edge at 1440×900 with a stubbed `fetch` that holds every answer: a family row, a tree link, a fold row and "Open in GitLab" keep focus through a refresh, a tree link and "Open in GitLab" through a walked tree drawn in place, the three fallbacks, the top bar's focus and no focus left alone, the unfold rule, Tab after a refresh going on from the kept row, the detail's scroll kept, and a row far down the list shown in it; each was seen failing on the page before #37 or under one of eleven mutations of the new code (2026-11-24). A detail that took focus as a fallback and then scrolls is a Tab stop again (#37's review): Tab from the last family row reaches it, and goes to the body when `tabIndex` -1 is left on it. The repository runs no JavaScript.
