@@ -373,19 +373,32 @@ reasons below.
   failure included, that arrives after a switch is dropped, and so is the next `loadFamilies` a `reading`
   answer scheduled, so an old repo's refresh never paints over the new one; a walk is dropped by `page.treeRequest`
   as before, which a switch also raises. The tabs add no motion: the dots do not pulse.
-- **Chosen controls under forced colours** (#53). Forced colours (`forced-colors: active`, Windows
-  high-contrast themes) replace every colour the page sets that is not a system colour, borders and
-  backplates included, so a chosen state shown by colour alone vanishes. One `@media (forced-colors: active)`
-  rule at the end of `style.css` holds the three controls #53 names: the chosen state and kind radio takes
-  `Highlight` with `HighlightText` and a `CanvasText` border (a border, not an outline, so its focus ring
-  stays; its padding shrinks by the border's width, so its size does not change), the chosen repo tab takes
-  `Highlight` with `HighlightText` and a `Highlight` border (its count span and dot too), the switch's track
-  is outlined and its knob is `CanvasText`, and the switch when on takes a `Highlight` track with a
-  `HighlightText` knob, so its side and its fill both carry the state. Edge keeps a system colour the page
-  sets under `forced-color-adjust: auto`, but paints a `Canvas` backplate behind text, which hid
+- **Chosen controls and marks under forced colours** (#53 and its follow-up). Forced colours
+  (`forced-colors: active`, Windows high-contrast themes) replace every colour the page sets that is not a
+  system colour, borders and backplates included, so a state shown by colour alone vanishes. One
+  `@media (forced-colors: active)` rule at the end of `style.css` holds every control and mark that needs
+  it. The chosen state and kind radio takes `Highlight` with `HighlightText` and a `CanvasText` border (a
+  border, not an outline, so its focus ring stays; its padding shrinks by the border's width, so its size
+  does not change), the chosen repo tab takes `Highlight` with `HighlightText` and a `Highlight` border
+  (its count span and dot too), the switch's track is outlined and its knob is `CanvasText`, and the switch
+  when on takes a `Highlight` track with a `HighlightText` knob, so its side and its fill both carry the
+  state. The marks a background alone drew take a line or a system colour instead: the selected family
+  row's highlight (`.list .hl`) a `Highlight` outline set 4px inside it, so the row's own focus ring, also
+  `Highlight` and drawn just outside the row, stays a separate line; the chosen search result a
+  `Highlight` outline drawn inside it (it never takes focus: focus stays in the search box); the go-to
+  target (`.hit`) a `Highlight` outline 2px outside it, only while it is not `:focus-visible`, since the
+  target is the element `markAim` focuses and an outline would hide its focus ring, which marks it then;
+  a search match (`mark`) an opaque `Mark` with `MarkText` in place of the page's 22% tint, which left
+  black on near-black in the dark palette; the blocked mark's bar a top border, so it
+  takes the forced colour of its ring (`LinkText` inside a link); a progress bar a 1px outline with a
+  `CanvasText` fill; and a repo tab's dot a ring when reading and a disc when failed, on a chosen tab as on
+  the others, so the two still differ (worker's judgement, 2026-12-02). The done mark needs nothing: its
+  check is a border, which forced colours keep, so it stays apart from the open ring. Edge keeps a system
+  colour the page sets under `forced-color-adjust: auto` but forces a `currentColor` background to
+  `Canvas`, so a fill names a system colour; and it paints a `Canvas` backplate behind text, which hid
   `HighlightText` text on the chosen radio and tab; those two take `forced-color-adjust: none` and no other
-  element does. A control whose chosen state is a colour belongs in this rule; two are not in it yet
-  (Known holes).
+  element does. A control or mark whose state is a colour belongs in this rule; a hover background is not
+  in it (Known holes).
 - **The repo tabs' accessible name** (#53). A tab reads its dot's label when shown, its name and its count
   apart ("app 86 left", "read failed docs", from Chromium's accessibility tree in Edge 158, 2026-12-02), with
   no space in the markup: `.tab` is `display:flex`, so its spans are blockified and Chromium separates
@@ -693,13 +706,27 @@ reasons below.
   the chosen repo tab and its border computed the same colours as the others, and the "Show done items"
   switch drew neither track nor knob, on or off; the first fix without `forced-color-adjust: none` showed
   the chosen radio's and tab's text as a blank box. The harness is not committed.
-- Under forced colours, the list's selected family row (`.list .hl`, its row marked `aria-current` by
-  `moveHighlight`) and the chosen search result (`.res[aria-selected=true]`) are told apart by background
-  alone and look like the rest (#53's lens and proving reviews, 2026-12-02: `.hl` computed the list's own
-  background, and the chosen result the results box's, in the light and the dark forced palette, on 2bdeea6
-  and after #53). So is a repo tab's reading or failed dot when the tab is not chosen (seen; its
-  `aria-label` still names the state). The state marks (`.st`) and the progress bars (`.pg`) were not
-  checked. #53 kept to the three controls it names (maintainer, 2026-12-02).
+- #53's follow-up was checked the same way (2026-12-02), against the real binary serving `--snapshot`
+  over a copy of the test fixture whose #4 names an open blocker, so a blocked mark is drawn, and with
+  `/api/repos` stubbed for the tabs: in the light and the dark forced palette, the computed styles and a
+  screenshot of the selected family row and its highlight, the chosen and an unchosen search result, the
+  search matches, the open, blocked and done marks with their `::after`, the progress bars, an unchosen
+  and a chosen tab's reading and failed dot, and the go-to target after a mouse click on a relations row
+  (not `:focus-visible`) and after Enter in the search box (`:focus-visible`); keyboard focus on the
+  selected row keeping its focus ring apart from the highlight; every button's, image's, radio's,
+  option's and link's accessible name; and, with forced colours off, the computed styles of the same
+  elements, which match 90297cf's. On 90297cf the highlight and the chosen result computed their
+  container's background, the blocked bar `Canvas`, so the mark read as open, the progress bar's track
+  and fill `Canvas`, an unchosen tab's dots `Canvas`, the go-to target after a mouse go-to `Canvas` at
+  16% with no outline, and a search match black on `Mark` at 22% alpha; a chosen tab's reading and failed
+  dots were the same disc. The done mark kept its check, and the detail's progress ring kept its two
+  strokes, since Edge does not force `stroke`. The chosen result's outline and the border with shrunk
+  padding it replaced gave byte-identical screenshots, light and dark. The harness is not committed.
+- Under forced colours, the hover backgrounds (`.fold:hover`, `.node[data-n]:hover`, `.seg button:hover`,
+  `button.rel:hover`, `.more:hover`, `.crumb button:hover`, `.zchip:hover`) and the `.tab:hover` and
+  `.refresh:hover` shadows are forced away like any author colour; not measured (read from the CSS by
+  #53's follow-up's lens review, 2026-12-02). Whether hover is a state the forced-colours rule owes is
+  the maintainer's.
 - Two `/api/families` chains can run at once: a refresh clicked before the page's first `/api/families` answers is accepted, and when the server is still reading both answers are `reading` and each schedules its own `loadFamilies`. The second `ready` turns "Up to date" back to "Refresh" and paints again, which reads the selected family's tree once more. Shown in a harness that holds answers (#30's review, 2026-11-23); the window is the first request's round trip, a few ms on localhost. Present since the page landed; closing it (the first `loadFamilies` marking the button busy) was left open by the maintainer (2026-11-23).
 - That `App::start` marks the read before its thread runs is not tested: the race it closes needs
   the thread scheduled late, which a test cannot arrange without a seam (2026-11-23).
