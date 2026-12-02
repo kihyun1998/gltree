@@ -259,9 +259,11 @@ function restoreTree(view, focus) {
   if (ring) ring.style.strokeDashoffset = ring.dataset.off;
   detail.scrollTop = view.top;
   if (!focus) return;
-  focusTarget(view.from === 'head'
-    ? query('#det .view-it')
-    : byKey('n', String(view.number)) || query('#det'));
+  if (view.from === 'head') return focusTarget(query('#det .view-it'));
+  const number = String(view.number);
+  const row = byKey('n', number);
+  if (row) return focusTarget(row);
+  standIn(detail, { key: 'n', value: number, position: -1 });
 }
 
 function leaveIssue() {
