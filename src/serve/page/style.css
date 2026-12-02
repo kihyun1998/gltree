@@ -109,3 +109,4 @@ button.rel:hover,.more:hover{background:var(--hair)}.more{color:var(--sub);font-
 .seg button b{margin-left:1px;font-weight:500;font-variant-numeric:tabular-nums}
 .seg button[aria-checked=true]{background:var(--ink);color:var(--surface)}
 .order{flex-basis:100%;font-size:12px;color:var(--sub)}
+@media (forced-colors:active){.seg button[aria-checked=true],.tab.on{forced-color-adjust:none;background:Highlight;color:HighlightText}.seg button[aria-checked=true]{border:1px solid CanvasText;padding:2px 9px}.tab.on{border-color:Highlight}.tab.on .n{color:HighlightText}.tab.on .dot{background:HighlightText}.switch.on i{background:Highlight}.switch i{outline:1px solid;outline-offset:-1px}.switch i:after{background:CanvasText}.switch.on i:after{background:HighlightText}}

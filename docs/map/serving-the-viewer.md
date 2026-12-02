@@ -198,7 +198,8 @@ reasons below.
   prototype D did (`closedOnHtml`). Each group follows the WAI-ARIA radio group pattern: one Tab stop, the
   checked radio (`tabIndex` 0, the rest -1); the arrow keys move and choose, wrapping, and Home and End
   go to the ends (`onRadioKey`); a click or Space chooses (`chooseAxisValue`). The checked radio is `--ink` on
-  `--surface`, so it reads in both themes. An empty view says "None" in the list, and the detail
+  `--surface`, so it reads in both themes, and `Highlight` under forced colours (below). An empty view
+  says "None" in the list, and the detail
   "Nothing left to do" under To do · All and "Nothing in this view" otherwise. A go-to into a root
   outside the view (a search result, a relations row) switches to that root's state, and to All when its
   kind is not the one chosen (`landOn`). The "Finished families" switch went with this.
@@ -372,6 +373,23 @@ reasons below.
   failure included, that arrives after a switch is dropped, and so is the next `loadFamilies` a `reading`
   answer scheduled, so an old repo's refresh never paints over the new one; a walk is dropped by `page.treeRequest`
   as before, which a switch also raises. The tabs add no motion: the dots do not pulse.
+- **Chosen controls under forced colours** (#53). Forced colours (`forced-colors: active`, Windows
+  high-contrast themes) replace every colour the page sets that is not a system colour, borders and
+  backplates included, so a chosen state shown by colour alone vanishes. One `@media (forced-colors: active)`
+  rule at the end of `style.css` holds the three controls #53 names: the chosen state and kind radio takes
+  `Highlight` with `HighlightText` and a `CanvasText` border (a border, not an outline, so its focus ring
+  stays; its padding shrinks by the border's width, so its size does not change), the chosen repo tab takes
+  `Highlight` with `HighlightText` and a `Highlight` border (its count span and dot too), the switch's track
+  is outlined and its knob is `CanvasText`, and the switch when on takes a `Highlight` track with a
+  `HighlightText` knob, so its side and its fill both carry the state. Edge keeps a system colour the page
+  sets under `forced-color-adjust: auto`, but paints a `Canvas` backplate behind text, which hid
+  `HighlightText` text on the chosen radio and tab; those two take `forced-color-adjust: none` and no other
+  element does. A control whose chosen state is a colour belongs in this rule; two are not in it yet
+  (Known holes).
+- **The repo tabs' accessible name** (#53). A tab reads its dot's label when shown, its name and its count
+  apart ("app 86 left", "read failed docs", from Chromium's accessibility tree in Edge 158, 2026-12-02), with
+  no space in the markup: `.tab` is `display:flex`, so its spans are blockified and Chromium separates
+  them. #51's radios ran together because their count is inline; a tab made inline would need the space.
 - **No filter bar** (#41, taking over #40). The page once had a filter per badge value and per
   badge's `missing`; the maintainer does not use them (2026-11-23), and with no `[[badges]]` the bar
   held one "All" button that changed nothing. The buttons, their state and the dimming of
@@ -664,6 +682,24 @@ reasons below.
   the roots its rule picks, in its order, under the count its button showed, with no console message,
   and a screenshot of each was looked at. Enter on a radio was not checked: CDP's key event did not
   activate the button, and the radio pattern does not ask for it. The harness is not committed.
+- #53 was checked in headless Edge 158 over CDP at 1440×900 against the real binary serving
+  `--snapshot` over the test fixture for the radios and the switch, and with `/api/repos` stubbed in the page
+  (three repos: ready, ready or reading, failed) for the tabs (2026-12-02): with forced colours emulated
+  (`Emulation.setEmulatedMedia`), the computed colours and border of a chosen and an unchosen radio, tab and
+  switch track and knob, on and off, and a screenshot of each, in the dark and the light forced palette; the
+  chosen failed tab's dot; keyboard focus on the chosen radio keeping its focus ring; every button's,
+  radio's and switch's accessible name from `Accessibility.getFullAXTree`; and, with forced colours off, the
+  computed styles of the same controls, which match 2bdeea6's. On 2bdeea6 the chosen state and kind radio,
+  the chosen repo tab and its border computed the same colours as the others, and the "Show done items"
+  switch drew neither track nor knob, on or off; the first fix without `forced-color-adjust: none` showed
+  the chosen radio's and tab's text as a blank box. The harness is not committed.
+- Under forced colours, the list's selected family row (`.list .hl`, its row marked `aria-current` by
+  `moveHighlight`) and the chosen search result (`.res[aria-selected=true]`) are told apart by background
+  alone and look like the rest (#53's lens and proving reviews, 2026-12-02: `.hl` computed the list's own
+  background, and the chosen result the results box's, in the light and the dark forced palette, on 2bdeea6
+  and after #53). So is a repo tab's reading or failed dot when the tab is not chosen (seen; its
+  `aria-label` still names the state). The state marks (`.st`) and the progress bars (`.pg`) were not
+  checked. #53 kept to the three controls it names (maintainer, 2026-12-02).
 - Two `/api/families` chains can run at once: a refresh clicked before the page's first `/api/families` answers is accepted, and when the server is still reading both answers are `reading` and each schedules its own `loadFamilies`. The second `ready` turns "Up to date" back to "Refresh" and paints again, which reads the selected family's tree once more. Shown in a harness that holds answers (#30's review, 2026-11-23); the window is the first request's round trip, a few ms on localhost. Present since the page landed; closing it (the first `loadFamilies` marking the button busy) was left open by the maintainer (2026-11-23).
 - That `App::start` marks the read before its thread runs is not tested: the race it closes needs
   the thread scheduled late, which a test cannot arrange without a seam (2026-11-23).
