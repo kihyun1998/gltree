@@ -16,16 +16,27 @@ function closedTime(root) {
   return isNaN(t) ? null : t;
 }
 
+const newest = (a, b) => b.number - a.number;
+
+const NEWEST_FIRST = {
+  compare: newest,
+  words: () => 'Newest first',
+};
+
+const MOST_DONE_FIRST = {
+  compare: (a, b) => percentDone(b) - percentDone(a) || newest(a, b),
+  words: () => 'Most done first, then newest',
+};
+
+const RECENTLY_CLOSED_FIRST = {
+  compare: (a, b) => (closedTime(b) ?? 0) - (closedTime(a) ?? 0) || newest(a, b),
+  words: undated => 'Most recently closed first'
+    + (undated ? '; ' + undated + ' with no closing date recorded last' : ''),
+};
+
 const ORDERS = {
-  todo: {
-    compare: (a, b) => itemsLeft(a) - itemsLeft(b) || b.number - a.number,
-    words: () => 'Fewest left first, then newest',
-  },
-  done: {
-    compare: (a, b) => (closedTime(b) ?? 0) - (closedTime(a) ?? 0) || b.number - a.number,
-    words: undated => 'Most recently closed first'
-      + (undated ? '; ' + undated + ' with no closing date recorded last' : ''),
-  },
+  todo: { single: NEWEST_FIRST, family: MOST_DONE_FIRST, all: NEWEST_FIRST },
+  done: { single: RECENTLY_CLOSED_FIRST, family: RECENTLY_CLOSED_FIRST, all: RECENTLY_CLOSED_FIRST },
 };
 
 const COUNTED = {
@@ -38,7 +49,7 @@ function pickRoots() {
   const { state, kind } = page.axes;
   const roots = every
     .filter(root => matchesState(root, state) && matchesKind(root, kind))
-    .sort(ORDERS[state].compare);
+    .sort(ORDERS[state][kind].compare);
   if (!roots.find(root => root.number === page.selected)) {
     page.selected = roots.length ? roots[0].number : null;
   }
@@ -95,7 +106,7 @@ function updateListHead() {
   });
   const undated = every.filter(root => matchesState(root, 'done')
     && matchesKind(root, page.axes.kind) && closedTime(root) === null).length;
-  query('#order').textContent = ORDERS[page.axes.state].words(undated);
+  query('#order').textContent = ORDERS[page.axes.state][page.axes.kind].words(undated);
 }
 
 function chooseAxisValue(button) {

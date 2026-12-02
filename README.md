@@ -315,8 +315,9 @@ every item is closed, the rule `gltree tree` uses to leave one out), and **Singl
 children), **Family** (a root with children) or **All**. Each button shows how many roots it holds; the
 kind buttons count within the state chosen. The page opens on To do · All, and keeps the choice through
 a refresh and a tab switch; a reload starts from To do · All again. The order is fixed and named under
-the buttons: To do by fewest items left, then newest (highest number) first; Finished by when the root
-was closed, most recent first, a root whose closing time is not recorded last. The arrow keys move between the
+the buttons: To do · Single and To do · All newest (highest number) first; To do · Family by the share of
+its items done, highest first, then newest; Finished by when the root was closed, most recent first, a
+root whose closing time is not recorded last. The arrow keys move between the
 buttons of a row and choose. Right below each family come its sub-families,
 the items under it that have children of their own, in tree order and indented by depth, each as
 `↳` and its title, `#X · N children`, a progress bar and how many are left; a finished one shows
