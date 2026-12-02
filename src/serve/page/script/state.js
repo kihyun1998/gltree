@@ -23,4 +23,5 @@ const page = {
   results: [],
   resultAt: -1,
   zoom: null,
+  fallback: null,
 };

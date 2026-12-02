@@ -7,7 +7,7 @@ function byKey(key, value) {
 }
 
 function focusTarget(target) {
-  if (!target) return;
+  if (!target) return false;
   target.focus({ preventScroll: true });
   if (document.activeElement !== target) {
     target.tabIndex = -1;
@@ -16,36 +16,66 @@ function focusTarget(target) {
   }
   const list = query('#lst');
   if (list && target.parentNode === query('#rows')) scrollIntoList(list, target);
+  return document.activeElement === target;
 }
 
 const rowLink = child => child.matches('.zrow') ? child.firstElementChild : child;
 
+function spotOf(active) {
+  const key = FOCUS_KEYS.find(k => k in active.dataset);
+  const treeRow = active.closest('#det .tree>*');
+  return {
+    key,
+    value: key && active.dataset[key],
+    onGitlabLink: active.matches('.open-gl'),
+    onViewIssue: active.matches('.view-it'),
+    onHeading: active.matches('#det h3'),
+    id: active.id,
+    inList: !!active.closest('#lst'),
+    family: page.selected,
+    position: treeRow ? [...treeRow.parentNode.children].indexOf(treeRow) : -1,
+  };
+}
+
+function counterpartOf(spot) {
+  if (spot.key) return byKey(spot.key, spot.value);
+  if (spot.onGitlabLink) return query('#det .open-gl');
+  if (spot.onViewIssue) return query('#det .view-it');
+  if (spot.onHeading) return query('#det h3');
+  return spot.id ? document.getElementById(spot.id) : null;
+}
+
+function standIn(container, spot) {
+  if (!focusTarget(container)) return;
+  if (page.fallback?.container === container) {
+    page.fallback.spot = spot;
+    return;
+  }
+  const done = new AbortController();
+  page.fallback = { container, spot };
+  const drop = () => {
+    done.abort();
+    page.fallback = null;
+  };
+  container.addEventListener('blur', drop, { signal: done.signal });
+  container.addEventListener('pointerdown', drop, { signal: done.signal });
+}
+
 function holdFocus(root) {
   const active = document.activeElement;
   if (!active || !root.contains(active)) return () => {};
-  const key = FOCUS_KEYS.find(k => k in active.dataset);
-  const value = key && active.dataset[key];
-  const onGitlabLink = active.matches('.open-gl');
-  const onViewIssue = active.matches('.view-it');
-  const onHeading = active.matches('#det h3');
-  const id = active.id;
-  const inList = !!active.closest('#lst');
-  const family = page.selected;
-  const treeRow = active.closest('#det .tree>*');
-  const position = treeRow ? [...treeRow.parentNode.children].indexOf(treeRow) : -1;
+  const spot = page.fallback?.container === active ? page.fallback.spot : spotOf(active);
   return () => {
-    const tree = query('#det .tree');
-    const counterpart = key ? byKey(key, value)
-      : onGitlabLink ? query('#det .open-gl')
-      : onViewIssue ? query('#det .view-it')
-      : onHeading ? query('#det h3')
-      : id ? document.getElementById(id)
-      : null;
+    const counterpart = counterpartOf(spot);
     if (counterpart) return focusTarget(counterpart);
-    if (inList) return focusTarget(byKey('s', String(page.selected)) || query('#lst'));
-    const rowsLeft = page.selected === family && position >= 0 && tree && tree.children.length;
-    focusTarget(rowsLeft
-      ? rowLink(tree.children[Math.min(position, tree.children.length - 1)])
-      : query('#det'));
+    if (spot.inList) {
+      const row = byKey('s', String(page.selected));
+      return row ? focusTarget(row) : standIn(query('#lst'), { inList: true });
+    }
+    const tree = query('#det .tree');
+    if (page.selected === spot.family && spot.position >= 0 && tree && tree.children.length) {
+      return focusTarget(rowLink(tree.children[Math.min(spot.position, tree.children.length - 1)]));
+    }
+    standIn(query('#det'), spot);
   };
 }
