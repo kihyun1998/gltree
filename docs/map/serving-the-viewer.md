@@ -392,8 +392,11 @@ reasons below.
   when on takes a `Highlight` track with a `HighlightText` knob, so its side and its fill both carry the
   state. The marks a background alone drew take a line or a system colour instead: the selected family
   row's highlight (`.list .hl`) a `Highlight` outline set 4px inside it; a pressed hero version number
-  (#58) `Highlight` with `HighlightText` and a `CanvasText` outline, as the chosen radio, its label and
-  bar too; a version group header a `CanvasText` bottom border, so the row's own focus ring, also
+  (#58) `Highlight` with `HighlightText` and a `CanvasText` border with its padding shrunk, as the chosen
+  radio, its label and bar too, and no shadow (the page's inset ring, which is not forced under
+  `forced-color-adjust: none`); outside forced colours that ring, not an outline, marks it, so the focus
+  ring stays apart from the pressed state (a follow-up of #58: an outline hid it in every palette);
+  a version group header a `CanvasText` bottom border, so the row's own focus ring, also
   `Highlight` and drawn just outside the row, stays a separate line; the chosen search result a
   `Highlight` outline drawn inside it (it never takes focus: focus stays in the search box); the go-to
   target (`.hit`) a `Highlight` outline 2px outside it, only while it is not `:focus-visible`, since the
@@ -504,7 +507,9 @@ reasons below.
     (`page.version`, its key), choosing it again or "show all" lists every group; "show all" with focus
     puts focus on the number that was pressed. A narrowing combines with state and kind, whose counts stay
     over every root; it is kept through a refresh while its group is still there unreleased, and
-    dropped otherwise (`pickRoots`).
+    dropped otherwise (`pickRoots`); a tab switch drops it (`showRepo`), unlike the state and kind
+    choices above (maintainer, 2026-12-16: a version value belongs to its repo, so a narrowing carried
+    across tabs would be the leak story 23 of #58 rules out).
   - **The list**, grouped, draws a header per group that has roots in the view (`groupHeadHtml`, a
     button with `aria-expanded`): the version, a bar and `d of t done` (all its roots, every state);
     "No version" with how many of its roots the view lists; then "Released · N" with the released values
@@ -518,8 +523,8 @@ reasons below.
     redraw go to the row in that group (`byKey`'s third argument), the first row where none matches
     (check-it finding on #58: they went to the first row, scrolling the list away from the row clicked).
   - **Folds** are `page.folded`, a set of group keys plus `released`; "No version" and "Released"
-    start folded (`foldedAtFirst`); a refresh keeps the set and a tab switch starts it again (`showRepo`,
-    with `page.version`). A header click toggles its key; "Fold all" / "Unfold all" (`#fa`, in the list
+    start folded (`foldedAtFirst`); a refresh keeps the set and a tab switch starts it again (`showRepo`).
+    A header click toggles its key; "Fold all" / "Unfold all" (`#fa`, in the list
     head after the kind buttons, hidden with no axis or while narrowed) folds every key when none is
     folded and unfolds every key otherwise, its words saying which (`foldAll`, `foldKeys`). A fold
     redraws `#rows` in place with no fade (`redrawList(true)`), as a tree unfold does, and holds focus
@@ -689,10 +694,23 @@ reasons below.
   row is gone passes the group too, and no case reached it. Every check but the no-axis one, no page scroll and
   the names failed on the page before #58, and 17 mutations of the new page code each failed the checks named
   for them, the fold redrawn with a crossfade losing focus among them. Screenshots of the grouped,
-  unfolded and narrowed list, dark and forced dark, were looked at. Not checked: a tab switch resetting the
-  narrowing and folds (no registered repo was served), Enter and Space on the new buttons (native buttons,
-  clicked by the harness), the light forced palette, reduced motion (read: the new rules add no
-  transition). The harness is not committed.
+  unfolded and narrowed list, dark and forced dark, were looked at. The harness is not committed.
+- #58's follow-up checked, in headless Edge 158 over CDP at 1440×900, against the real binary serving
+  `--snapshot` from two clones with `target::` as the axis (one with `released = ["0.11"]`), `/api/repos`
+  answered through CDP `Fetch` and each `?repo=` request sent on to that clone's server (2026-12-16): a tab
+  switch after narrowing to `0.13` with Family keeps To do · Family and drops the narrowing, though the
+  other repo has `0.13` too, and starts the folds again, both ways; Enter and Space on a hero number,
+  "show all", a group header and "Fold all" / "Unfold all" each fire one click and do what it does, focus
+  staying where #37 and #43 put it ("show all" handing it to the number that was pressed); under reduced
+  motion no element or pseudo-element keeps a transition or animation after a narrowing, a fold, "Fold
+  all", a tab switch, and `getAnimations()` is empty, where the same acts without it run fades and the
+  highlight move; in the light and the dark forced palette the pressed number apart from the others, the
+  headers' line apart from the rows, a folded header's turned mark, and a pressed number keeping its size
+  and its text's place. A focused pressed number computed the same outline as an unfocused one in the
+  default and both forced palettes before the fix; four mutations of the fix each failed its check.
+  The focus ring headless Edge computes is `rgb(16, 16, 16)` in the dark and the forced dark palette, on
+  the chosen radio as on a number, and hardly shows on their dark ground; a real high-contrast theme's ring
+  was not measured. The harness is not committed.
 - With a version axis the hero shows no families, open items or badge `missing` counts (#58, as D3 drew it;
   the prototype had no badge with `missing`, so whether those counts come back beside the versions was not
   decided). Open for the maintainer (2026-12-16).
