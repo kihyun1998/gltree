@@ -55,7 +55,7 @@ absent note means nothing does.
 
 ## The shape
 The module tree shows the layers. A pure core (`src/core/`) — the item, the header and the relation
-scheme, the derived lists, check, tree, roots, migrate, show and the writes — works on `Item` values
+scheme, the derived lists, check, tree, roots, the target versions, migrate, show and the writes — works on `Item` values
 behind one port (`Tracker`, `src/tracker/`), with three adapters: the GitLab server with its login,
 remote and macOS TLS (`src/adapters/gitlab/`: `query.rs` builds the queries, `answer.rs` reads the
 answers, `read.rs` follows the pages, `mod.rs` makes the calls), a snapshot file

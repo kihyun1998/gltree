@@ -4,7 +4,8 @@
 `gltree serve`: a local web server on 127.0.0.1 that serves one page embedded in the binary and a
 small JSON API over the tracker — the families on the left, each followed by its sub-families, the
 selected family's tree on the right, zoomed into one of its items on request,
-a refresh button, the badges a repo names in its config, a search over every item, and an issue view
+a refresh button, the badges a repo names in its config, the roots grouped and narrowed by target
+version where the config names a version axis, a search over every item, and an issue view
 that reads one item's body and comments. It
 shows the tracker of the clone it runs in, or, once repos are registered in `~/.gltree/repos.toml`,
 every registered repo behind a row of tabs.
@@ -121,9 +122,10 @@ reasons below.
   `no-referrer` and a CSP allowing only the page's inline script and style and `connect-src 'self'`.
   `/api/repos` is under `/api/`, so the same checks hold for it, and a repo name is never a path:
   the server looks it up among the registered names and opens only the clone path the list holds.
-- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 5 (4 before #51, 3 before #47, 2 before #45) —
+- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 6 (5 before #58, 4 before #51, 3 before #47, 2 before #45) —
   `{version, repos: [{name, state, error, read_at, families, open}]}`, `{version, repo, state, error,
-  read_at, badges, tree}`, `/api/item/N`'s `{version, number, title, state, labels, url, body, body_html,
+  read_at, badges, versions, tree}` (`versions` `null` with no version axis or no kept read, otherwise
+  `[{value, roots, done, open, released}]`, `versions::to_json`, *Target versions* below), `/api/item/N`'s `{version, number, title, state, labels, url, body, body_html,
   comments: [{author, created_at, internal, body, body_html}]}` and `{version, error}`; `/api/item/N`
   came with #48 at version 4, since adding an endpoint changes no existing shape, and its `comments`
   is `null` where the source did not record them ([not-recorded-is-not-none](not-recorded-is-not-none.md)); `repos` is the registered repos in the order they
@@ -160,7 +162,8 @@ reasons below.
   framework, no build step, and no outside address in it (a unit test refuses `://` in the assembled `PAGE`, so it covers every part). Its layout
   follows the Split prototype the maintainer chose (2026-11-19). It applies the state
   axis itself with `tree`'s rule — a root closed with `closed == total` — and computes badges
-  and counts from `labels`, `extra` and the config's `badges`. Every hero number (families, open
+  and counts from `labels`, `extra` and the config's `badges`; with a version axis the hero holds
+  the version numbers instead (*Target versions*, below). Every hero number (families, open
   items, each badge's `missing`) spans all families, finished ones included: `missing` only ever
   marks a closed root, which To do mostly leaves out, and no two of its numbers count different
   sets (maintainer, 2026-11-19). "None" and "Nothing left to do" (or "Nothing in this view", below) are what an empty list and its detail
@@ -388,7 +391,9 @@ reasons below.
   (its count span and dot too), the switch's track is outlined and its knob is `CanvasText`, and the switch
   when on takes a `Highlight` track with a `HighlightText` knob, so its side and its fill both carry the
   state. The marks a background alone drew take a line or a system colour instead: the selected family
-  row's highlight (`.list .hl`) a `Highlight` outline set 4px inside it, so the row's own focus ring, also
+  row's highlight (`.list .hl`) a `Highlight` outline set 4px inside it; a pressed hero version number
+  (#58) `Highlight` with `HighlightText` and a `CanvasText` outline, as the chosen radio, its label and
+  bar too; a version group header a `CanvasText` bottom border, so the row's own focus ring, also
   `Highlight` and drawn just outside the row, stays a separate line; the chosen search result a
   `Highlight` outline drawn inside it (it never takes focus: focus stays in the search box); the go-to
   target (`.hit`) a `Highlight` outline 2px outside it, only while it is not `:focus-visible`, since the
@@ -438,8 +443,12 @@ reasons below.
   The selected row is brought into view inside the list, nearest edge and with no motion (`scrollIntoList`, from
   `moveHighlight`), whenever the list is drawn or the selection moves: a refresh draws the list again at its
   top, and a change of state or kind can leave the selected row outside the part shown; a row that keeps focus
-  through a refresh is brought into view after it (*Focus survives a redraw*, below). A resize moves the
-  highlight only, so it does not take the list away from where the reader scrolled it. A row reached by
+  through a refresh is brought into view after it (*Focus survives a redraw*, below). A change in the
+  list's own size moves the highlight only (`listResize`, a `ResizeObserver` on `.list`, observed again
+  by each `paintPage`), so it does not take the list away from where the reader scrolled it: a window
+  resize, and the scrollbar going when a crossfade's ghost leaves, which reflows rows that wrap by width
+  (#58: a row with `also in` was one line taller while the ghost held the scrollbar, and the highlight
+  kept that height; measured in headless Edge, 2026-12-16). A row reached by
   Tab is brought into view by the browser's own focus scrolling. Only desktop full-screen windows were
   judged; narrow windows are out of scope (maintainer, 2026-11-23). The page declares
   `color-scheme: light dark`, so under a dark system theme the two scrollbars and other native controls
@@ -470,6 +479,59 @@ reasons below.
   match pseudo-elements and the knob is the switch's `::after` (checked in headless Edge with reduced
   motion emulated, 2026-11-23: no element or pseudo-element keeps a transition or an animation, and
   toggling the switch starts none).
+- **Target versions** (#58: the maintainer picked variant D3 of six on a throwaway prototype, 2026-12-16;
+  decided there: a label, not a milestone; roots only; released versions listed in the repo config,
+  never inferred from issue states). Where one badge is the version axis
+  ([reading-the-repo-config](reading-the-repo-config.md)), each full read also groups the tree's roots
+  by the rest of their labels under its prefix (`versions::groups`, from `Repo::read_all` with the
+  config that read used, kept in `Done` beside the tree), so a refresh regroups and each registered repo
+  groups by its own config. The order lives in Rust, not the page (`versions::order`): a value that is,
+  after one optional leading `v`, non-negative integers split on `.` is a version, compared part by part
+  as numbers (as digit strings, so no width overflows) with one that is the start of the other first;
+  every other value comes after, by text; two values that are the same version (`v1.0`, `1.0`) keep
+  text order, since the values come out of a `BTreeMap`. Groups: the values not released in that order,
+  then the roots with none (always there, empty or not), then the released values, newest first; a root
+  with two values is in both (story 20: the mistake shows). `released` matches a label's value as
+  written (worker's judgement, 2026-12-16: a release is the text the maintainer lists), so `"1.0"` does
+  not release `v1.0`. `done` is `tree::is_finished`, the one rule
+  ([one-rule-for-a-finished-family](one-rule-for-a-finished-family.md)), and `open` the rest. The page
+  reads the groups and computes none (`page.data.versions`).
+  - **The hero** with an axis holds, in place of the families, open items and `missing` counts, one
+    button per unreleased version, `done/total` counting up with a bar (`versionHeroHtml`; five at most,
+    then a `+k more` that is not a button, as the prototype drew it), "no version" with its roots, a
+    "released" count of the released versions shown, and "show all" (`#vall`), hidden until a version is
+    narrowed. A number is a toggle button (`aria-pressed`): choosing it narrows the list to that group
+    (`page.version`, its key), choosing it again or "show all" lists every group; "show all" with focus
+    puts focus on the number that was pressed. A narrowing combines with state and kind, whose counts stay
+    over every root; it is kept through a refresh while its group is still there unreleased, and
+    dropped otherwise (`pickRoots`).
+  - **The list**, grouped, draws a header per group that has roots in the view (`groupHeadHtml`, a
+    button with `aria-expanded`): the version, a bar and `d of t done` (all its roots, every state);
+    "No version" with how many of its roots the view lists; then "Released · N" with the released values
+    and how many of their roots are still open, holding a header per released version, its open count
+    first (`releasedHeadHtml`). Under To do, a version whose roots are all finished shows as one line, not
+    a button (`allDoneHtml`), as the prototype did. A row carries `also in <values>` when its root is in
+    other groups (`alsoInHtml`). Narrowed, the list is that group's rows with no header, and "Nothing
+    left in X" or "Nothing finished in X" when it is empty. Headers are sticky inside `.list`. A root in two
+    groups has a row, and its sub-family rows, in each, told apart by `data-sg`, the group's key; the
+    row clicked sets `page.selectedGroup`, and the highlight, `aria-current` and focus kept through a
+    redraw go to the row in that group (`byKey`'s third argument), the first row where none matches
+    (check-it finding on #58: they went to the first row, scrolling the list away from the row clicked).
+  - **Folds** are `page.folded`, a set of group keys plus `released`; "No version" and "Released"
+    start folded (`foldedAtFirst`); a refresh keeps the set and a tab switch starts it again (`showRepo`,
+    with `page.version`). A header click toggles its key; "Fold all" / "Unfold all" (`#fa`, in the list
+    head after the kind buttons, hidden with no axis or while narrowed) folds every key when none is
+    folded and unfolds every key otherwise, its words saying which (`foldAll`, `foldKeys`). A fold
+    redraws `#rows` in place with no fade (`redrawList(true)`), as a tree unfold does, and holds focus
+    by the header's key; a narrowing crossfades the rows as a change of state or kind does. The selection
+    stays while its root is listed, folded or not; otherwise it moves to the first root of the first
+    unfolded group. A go-to into another family (`landOn`) calls `revealRoot`: it drops a narrowing
+    that does not hold the root and, when every group holding it is folded, unfolds the first, and
+    "Released" with it for a released one.
+  - **Group keys** are `none`, `released` and `v:` and the value (`groupKey`), escaped into
+    `data-vg` and `data-vk` and compared against `dataset` as strings: plain text that survives an HTML
+    attribute, which no version key can take since every one starts `v:`. The prototype keyed "No version"
+    with a NUL character, which the HTML parser turns into U+FFFD, so its header never matched its key.
 - **What each act draws** (maintainer, 2026-11-19: selecting a family must not stutter; a detail
   drawn a second time when the walk's tree arrives plays its entrance and ring again). The first read
   and a refresh draw the whole page (`paintPage`): the hero counts up, and the list and the detail fade in.
@@ -494,11 +556,12 @@ reasons below.
   focus, `paintPage` (the first read and a refresh) and `drawDetail` (a walked tree, an unfold, the "Show done
   items" switch), note before they redraw whether focus is inside what they replace (`holdFocus`), and
   afterwards focus its counterpart in what was drawn (`focusTarget`), by a key that survives the redraw: a
-  family row by its number (`data-s`), a sub-family row by its item number (`data-x`), a tree row by
+  family row by its number (`data-s`; where a root is in two version groups, also by the group its row sits in, `data-sg`), a sub-family row by its item number (`data-x`), a tree row by
   its item number (`data-n`), a fold row by its parent's number (`data-u`), a zoom chip by its item
   number (`data-z`), a path button by its item number (`data-p`), a relations-box row by its group,
   source and target (`data-j`), an issue-view relations row by its group and target (`data-ik`), a
-  group's `N more` by its group (`data-g`), "Open in GitLab" and "View issue" by their class, the issue view's "← Back" (`#vb`), a state or kind radio (`state-todo`, `kind-all`, …; `paintPage` draws the list head again) and the detail itself by their id. Keys
+  group's `N more` by its group (`data-g`), a version group's header by its key (`data-vg`, looked up in
+  `#rows`), a hero version number by its key (`data-vk`, looked up in `.hero`; `KEY_HOMES`), "Open in GitLab" and "View issue" by their class, the issue view's "← Back" (`#vb`), a state or kind radio (`state-todo`, `kind-all`, …; `paintPage` draws the list head again), "show all" (`#vall`), "Fold all" (`#fa`) and the detail itself by their id. Keys
   are compared as strings against `dataset`, never put into a selector, so a number the tracker
   sends cannot change what is looked up; the search covers only `#rows` and `#det`, which a fading
   ghost no longer carries as its id. Where the counterpart is gone, focus goes to a fallback (worker's
@@ -571,6 +634,7 @@ reasons below.
 
 ## Code
 - `src/serve/mod.rs — JSON_VERSION, DEFAULT_PORT`
+- `src/core/versions.rs — Group, parts, by_number, order, groups, to_json`; `src/core/tree.rs — is_finished`
 - `src/serve/repo.rs — Open, Configure, Repo, Repo::named, Repo::of_clone, Kept, Kept::new, Done, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
 - `src/serve/app.rs — App, App::new, App::registered, App::start, App::repos_json, App::repo, App::ours`
 - `src/serve/routes.rs — INDEX, STYLE_MARK, SCRIPT_MARK, holds, PAGE, SCRIPT, ReadOne, App::handle`
@@ -593,16 +657,48 @@ reasons below.
 
 ## Cross-cutting invariants
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — the badges read every label, or the read fails.
-- [One rule for a finished family](one-rule-for-a-finished-family.md) — the page's `isFinished` is a copy of `tree::with_open_work`, and the state axis reads it.
-- [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing`; a finished root without `closed_at` sorts last under Finished, counted in the order words.
+- [One rule for a finished family](one-rule-for-a-finished-family.md) — the page's `isFinished` is a copy of `tree::is_finished`, and the state axis reads it; a version group's `done` is `tree::is_finished` itself.
+- [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing` and puts every root under No version; a finished root without `closed_at` sorts last under Finished, counted in the order words.
 
 ## Blast radius
 - [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `isFinished` in `src/serve/page/script/common.js` too.
-- [reading-the-repo-config](reading-the-repo-config.md) — `badges` is read there and checked against `extra_keys`.
+- [reading-the-repo-config](reading-the-repo-config.md) — `badges` is read there and checked against `extra_keys`, and the version axis and its `released` list with them.
 - [the-command-line-contract](the-command-line-contract.md) — a new command, its flags and the API's JSON.
 - [reading-the-server](reading-the-server.md) — a refresh costs a full read; selecting a family costs a walk.
 
 ## Known holes / open
+- #58's page was checked in headless Edge 158/159 over CDP at 1440×900 against the real binary serving
+  `--snapshot` from two clones, one whose `.gltree.toml` makes `target::` the version axis with
+  `released = ["0.11", "0.12"]` and one with the badge and no axis, over 17 made-up items: a family half done,
+  a finished single, a root in `0.13` and `0.14`, `someday`, a value `x"<y>`, roots with no version and a
+  family among them, a released version with an open root and one all done (2026-12-16). Checks: the hero's
+  numbers, keys and pressed state, the released count and "show all" hidden; the groups in order with "No
+  version" and "Released" folded and the rows under each; `also in` both ways; narrowing by a number, with
+  Family, and back by the number and by "show all" (focus on the number); "Fold all" / "Unfold all" and one
+  header opening alone after; Released's sub-headers newest first with `1 open`; focus kept on a header
+  through its fold; the odd value's header folding; a refresh keeping the narrowing, the folds and focus on a
+  number; a search go-to into folded "No version", and into a released version with "Released" folded,
+  unfolding them; "no version" with Finished; the highlight fitting its row after a narrowing drops the
+  scrollbar; no page scroll; the buttons' accessible names ("1/4 0.13", "0.13 1 of 4 done", "Released · 2
+  0.12, 0.11 · 1 still open"); a pressed number under forced colours computing the chosen radio's colours;
+  the page with no axis as before; no console message. A third clone with a family in `0.13` and `0.14`
+  below 31 newer roots checks that a click on its second row, and on its sub-family row there, takes the
+  highlight and keeps the row in view, and that a refresh keeps focus on that row; all three failed
+  before the fix, and dropping the group from `byKey`, the row click, the sub-row click, the focus spot or
+  the rows each failed them. Not checked: the fallback that focuses the selected row when the focused
+  row is gone passes the group too, and no case reached it. Every check but the no-axis one, no page scroll and
+  the names failed on the page before #58, and 17 mutations of the new page code each failed the checks named
+  for them, the fold redrawn with a crossfade losing focus among them. Screenshots of the grouped,
+  unfolded and narrowed list, dark and forced dark, were looked at. Not checked: a tab switch resetting the
+  narrowing and folds (no registered repo was served), Enter and Space on the new buttons (native buttons,
+  clicked by the harness), the light forced palette, reduced motion (read: the new rules add no
+  transition). The harness is not committed.
+- With a version axis the hero shows no families, open items or badge `missing` counts (#58, as D3 drew it;
+  the prototype had no badge with `missing`, so whether those counts come back beside the versions was not
+  decided). Open for the maintainer (2026-12-16).
+- A version's hero number counts the roots in every state, while its header's rows follow the state and
+  kind chosen, as the prototype did; a root in two versions shows one badge chip, the first label under the
+  prefix (`badgesOf`), and `also in` names the other.
 - #45's page was checked in headless Edge over CDP at 1440×900 against the real binary, three
   registered clones and two local stand-in GraphQL servers, one holding its first answer 3 s
   (2026-11-24): the tabs in order with `app` chosen and written after `#`; the reading dot, then

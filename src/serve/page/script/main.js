@@ -1,6 +1,12 @@
 function onPageClick(e) {
   const radio = e.target.closest('.seg [role=radio]');
   if (radio) return chooseAxisValue(radio);
+  if (e.target.closest('#vall')) return showAllVersions();
+  const version = e.target.closest('[data-vk]');
+  if (version) return chooseVersion(version.dataset.vk);
+  const group = e.target.closest('[data-vg]');
+  if (group) return toggleGroup(group.dataset.vg);
+  if (e.target.closest('#fa')) return foldAll();
   if (e.target.closest('#vb')) return leaveIssue();
   const viewIssue = e.target.closest('[data-v]');
   if (viewIssue) return openIssue(+viewIssue.dataset.v, 'head');
@@ -19,6 +25,7 @@ function onPageClick(e) {
   const subRow = e.target.closest('[data-x]');
   if (subRow) {
     const item = +subRow.dataset.x, found = locate(item);
+    page.selectedGroup = subRow.dataset.sg ?? null;
     if (found) zoomTo(found.root.number, item, false);
     return;
   }
@@ -37,11 +44,12 @@ function onPageClick(e) {
   const more = e.target.closest('[data-g]');
   if (more) return showMoreRelations(more.dataset.g);
   const rootRow = e.target.closest('[data-s]');
-  if (rootRow) chooseRootRow(+rootRow.dataset.s);
+  if (rootRow) chooseRootRow(+rootRow.dataset.s, rootRow.dataset.sg ?? null);
 }
 
-function chooseRootRow(number) {
+function chooseRootRow(number, group) {
   page.aim = null;
+  page.selectedGroup = group;
   const closed = closeIssue(), zoom = page.zoom;
   page.zoom = null;
   if (number === page.selected) {
@@ -80,5 +88,4 @@ query('#hits').onclick = e => {
 query('.find').addEventListener('focusout', e => {
   if (!query('.find').contains(e.relatedTarget)) hideResults();
 });
-addEventListener('resize', () => moveHighlight(true));
 boot();

@@ -44,19 +44,104 @@ const COUNTED = {
   kind: (root, value) => matchesState(root, page.axes.state) && matchesKind(root, value),
 };
 
+const groupKey = group => group.value === null ? NO_VERSION : 'v:' + group.value;
+
+const groupName = group => group.value === null ? 'No version' : group.value;
+
+const isFolded = group =>
+  page.folded.has(groupKey(group)) || group.released && page.folded.has(RELEASED);
+
+const groupBar = group => progressBar({ closed: group.done, total: group.roots.length });
+
+const inGroup = key => key === undefined ? '' : '" data-sg="' + escapeHtml(key);
+
+function foldKeys() {
+  const groups = page.data.versions;
+  return groups.map(groupKey).concat(groups.some(group => group.released) ? [RELEASED] : []);
+}
+
 function pickRoots() {
-  const every = page.data.tree.roots;
+  const every = page.data.tree.roots, groups = page.data.versions;
   const { state, kind } = page.axes;
-  const roots = every
-    .filter(root => matchesState(root, state) && matchesKind(root, kind))
+  const byNumber = new Map(every.map(root => [root.number, root]));
+  const inView = roots => roots
+    .filter(root => root && matchesState(root, state) && matchesKind(root, kind))
     .sort(ORDERS[state][kind].compare);
-  if (!roots.find(root => root.number === page.selected)) {
-    page.selected = roots.length ? roots[0].number : null;
+  const narrowed = groups && groups.find(group => !group.released && groupKey(group) === page.version);
+  if (!narrowed) page.version = null;
+  const sections = !groups ? [{ roots: inView(every.slice()) }]
+    : (narrowed ? [narrowed] : groups)
+      .map(group => ({ group, roots: inView(group.roots.map(n => byNumber.get(n))) }));
+  const listed = [...new Set(sections.flatMap(section => section.roots))];
+  if (!listed.find(root => root.number === page.selected)) {
+    const shown = sections.find(section => section.roots.length && !(groups && !narrowed && isFolded(section.group)));
+    page.selected = shown ? shown.roots[0].number : listed.length ? listed[0].number : null;  }
+  return { every, roots: listed, html: sectionsHtml(sections, groups, narrowed) };
+}
+
+function revealRoot(number) {
+  const groups = page.data.versions;
+  if (!groups) return;
+  const holding = groups.filter(group => group.roots.includes(number));
+  if (page.version !== null && !holding.some(group => groupKey(group) === page.version)) {
+    page.version = null;
   }
-  return { every, roots };
+  if (page.version !== null || !holding.length || holding.some(group => !isFolded(group))) return;
+  page.folded.delete(groupKey(holding[0]));
+  if (holding[0].released) page.folded.delete(RELEASED);
+}
+
+const versionNumberHtml = (group, count, label, bar) => '<button data-vk="'
+  + escapeHtml(groupKey(group)) + '" aria-pressed="' + (groupKey(group) === page.version) + '"><b>'
+  + count + '</b><span>' + escapeHtml(label) + '</span>' + bar + '</button>';
+
+function versionHeroHtml(groups) {
+  const planned = groups.filter(group => !group.released && group.value !== null);
+  const none = groups.find(group => group.value === null);
+  const released = groups.filter(group => group.released).length;
+  return '<div class="hero enter"><h2>Issue tree</h2><div class="kpi">'
+    + planned.slice(0, 5).map(group => versionNumberHtml(group, '<span data-roll="' + group.done
+      + '">0</span>/<span data-roll="' + group.roots.length + '">0</span>', group.value,
+      groupBar(group))).join('')
+    + (planned.length > 5 ? '<div><b>+' + (planned.length - 5) + '</b><span>more</span></div>' : '')
+    + versionNumberHtml(none, '<span data-roll="' + none.roots.length + '">0</span>', 'no version', '')
+    + (released ? '<div><b data-roll="' + released + '">0</b><span>released</span></div>' : '')
+    + '<button id="vall"' + (page.version === null ? ' hidden' : '')
+    + '><b aria-hidden="true">×</b><span>show all</span></button></div></div>';
+}
+
+function updateHero() {
+  document.querySelectorAll('.hero [data-vk]').forEach(button =>
+    button.setAttribute('aria-pressed', String(button.dataset.vk === page.version)));
+  const all = query('#vall');
+  if (all) all.hidden = page.version === null;
+}
+
+function chooseVersion(key) {
+  page.version = page.version === key ? null : key;
+  redrawList();
+}
+
+function showAllVersions() {
+  const was = page.version, back = document.activeElement === query('#vall');
+  page.version = null;
+  redrawList();
+  if (back) focusTarget(byKey('vk', was));
+}
+
+function toggleGroup(key) {
+  if (!page.folded.delete(key)) page.folded.add(key);
+  redrawList(true);
+}
+
+function foldAll() {
+  const keys = foldKeys(), open = keys.every(key => !page.folded.has(key));
+  keys.forEach(key => open ? page.folded.add(key) : page.folded.delete(key));
+  redrawList(true);
 }
 
 function heroHtml(every) {
+  if (page.data.versions) return versionHeroHtml(page.data.versions);
   const open = every.flatMap(root => flatten(root)).filter(x => x.node.state === 'open').length;
   const counts = [[every.length, 'families'], [open, 'open items']].concat(
     page.data.badges.filter(badge => badge.missing != null).map(badge => [
@@ -92,6 +177,7 @@ const listHeadHtml = () => '<div class="lhead" id="lh">'
     + AXES[axis].map(([value, label]) => '<button role="radio" id="' + axis + '-' + value
       + '" data-' + axis + '="' + value + '">' + label + ' <b></b></button>').join('')
     + '</div>').join('')
+  + '<button class="fold-all" id="fa" hidden></button>'
   + '<span class="order" id="order" aria-live="polite"></span></div>';
 
 function updateListHead() {
@@ -107,6 +193,11 @@ function updateListHead() {
   const undated = every.filter(root => matchesState(root, 'done')
     && matchesKind(root, page.axes.kind) && closedTime(root) === null).length;
   query('#order').textContent = ORDERS[page.axes.state][page.axes.kind].words(undated);
+  const foldButton = query('#fa');
+  foldButton.hidden = !page.data.versions || page.version !== null;
+  if (!foldButton.hidden) {
+    foldButton.textContent = foldKeys().every(key => !page.folded.has(key)) ? 'Fold all' : 'Unfold all';
+  }
 }
 
 function chooseAxisValue(button) {
@@ -145,8 +236,8 @@ function leftLabel(node) {
   return '<span class="left">' + left + ' left</span>';
 }
 
-const subRowHtml = ({ node, depth }) => '<button class="li sub" data-x="' + escapeHtml(node.number)
-  + '" style="padding-left:' + (12 + depth * 18) + 'px">' + stateMark(node) + '<span>'
+const subRowHtml = ({ node, depth }, key) => '<button class="li sub" data-x="' + escapeHtml(node.number)
+  + inGroup(key) + '" style="padding-left:' + (12 + depth * 18) + 'px">' + stateMark(node) + '<span>'
   + titleHtml(node, '<span aria-hidden="true">↳ </span>') + '<small>#' + escapeHtml(node.number)
   + ' · ' + node.children.length + (node.children.length === 1 ? ' child' : ' children')
   + progressBar(node) + '</small></span><span class="r">' + leftLabel(node) + '</span></button>';
@@ -156,14 +247,78 @@ function closedOnHtml(root) {
   return t === null ? '' : ' · closed ' + escapeHtml(formatDay(t));
 }
 
-const rootRowHtml = root => '<button class="li" data-s="' + escapeHtml(root.number) + '">'
-  + stateMark(root) + '<span>' + titleHtml(root) + '<small>#' + escapeHtml(root.number)
-  + closedOnHtml(root) + progressBar(root) + blockedByChip(root) + '</small></span><span class="r">'
-  + leftLabel(root) + badgesOf(root).map(badgeChip).join('') + '</span></button>'
-  + subFamilies(root).map(subRowHtml).join('');
+const alsoInHtml = elsewhere => elsewhere.length
+  ? '<span class="dup">also in ' + escapeHtml(elsewhere.map(groupName).join(', ')) + '</span>'
+  : '';
 
-const rootRowsHtml = roots =>
-  roots.length ? roots.map(rootRowHtml).join('') : '<div class="empty">None</div>';
+const rootRowHtml = (root, elsewhere = [], key = undefined) => '<button class="li" data-s="'
+  + escapeHtml(root.number) + inGroup(key) + '">' + stateMark(root) + '<span>' + titleHtml(root) + '<small>#' + escapeHtml(root.number)
+  + closedOnHtml(root) + progressBar(root) + blockedByChip(root) + alsoInHtml(elsewhere)
+  + '</small></span><span class="r">' + leftLabel(root) + badgesOf(root).map(badgeChip).join('')
+  + '</span></button>' + subFamilies(root).map(sub => subRowHtml(sub, key)).join('');
+
+function groupCountHtml(group, inView) {
+  if (group.value === null) return escapeHtml(inView) + (inView === 1 ? ' root' : ' roots');
+  const done = group.done + ' of ' + group.roots.length + ' done';
+  if (!group.released) return groupBar(group) + done;
+  return (group.open ? '<span class="dup">' + group.open + ' open</span>' : '') + done;
+}
+
+const groupHeadHtml = (group, inView) => '<button class="gh'
+  + (group.value === null ? ' none' : '') + (group.released ? ' sub' : '') + '" data-vg="'
+  + escapeHtml(groupKey(group)) + '" aria-expanded="' + !page.folded.has(groupKey(group))
+  + '"><span class="tw" aria-hidden="true">▾</span><span class="v">' + escapeHtml(groupName(group))
+  + '</span><span class="c">' + groupCountHtml(group, inView) + '</span></button>';
+
+function releasedHeadHtml(groups) {
+  const open = groups.reduce((sum, group) => sum + group.open, 0);
+  const roots = groups.reduce((sum, group) => sum + group.roots.length, 0);
+  return '<button class="gh none" data-vg="' + RELEASED + '" aria-expanded="'
+    + !page.folded.has(RELEASED) + '"><span class="tw" aria-hidden="true">▾</span><span class="v">'
+    + 'Released · ' + groups.length + '</span><span class="c">'
+    + escapeHtml(groups.map(groupName).join(', '))
+    + (open ? ' · <span class="dup">' + open + ' still open</span>' : ' · ' + roots + ' roots')
+    + '</span></button>';
+}
+
+const allDoneHtml = group => '<div class="gh all"><span></span><span class="v">'
+  + escapeHtml(groupName(group)) + '</span><span class="c">all ' + group.roots.length
+  + ' done</span></div>';
+
+function sectionsHtml(sections, groups, narrowed) {
+  const holding = new Map();
+  (groups || []).forEach(group => group.roots.forEach(n =>
+    holding.set(n, (holding.get(n) || []).concat([group]))));
+  const rowsOf = section => section.roots.map(root => rootRowHtml(root,
+    (holding.get(root.number) || []).filter(group => group !== section.group),
+    section.group && groupKey(section.group))).join('');
+  const todo = page.axes.state === 'todo';
+  if (!groups) return rowsOf(sections[0]) || '<div class="empty">None</div>';
+  if (narrowed) {
+    return rowsOf(sections[0]) || '<div class="empty">' + (todo ? 'Nothing left in ' : 'Nothing finished in ')
+      + escapeHtml(groupName(narrowed)) + '</div>';
+  }
+  let html = '';
+  sections.filter(section => !section.group.released).forEach(section => {
+    const group = section.group;
+    if (section.roots.length) {
+      html += groupHeadHtml(group, section.roots.length) + (isFolded(group) ? '' : rowsOf(section));
+    } else if (todo && group.value !== null && group.roots.length && !group.open) {
+      html += allDoneHtml(group);
+    }
+  });
+  const released = sections.filter(section => section.group.released);
+  if (released.length) {
+    html += releasedHeadHtml(released.map(section => section.group));
+    if (!page.folded.has(RELEASED)) {
+      released.forEach(section => {
+        html += groupHeadHtml(section.group, section.roots.length) + (isFolded(section.group) ? ''
+          : rowsOf(section) || '<div class="empty none-here">' + (todo ? 'Nothing left' : 'None') + '</div>');
+      });
+    }
+  }
+  return html || '<div class="empty">None</div>';
+}
 
 function scrollIntoList(list, row) {
   const top = row.offsetTop, bottom = top + row.offsetHeight;
@@ -171,13 +326,15 @@ function scrollIntoList(list, row) {
   else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
 }
 
+const listResize = new ResizeObserver(() => moveHighlight(true));
+
 function moveHighlight(stay) {
   const list = query('#lst');
   if (!list) return;
   const zoomed = page.zoom && page.zoom.root === page.selected
-    ? byKey('x', String(page.zoom.item))
+    ? byKey('x', String(page.zoom.item), page.selectedGroup)
     : null;
-  const row = zoomed || list.querySelector('[data-s="' + page.selected + '"]');
+  const row = zoomed || byKey('s', String(page.selected), page.selectedGroup);
   const highlight = list.querySelector('.hl');
   list.querySelectorAll('[aria-current]').forEach(e => {
     if (e !== row) e.removeAttribute('aria-current');
@@ -193,15 +350,22 @@ function moveHighlight(stay) {
   if (!stay) scrollIntoList(list, row);
 }
 
-function redrawList() {
+function redrawList(inPlace = false) {
   if (!page.data) return;
-  const was = page.selected, { roots } = pickRoots(), html = rootRowsHtml(roots);
+  const was = page.selected, { html } = pickRoots();
   if (html !== page.listedRows) {
     page.listedRows = html;
-    crossfade(query('#rows'), '<div id="rows">' + html + '</div>');
+    if (inPlace) {
+      const restoreFocus = holdFocus(query('#rows'));
+      query('#rows').innerHTML = html;
+      restoreFocus();
+    } else {
+      crossfade(query('#rows'), '<div id="rows">' + html + '</div>');
+    }
   }
+  updateHero();
   updateListHead();
-  moveHighlight();
+  moveHighlight(inPlace);
   if (page.selected !== was || page.selected === null && detailHtml(null) !== page.shownDetail) {
     chooseFamily();
   }

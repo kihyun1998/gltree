@@ -49,6 +49,13 @@ pub struct Badge {
     pub extra: Option<String>,
     /// What to show for a closed root that carries no label with the prefix.
     pub missing: Option<String>,
+    /// Whether the label's rest is the root's target version, by which `serve` groups the roots;
+    /// at most one badge is the version axis.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub version: bool,
+    /// The target versions released, as the labels write them; only the version axis takes it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub released: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -97,7 +104,24 @@ impl RepoConfig {
             )));
         }
         let badges = f.badges.unwrap_or_default();
+        let axes: Vec<&str> = badges
+            .iter()
+            .filter(|b| b.version)
+            .map(|b| b.prefix.as_str())
+            .collect();
+        if axes.len() > 1 {
+            return Err(Error(format!(
+                "badges `{}` all set version = true; only one badge may be the version axis",
+                axes.join("`, `")
+            )));
+        }
         for b in &badges {
+            if !b.version && !b.released.is_empty() {
+                return Err(Error(format!(
+                    "badge `{}` lists released versions but is not the version axis; set version = true on it, or move released to the badge that is",
+                    b.prefix
+                )));
+            }
             if b.prefix.is_empty() {
                 return Err(Error("a badge's prefix must not be empty".into()));
             }
@@ -277,12 +301,16 @@ mod tests {
                     name: "Registration".into(),
                     extra: Some("marker".into()),
                     missing: Some("undecided".into()),
+                    version: false,
+                    released: vec![],
                 },
                 Badge {
                     prefix: "area::".into(),
                     name: "Area".into(),
                     extra: None,
                     missing: None,
+                    version: false,
+                    released: vec![],
                 },
             ]
         );

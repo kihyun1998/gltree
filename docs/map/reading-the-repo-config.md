@@ -26,6 +26,13 @@ its own first-line words, and the badges `serve` shows.
   `extra_keys` stops every command, not only `serve`, since the check is in `parse`. The key names
   were picked by the worker (2026-11-19); `serve` is the only reader
   ([serving-the-viewer](serving-the-viewer.md)).
+- **The version axis** (#58): a badge may set `version = true` and, only then, `released = [...]`, the
+  released target versions as the labels write them. A second badge with `version = true` (the refusal
+  names every prefix that set it), or `released` on a badge that is not the axis, is a `config::Error`
+  from `parse`, so it stops every command, as an undeclared `extra` does. Both keys default off and
+  are left out of `Badge`'s JSON when off, so `/api/families`' `badges` keeps its old entries for a
+  config without them. The key names are the worker's (2026-12-16, the issue left them open): one word
+  each, as `extra` and `missing` are. What `serve` does with them: [serving-the-viewer](serving-the-viewer.md).
 - **Unknown keys and values stop every command**, naming the known ones (`#[serde(deny_unknown_fields)]`
   on `File`). So a config still naming retired settings (`origin_word`, `links`) fails, and a gltree
   older than a key a consumer adds fails on that consumer's config — the reason a consumer writes a
@@ -63,7 +70,7 @@ its own first-line words, and the badges `serve` shows.
 - [judging-an-items-state](judging-an-items-state.md) — the policy is built here.
 - [holding-references-in-the-header](holding-references-in-the-header.md) — `extra_keys` decides which `[extra]` keys `parse` accepts.
 - [checking-the-tracker](checking-the-tracker.md) — `old_head_keys` widens `old-header`.
-- [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there; a key renamed here is a page that shows nothing.
+- [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there, and the version axis groups its roots; a key renamed here is a page that shows nothing.
 
 ## Known holes / open
 - `root_label` is parsed and defaulted but nothing reads it (`git grep root_label -- src`: only `src/adapters/config.rs`) (commit 6be32e0, 2026-10-22, recorded it; still true at HEAD).

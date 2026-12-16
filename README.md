@@ -323,7 +323,21 @@ the items under it that have children of their own, in tree order and indented b
 `↳` and its title, `#X · N children`, a progress bar and how many are left; a finished one shows
 only under a finished root, so one under a root with work left is not listed and is reached through
 that root's tree on the right, by its `▸ N` button. The counts in the hero above span every family,
-finished ones included; a kind button counts within the state chosen. On the right is the selected family's tree, read fresh when it is selected,
+finished ones included; a kind button counts within the state chosen.
+
+With a version axis in the repo config (below), the page groups the roots by their target version.
+The hero then shows one number per version not yet released, its finished roots over all its roots
+with a bar (five at most, then `+k more`), how many roots carry no version, and how many released
+versions there are. Choosing a version's number, or "no version", narrows the list to those roots,
+within the state and kind chosen; choosing it again, or "show all", lists every group again. The
+list puts the roots under a header per version, in version order, each with its progress; then "No
+version"; then "Released", which holds a header per released version, newest first, saying how many
+of its roots are still open. "No version" and "Released" start folded, every header folds on its own,
+and "Fold all" / "Unfold all" beside the buttons folds or unfolds every one. A root that carries two
+versions is listed under both and says where else it is. Under To do, a version whose roots are all
+finished shows as one line. The narrowing and the folds stay through a refresh and start again on a
+tab switch. Going to a root, from a relations row or a search result, unfolds its group, and leaves a
+narrowing that does not hold it. On the right is the selected family's tree, read fresh when it is selected,
 children in ascending order, every row ending in a `›`: a click opens the item in the detail pane
 (below), and a click with Ctrl, Cmd or Shift, or with the middle button, opens its page on the server
 in a new tab. Each item shows at most three labels and a `+k` chip naming the rest, and `blocks #N`
@@ -390,21 +404,27 @@ keeps taking its tracker from the clone it runs in.
 
 The page reads a small JSON API:
 
-- `GET /api/repos`: `{"version": 5, "repos": [{"name", "state", "error", "read_at", "families",
+- `GET /api/repos`: `{"version": 6, "repos": [{"name", "state", "error", "read_at", "families",
   "open"}]}`, the registered repos in the order they were registered; `families` and `open` count
   the families and open items of the last full read that succeeded, `null` until one has. With no
   repo registered, or with `--snapshot`, `repos` is empty.
-- `GET /api/families`: `{"version": 5, "repo", "state", "error", "read_at", "badges", "tree"}`. `repo`
+- `GET /api/families`: `{"version": 6, "repo", "state", "error", "read_at", "badges", "versions",
+  "tree"}`. `repo`
   is the repo's name, `null` with no repo registered. `state` is
   `reading` while a full read runs, `ready` when the last one succeeded and `failed` when it failed,
   with `error` saying why (`null` otherwise). `tree` is the last full read that succeeded, as
   `gltree tree --all --json` (version 5) gives it, and `read_at` its UTC time; both are `null` until
-  one has. `badges` is the repo config's list.
+  one has. `badges` is the repo config's list. `versions` is `null` when no badge is the version
+  axis, and otherwise the roots of that read grouped by target version, each group
+  `{"value", "roots", "done", "open", "released"}`: the versions not released in version order, then
+  the roots that carry none (`value` `null`, always there), then the released ones, newest first.
+  `roots` are the roots' numbers, a root with two versions in both groups; `done` counts the
+  finished ones, by the rule `gltree tree` leaves a family out by, and `open` the rest.
 - `POST /api/refresh`: reads the whole tracker again and answers the same shape. While a read runs it
   answers that shape at once, `state` `reading`, and starts nothing.
 - `GET /api/tree/N`: N's tree as `gltree tree N --json` gives it, read fresh; 404 for a number the
   tracker does not hold.
-- `GET /api/item/N`: item N read fresh, `{"version": 5, "number", "title", "state", "labels", "url",
+- `GET /api/item/N`: item N read fresh, `{"version": 6, "number", "title", "state", "labels", "url",
   "body", "body_html", "comments": [{"author", "created_at", "internal", "body", "body_html"}]}`.
   `body` and each comment's `body` are the Markdown; `body_html` is the HTML GitLab renders for it,
   `null` from a snapshot. `comments` is `null` when a snapshot did not record them. 404 for a number
@@ -414,7 +434,7 @@ With repos registered, `/api/families`, `/api/refresh`, `/api/tree/N` and `/api/
 `?repo=NAME`, compared as sent: without it they answer 400, and 404 for a name not registered. With
 none registered they take no `repo` and answer 404 to one.
 
-An error answers `{"version": 5, "error"}`: 404 for an unknown path or number, 405 (with
+An error answers `{"version": 6, "error"}`: 404 for an unknown path or number, 405 (with
 `Allow`) for a known path asked with another method, 400 and 413 for a request it cannot read or a
 body it does not take, 502 when the tracker could not be read. The server answers only requests
 addressed to `127.0.0.1` or `localhost` at its port (403 otherwise), and the API only its own page:
@@ -437,6 +457,12 @@ prefix = "reg::"                  # a root's label starting with it is shown, th
 name = "Registration"
 extra = "marker"                  # optional: an extra key whose value is shown beside it
 missing = "undecided"             # optional: what a closed root without such a label shows
+
+[[badges]]
+prefix = "target::"
+name = "Target"
+version = true                    # optional: this badge's value is a root's target version
+released = ["0.11", "0.12"]       # optional, on the version axis only: the versions released
 ```
 
 gltree knows no badge by name: the repo says which label prefixes to show, and the page shows the
@@ -444,5 +470,15 @@ label and, beside it, the `[extra]` value it names, as `tree --json` passes them
 `extra` must be one of `extra_keys`; otherwise every command stops at start, as on any other config
 error. A gltree older than a key here refuses the config, so state the version that reads it beside
 the file.
+
+One badge may set `version = true`; it is the version axis, and the rest of its label is a root's
+target version, by which `serve` groups the roots. Only roots are read: a child's version is its
+root's. A value that is, after one optional leading `v`, whole numbers split by `.` is ordered as
+a version (`0.9` before `0.13`, `v0.9.0` before `v0.10.0`, `3.0.9` before `3.0.26`, `1.0` before
+`1.0.1`); any other value comes after the versions, by text. `released` lists the released versions
+as the labels write them, so `"1.0"` does not mark a root labelled `v1.0`; a listed version no root
+carries is not shown. gltree takes a release from this list only, never from issue states. A second
+badge with `version = true`, or `released` on a badge that is not the axis, stops every command at
+start.
 
 Exit status: 0 on success, 1 when `check` finds anything, 2 on a usage, input, config or server error.

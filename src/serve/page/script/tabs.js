@@ -50,7 +50,10 @@ function showRepo(name) {
   page.treeRequest++;
   page.data = null;
   page.selected = null;
+  page.selectedGroup = null;
   page.zoom = null;
+  page.version = null;
+  page.folded = foldedAtFirst();
   page.walks = {};
   resetFolds(null);
   page.aim = null;

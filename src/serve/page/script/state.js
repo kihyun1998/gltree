@@ -1,3 +1,8 @@
+const NO_VERSION = 'none';
+const RELEASED = 'released';
+
+const foldedAtFirst = () => new Set([NO_VERSION, RELEASED]);
+
 const page = {
   repos: [],
   repo: null,
@@ -5,6 +10,9 @@ const page = {
   tabTimer: 0,
   data: null,
   axes: { state: 'todo', kind: 'all' },
+  version: null,
+  selectedGroup: null,
+  folded: foldedAtFirst(),
   showDone: false,
   unfolded: new Set(),
   moreRelations: new Set(),

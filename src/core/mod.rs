@@ -9,4 +9,5 @@ pub mod roots;
 pub mod scheme;
 pub mod show;
 pub mod tree;
+pub mod versions;
 pub mod write;

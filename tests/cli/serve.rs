@@ -58,7 +58,7 @@ fn read_families(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/families"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(5)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(6)), "{v}");
         if v["state"] != "reading" {
             return v;
         }
@@ -122,7 +122,7 @@ fn serve_answers_the_page_every_family_with_the_badges_and_one_tree() {
     assert!(e["error"].as_str().unwrap().contains("#42"), "{e}");
     assert_eq!(
         json_of("GET", &format!("{}/api/repos", s.base)),
-        (200, serde_json::json!({"version": 5, "repos": []}))
+        (200, serde_json::json!({"version": 6, "repos": []}))
     );
 }
 
@@ -156,6 +156,137 @@ fn serve_refresh_reads_the_snapshot_file_again() {
     assert_eq!(title(&after), "A renamed feature");
     let (_, kept) = json_of("GET", &format!("{}/api/families", s.base));
     assert_eq!(title(&kept), "A renamed feature");
+}
+
+const VERSIONED: &str = r#"[
+ {"iid": 1, "title": "ten", "state": "open", "desc": "", "labels": ["target::v0.10.0"]},
+ {"iid": 2, "title": "nine", "state": "open", "desc": "", "labels": ["target::v0.9.0", "bug"]},
+ {"iid": 3, "title": "nine done", "state": "closed", "desc": "", "labels": ["target::v0.9.0"]},
+ {"iid": 4, "title": "some day", "state": "open", "desc": "", "labels": ["target::someday"]},
+ {"iid": 5, "title": "not planned", "state": "open", "desc": "", "labels": ["bug"]},
+ {"iid": 6, "title": "patch 26", "state": "open", "desc": "", "labels": ["target::3.0.26"]},
+ {"iid": 7, "title": "in two", "state": "open", "desc": "", "labels": ["target::3.0.9", "target::0.13"]},
+ {"iid": 8, "title": "closed over an open child", "state": "closed", "desc": "+++\nchildren = [9]\n+++\n", "labels": ["target::0.13"]},
+ {"iid": 9, "title": "a child", "state": "open", "desc": "+++\nparent = 8\n+++\n", "labels": ["target::1.0"]},
+ {"iid": 10, "title": "one", "state": "closed", "desc": "", "labels": ["target::1.0"]},
+ {"iid": 11, "title": "a word", "state": "open", "desc": "", "labels": ["target::alpha"]},
+ {"iid": 12, "title": "one oh one", "state": "open", "desc": "", "labels": ["target::1.0.1"]},
+ {"iid": 13, "title": "one oh, as a tag", "state": "open", "desc": "", "labels": ["target::v1.0"]}
+]"#;
+
+const AXIS: &str = "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\n";
+
+fn served_versions(name: &str, config: &str) -> serde_json::Value {
+    let dir = clone_with_config(name, config);
+    std::fs::write(dir.join("v.json"), VERSIONED).unwrap();
+    let s = serve_in(&dir, "v.json");
+    let v = read_families(&s.base);
+    assert_eq!(v["state"], "ready", "{v}");
+    v["versions"].clone()
+}
+
+fn group(value: Option<&str>, roots: &[u64], done: u64, released: bool) -> serde_json::Value {
+    serde_json::json!({"value": value, "roots": roots, "done": done,
+        "open": roots.len() as u64 - done, "released": released})
+}
+
+#[test]
+fn serve_groups_the_roots_by_the_version_axis_in_version_order_and_the_roots_with_none_last() {
+    assert_eq!(
+        served_versions("serve-versions", AXIS),
+        serde_json::json!([
+            group(Some("v0.9.0"), &[2, 3], 1, false),
+            group(Some("v0.10.0"), &[1], 0, false),
+            group(Some("0.13"), &[7, 8], 0, false),
+            group(Some("1.0"), &[10], 1, false),
+            group(Some("v1.0"), &[13], 0, false),
+            group(Some("1.0.1"), &[12], 0, false),
+            group(Some("3.0.9"), &[7], 0, false),
+            group(Some("3.0.26"), &[6], 0, false),
+            group(Some("alpha"), &[11], 0, false),
+            group(Some("someday"), &[4], 0, false),
+            group(None, &[5], 0, false),
+        ])
+    );
+}
+
+#[test]
+fn serve_puts_the_released_versions_after_the_roots_with_none_newest_first() {
+    let config = format!("{AXIS}released = [\"v0.9.0\", \"0.8\", \"1.0\"]\n");
+    assert_eq!(
+        served_versions("serve-released", &config),
+        serde_json::json!([
+            group(Some("v0.10.0"), &[1], 0, false),
+            group(Some("0.13"), &[7, 8], 0, false),
+            group(Some("v1.0"), &[13], 0, false),
+            group(Some("1.0.1"), &[12], 0, false),
+            group(Some("3.0.9"), &[7], 0, false),
+            group(Some("3.0.26"), &[6], 0, false),
+            group(Some("alpha"), &[11], 0, false),
+            group(Some("someday"), &[4], 0, false),
+            group(None, &[5], 0, false),
+            group(Some("1.0"), &[10], 1, true),
+            group(Some("v0.9.0"), &[2, 3], 1, true),
+        ])
+    );
+}
+
+#[test]
+fn serve_refresh_regroups_the_roots_after_a_label_changes() {
+    let dir = clone_with_config("serve-regroup", AXIS);
+    let snap = dir.join("v.json");
+    std::fs::write(&snap, VERSIONED).unwrap();
+    let s = serve_in(&dir, "v.json");
+    let last = |v: &serde_json::Value| v["versions"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(last(&read_families(&s.base)), group(None, &[5], 0, false));
+    std::fs::write(
+        &snap,
+        VERSIONED.replace(r#""labels": ["bug"]"#, r#""labels": ["target::0.13"]"#),
+    )
+    .unwrap();
+    let (status, v) = json_of("POST", &format!("{}/api/refresh", s.base));
+    assert_eq!(status, 200);
+    assert_eq!(v["versions"][2], group(Some("0.13"), &[5, 7, 8], 0, false));
+    assert_eq!(last(&v), group(None, &[], 0, false));
+}
+
+#[test]
+fn serve_with_no_version_axis_answers_no_groups() {
+    assert_eq!(
+        served_versions(
+            "serve-no-axis",
+            "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\n"
+        ),
+        serde_json::Value::Null
+    );
+}
+
+#[test]
+fn serve_refuses_a_second_version_axis_or_a_released_list_off_the_axis_and_prints_no_address() {
+    for (name, config, words) in [
+        (
+            "serve-two-axes",
+            format!("{AXIS}[[badges]]\nprefix = \"ver::\"\nname = \"Ver\"\nversion = true\n"),
+            ["target::", "ver::"],
+        ),
+        (
+            "serve-released-off-axis",
+            format!(
+                "{AXIS}[[badges]]\nprefix = \"area::\"\nname = \"Area\"\nreleased = [\"1.0\"]\n"
+            ),
+            ["area::", "released"],
+        ),
+    ] {
+        let dir = clone_with_config(name, &config);
+        let out = serve_that_stops(&dir, &["--snapshot", &fixture_path()]);
+        assert_eq!(out.status.code(), Some(2), "{name}");
+        assert!(out.stdout.is_empty(), "{name}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            err.contains(".gltree.toml") && words.iter().all(|w| err.contains(w)),
+            "{name}: {err}"
+        );
+    }
 }
 
 #[test]
@@ -287,7 +418,7 @@ fn serve_prints_its_address_while_the_first_read_still_waits_on_the_server() {
         (status, &v["version"], &v["state"], &v["tree"]),
         (
             200,
-            &serde_json::json!(5),
+            &serde_json::json!(6),
             &serde_json::json!("reading"),
             &serde_json::Value::Null
         ),
@@ -502,7 +633,7 @@ fn read_repos(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/repos"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(5)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(6)), "{v}");
         if v["repos"]
             .as_array()
             .unwrap()
@@ -563,7 +694,7 @@ fn serve_reads_an_item_with_the_html_gitlab_renders_for_the_repo_named() {
     assert_eq!(
         (&v["version"], &v["number"], &v["title"], &v["body_html"]),
         (
-            &serde_json::json!(5),
+            &serde_json::json!(6),
             &serde_json::json!(1),
             &serde_json::json!("app root"),
             &serde_json::json!("<p>body</p>")
@@ -740,7 +871,7 @@ fn serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one
     let s = serve_in_home(&home, &["--snapshot", &fixture_path()]);
     assert_eq!(
         json_of("GET", &format!("{}/api/repos", s.base)),
-        (200, serde_json::json!({"version": 5, "repos": []}))
+        (200, serde_json::json!({"version": 6, "repos": []}))
     );
     assert_eq!(read_families(&s.base)["repo"], serde_json::Value::Null);
 }

@@ -24,12 +24,14 @@ function toggleShowDone() {
 function paintPage() {
   if (!page.data) return;
   const was = page.selected, detail = query('#det'), top = detail ? detail.scrollTop : 0;
-  const restoreFocus = holdFocus(query('#m')), { every, roots } = pickRoots();
-  page.listedRows = rootRowsHtml(roots);
+  const restoreFocus = holdFocus(query('#m')), { every, html } = pickRoots();
+  page.listedRows = html;
   query('#m').innerHTML = heroHtml(every) + '<div class="split enter"><div>' + listHeadHtml()
     + '<div class="list" id="lst"><span class="hl"></span><div id="rows">' + page.listedRows
     + '</div></div></div><div id="det"></div></div>';
   syncSwitch();
+  listResize.disconnect();
+  listResize.observe(query('#lst'));
   updateListHead();
   rollCounts();
   moveHighlight();

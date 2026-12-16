@@ -7,7 +7,7 @@ const zoomPath = root =>
 
 function detailHtml(root, note) {
   if (!root) {
-    const all = page.axes.state === 'todo' && page.axes.kind === 'all';
+    const all = page.axes.state === 'todo' && page.axes.kind === 'all' && page.version === null;
     return '<div class="detail" id="det"><div class="empty">'
       + (all ? 'Nothing left to do' : 'Nothing in this view') + '</div></div>';
   }
@@ -197,6 +197,7 @@ function landOn(target, family) {
     page.axes.state = isFinished(root) ? 'done' : 'todo';
     if (!matchesKind(root, page.axes.kind)) page.axes.kind = 'all';
     page.selected = family;
+    revealRoot(family);
     resetFolds(family);
   } else if (page.zoom && !insideZoom(target)) {
     page.zoom = null;

@@ -88,6 +88,16 @@ A key the repo config declares for the header's `[extra]` table; gltree keeps it
 A label prefix the repo config names for `serve` to show on roots: a root's label that starts with it is shown, the rest of the label as its value. gltree knows no badge by name.
 _Avoid_: marker (a consumer's own word for theirs), tag
 
+**Version axis**:
+The one badge the repo config marks `version = true`; the rest of its label is a root's target version, by which `serve` groups and narrows the roots.
+
+**Target version**:
+The release a root is meant for, carried as a label under the version axis's prefix. A child's is its root's; gltree reads no child's label for it.
+_Avoid_: milestone (GitLab's own feature, which gltree does not read)
+
+**Released version**:
+A target version the repo config lists under the version axis's `released`. gltree infers no release from issue states.
+
 **Repo config**:
 The file a consuming repo commits to say it uses gltree and which root label, relation scheme, state policy, extra keys and badges it takes.
 

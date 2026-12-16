@@ -37,7 +37,7 @@ fn registered_repos_are_listed_in_order_and_a_refresh_reads_the_named_one_only()
     let v = body(&a.handle(&get("GET", "/api/repos")));
     assert_eq!(
         v,
-        json!({"version": 5, "repos": [
+        json!({"version": 6, "repos": [
             {"name": "app", "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
             {"name": "web", "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
         ]})
@@ -47,7 +47,7 @@ fn registered_repos_are_listed_in_order_and_a_refresh_reads_the_named_one_only()
     let v = body(&r);
     assert_eq!(
         (&v["version"], &v["repo"], &v["state"]),
-        (&json!(5), &json!("web"), &json!("ready"))
+        (&json!(6), &json!("web"), &json!("ready"))
     );
     assert_eq!(numbers(&v), [5, 7]);
     assert_eq!((opened(&app_opens), opened(&web_opens)), (0, 1));
@@ -150,7 +150,7 @@ fn the_clone_it_runs_in_lists_no_repos_and_refuses_a_repo_it_is_asked_for() {
     let a = app(Arc::new(Mutex::new(items())));
     assert_eq!(
         body(&a.handle(&get("GET", "/api/repos"))),
-        json!({"version": 5, "repos": []})
+        json!({"version": 6, "repos": []})
     );
     for (method, path) in [
         ("GET", "/api/families"),
@@ -204,6 +204,8 @@ fn badged(name: &str) -> RepoConfig {
         name: name.into(),
         extra: None,
         missing: None,
+        version: false,
+        released: vec![],
     }];
     config
 }
@@ -219,6 +221,44 @@ fn configured(held: &Arc<Mutex<Result<RepoConfig, String>>>) -> App {
         vec![Repo::named("app".into(), open, configure, false), web],
         7420,
     )
+}
+
+fn version_axis(released: &[&str]) -> RepoConfig {
+    let mut config = badged("Registration");
+    config.badges[0].version = true;
+    config.badges[0].released = released.iter().map(|r| r.to_string()).collect();
+    config
+}
+
+#[test]
+fn each_repo_groups_its_roots_by_its_own_config_and_a_refresh_by_the_config_it_reads() {
+    let held = Arc::new(Mutex::new(Ok(version_axis(&[]))));
+    let a = configured(&held);
+    let r = body(&a.handle(&asking("POST", "/api/refresh", "repo=app")));
+    assert_eq!(
+        r["versions"],
+        json!([
+            {"value": "done", "roots": [1], "done": 0, "open": 1, "released": false},
+            {"value": null, "roots": [3], "done": 1, "open": 0, "released": false},
+        ])
+    );
+    let w = body(&a.handle(&asking("POST", "/api/refresh", "repo=web")));
+    assert_eq!(
+        (&w["state"], &w["versions"]),
+        (&json!("ready"), &Value::Null)
+    );
+    *held.lock().unwrap() = Ok(version_axis(&["done"]));
+    let r = body(&a.handle(&asking("POST", "/api/refresh", "repo=app")));
+    assert_eq!(
+        r["versions"],
+        json!([
+            {"value": null, "roots": [3], "done": 1, "open": 0, "released": false},
+            {"value": "done", "roots": [1], "done": 0, "open": 1, "released": true},
+        ])
+    );
+    *held.lock().unwrap() = Ok(badged("Registration"));
+    let r = body(&a.handle(&asking("POST", "/api/refresh", "repo=app")));
+    assert_eq!(r["versions"], Value::Null);
 }
 
 fn badge_name(v: &Value) -> Value {

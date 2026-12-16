@@ -1,6 +1,6 @@
 use super::JSON_VERSION;
 use crate::adapters::config::RepoConfig;
-use crate::core::tree;
+use crate::core::{tree, versions};
 use crate::tracker::{Error, Tracker};
 use serde_json::{Value, json};
 use std::sync::Mutex;
@@ -45,6 +45,7 @@ impl Kept {
 struct Done {
     at: String,
     tree: Value,
+    versions: Value,
     families: usize,
     open: usize,
 }
@@ -103,7 +104,7 @@ impl Repo {
         let mut kept = self.kept();
         kept.reading = false;
         match read {
-            Ok((tree, config)) => {
+            Ok((tree, versions, config)) => {
                 let roots = tree["roots"].as_array().map_or(&[][..], Vec::as_slice);
                 let families = roots.len();
                 let open = roots.iter().map(open_items).sum();
@@ -114,6 +115,7 @@ impl Repo {
                 kept.read = Some(Done {
                     at,
                     tree,
+                    versions,
                     families,
                     open,
                 });
@@ -131,7 +133,7 @@ impl Repo {
     fn read_all(
         &self,
         first: Option<Result<Box<dyn Tracker + Send>, Error>>,
-    ) -> Result<(Value, RepoConfig), Error> {
+    ) -> Result<(Value, Value, RepoConfig), Error> {
         let tracker = match first {
             Some(t) => t?,
             None => (self.open)()?,
@@ -141,7 +143,14 @@ impl Repo {
             None => self.kept().config.clone(),
         };
         let nodes = tree::tree(tracker.as_ref(), config.scheme().as_ref(), None)?;
-        Ok((tree::to_json(&nodes), config))
+        let groups = config
+            .badges
+            .iter()
+            .find(|b| b.version)
+            .map_or(Value::Null, |b| {
+                versions::to_json(&versions::groups(&nodes, &b.prefix, &b.released))
+            });
+        Ok((tree::to_json(&nodes), groups, config))
     }
 
     fn kept(&self) -> std::sync::MutexGuard<'_, Kept> {
@@ -166,6 +175,7 @@ impl Repo {
             "error": if state == "failed" { json!(kept.failed) } else { Value::Null },
             "read_at": kept.read.as_ref().map(|r| &r.at),
             "badges": kept.config.badges,
+            "versions": kept.read.as_ref().map(|r| &r.versions),
             "tree": kept.read.as_ref().map(|r| &r.tree),
         })
     }

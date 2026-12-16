@@ -137,7 +137,10 @@ home folder, %USERPROFILE% on Windows); `serve add`, `serve list` and
 `serve remove` keep it, and no other command reads it.
 
 Badges come from `[[badges]]` in the repo config: each names a label prefix,
-and a root's label that starts with it is shown as a badge.",
+and a root's label that starts with it is shown as a badge. A badge with
+`version = true` is the version axis: the page groups the roots under its
+values in version order, then those with none, then the versions the badge
+lists as `released`, and its hero numbers narrow the list to one version.",
         after_long_help = concat!(
             "Examples:
   gltree serve                            # http://127.0.0.1:7420/

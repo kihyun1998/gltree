@@ -68,10 +68,12 @@ pub fn live_tree(
 
 /// The trees that hold any open item; a tree whose root and every node under it are closed is left out.
 pub fn with_open_work(nodes: Vec<Node>) -> Vec<Node> {
-    nodes
-        .into_iter()
-        .filter(|n| n.state == State::Open || n.closed < n.total)
-        .collect()
+    nodes.into_iter().filter(|n| !is_finished(n)).collect()
+}
+
+/// Whether `n` is closed and every node under it is closed too: a finished family.
+pub fn is_finished(n: &Node) -> bool {
+    n.state != State::Open && n.closed >= n.total
 }
 
 /// Each item's state by number.

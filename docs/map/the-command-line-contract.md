@@ -18,7 +18,7 @@ implementation, which is why its output is what callers read; it does not decide
   family and is a usage error (exit 2) beside a number. Leaving families out gives fewer `roots`, not
   another shape; `tree N --json`, which outside skills read, draws as before (#25).
 - **JSON shapes carry a version**, raised when the shape changes — a field added, removed or renamed; fewer items is not a shape change (#25): `tree` 5 (`closed_at` on every node, #51; 4 added `related`, `from` and `blocks`, #47; 3 added `url`, `labels` and `extra`, #26), `check` 1,
-  `roots` 2, `new` 2, `move` / `edit` 1, `sync` 1, `migrate` 1, `show` 1, `serve`'s API 5, raised with the tree it carries (#51, and 4 with #47; `/api/item/N` came at 4 with #48, a new route and no changed shape) (each module's `JSON_VERSION`,
+  `roots` 2, `new` 2, `move` / `edit` 1, `sync` 1, `migrate` 1, `show` 1, `serve`'s API 6 (`versions` on `/api/families`, #58), 5 raised with the tree it carries (#51, and 4 with #47; `/api/item/N` came at 4 with #48, a new route and no changed shape) (each module's `JSON_VERSION`,
   `NEW_JSON_VERSION`). The shapes are in the README and in each owning note.
 - **`serve`** listens on 127.0.0.1 only, port 7420 unless `--port` (0 takes a free one), and prints
   `http://127.0.0.1:<port>/` before its first full read, which runs in the background; what stops it
@@ -65,7 +65,8 @@ implementation, which is why its output is what callers read; it does not decide
   for every command.
 - **What callers are known to read** (read in the callers, 2026-11-19; not named here, maintainer,
   2026-11-19): consuming repositories commit `.gltree.toml` with `state_policy` and `extra_keys` and
-  state a minimum gltree version beside it; their docs tell people to create and change items only
+  state a minimum gltree version beside it, which a consumer adding `version` or `released` to a
+  badge (#58) raises to the release that reads them; their docs tell people to create and change items only
   through `new`, `edit`, `move` and `sync`. Outside skills run `roots --json` with
   `--closed-since` / `--closed-until` / `--without-label` and read `extra` for a registration marker,
   run `tree N --json` for every descendant's number, title and state, and write the marker with

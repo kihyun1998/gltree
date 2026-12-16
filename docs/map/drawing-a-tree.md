@@ -71,7 +71,7 @@ the server one depth at a time.
 - Input bound: a snapshot is read whole into memory; the walk is bounded by the tree.
 
 ## Code
-- `src/core/tree.rs — Node, tree, live_tree, with_open_work, states, blockers, open_blockers, subtree, draw, node, render, render_into, to_json, node_json, JSON_VERSION`
+- `src/core/tree.rs — Node, tree, live_tree, with_open_work, is_finished, states, blockers, open_blockers, subtree, draw, node, render, render_into, to_json, node_json, JSON_VERSION`
 - `src/core/scheme.rs — RelationScheme, FrontMatter`
 - `src/cli/commands.rs — Command::Tree`; `src/cli/dispatch.rs — run_in_clone`
 - `tests/cli/tree.rs`; `tests/golden/tree-1.txt, tree-3.txt, tree-9.txt, tree-all.txt, tree--all.txt`; `.gitattributes`
@@ -83,13 +83,13 @@ the server one depth at a time.
 ## Cross-cutting invariants
 - [Every reference has a link](every-reference-has-a-link.md) — the walk sees only linked children.
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — the walk trusts `level` to return every linked item and every label, or fail.
-- [One rule for a finished family](one-rule-for-a-finished-family.md) — `with_open_work` has a copy in `serve`'s page.
+- [One rule for a finished family](one-rule-for-a-finished-family.md) — `is_finished`, which `with_open_work` calls, has a copy in `serve`'s page.
 
 ## Blast radius
 - [reading-the-server](reading-the-server.md) — the walk's cost and correctness rest on `level`: 100 items a request, and an overflow of linked items, or of one item's labels, is an error rather than a short tree.
 - [writing-the-tree](writing-the-tree.md) — `move` refuses a cycle through `subtree`; a walk that misses children lets a move under its own descendant through.
 - [the-command-line-contract](the-command-line-contract.md) — the text and `--json` are read by outside skills.
-- [serving-the-viewer](serving-the-viewer.md) — the page reads the JSON node and copies the finished-family rule (`with_open_work`) into its `isFinished`; its Finished order reads the root's `closed_at`; its relations boxes (the family's and an item's own in the issue view) read `blocked_by_open`, `blocks`, `from` and `related`, and a tree row shows `blocks`.
+- [serving-the-viewer](serving-the-viewer.md) — the page reads the JSON node and copies the finished-family rule (`is_finished`) into its `isFinished`, and the version groups in `/api/families` count `done` with `is_finished` itself; its Finished order reads the root's `closed_at`; its relations boxes (the family's and an item's own in the issue view) read `blocked_by_open`, `blocks`, `from` and `related`, and a tree row shows `blocks`.
 
 ## Known holes / open
 - An item with more than 100 links cannot be walked; the error says to draw it from a snapshot.

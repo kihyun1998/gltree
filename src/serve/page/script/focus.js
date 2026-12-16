@@ -1,9 +1,12 @@
-const FOCUS_KEYS = ['s', 'x', 'n', 'u', 'j', 'g', 'z', 'p', 'ik'];
+const FOCUS_KEYS = ['s', 'x', 'vg', 'vk', 'n', 'u', 'j', 'g', 'z', 'p', 'ik'];
 
-function byKey(key, value) {
-  const within = query(key === 's' || key === 'x' ? '#rows' : '#det');
+const KEY_HOMES = { s: '#rows', x: '#rows', vg: '#rows', vk: '.hero' };
+
+function byKey(key, value, group) {
+  const within = query(KEY_HOMES[key] || '#det');
   if (!within) return within;
-  return [...within.querySelectorAll('[data-' + key + ']')].find(e => e.dataset[key] === value);
+  const found = [...within.querySelectorAll('[data-' + key + ']')].filter(e => e.dataset[key] === value);
+  return found.find(e => e.dataset.sg === group) || found[0];
 }
 
 function focusTarget(target) {
@@ -27,6 +30,7 @@ function spotOf(active) {
   return {
     key,
     value: key && active.dataset[key],
+    group: active.dataset.sg,
     onGitlabLink: active.matches('.open-gl'),
     onViewIssue: active.matches('.view-it'),
     onHeading: active.matches('#det h3'),
@@ -38,7 +42,7 @@ function spotOf(active) {
 }
 
 function counterpartOf(spot) {
-  if (spot.key) return byKey(spot.key, spot.value);
+  if (spot.key) return byKey(spot.key, spot.value, spot.group);
   if (spot.onGitlabLink) return query('#det .open-gl');
   if (spot.onViewIssue) return query('#det .view-it');
   if (spot.onHeading) return query('#det h3');
@@ -69,7 +73,7 @@ function holdFocus(root) {
     const counterpart = counterpartOf(spot);
     if (counterpart) return focusTarget(counterpart);
     if (spot.inList) {
-      const row = byKey('s', String(page.selected));
+      const row = byKey('s', String(page.selected), page.selectedGroup);
       return row ? focusTarget(row) : standIn(query('#lst'), { inList: true });
     }
     const tree = query('#det .tree');
