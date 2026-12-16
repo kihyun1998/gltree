@@ -26,7 +26,7 @@ fn a_chosen_control_is_drawn_without_an_outline() {
 }
 
 #[test]
-fn every_chosen_marker_the_page_uses_is_read() {
+fn each_chosen_marker_form_is_read() {
     let css = without_comments(
         "@charset \"utf-8\";@import url(x.css);.k[aria-pressed=true]{outline:0}\
          /* { */@media (forced-colors: active){.a[aria-pressed=true]{color:red;outline:0}}\
