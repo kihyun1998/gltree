@@ -411,7 +411,10 @@ reasons below.
   `Canvas`, so a fill names a system colour; and it paints a `Canvas` backplate behind text, which hid
   `HighlightText` text on the chosen radio and tab; those two take `forced-color-adjust: none` and no other
   element does. A control or mark whose state is a colour belongs in this rule; a hover background is not
-  in it (Known holes).
+  in it (Known holes). `a_chosen_control_is_drawn_without_an_outline` (`src/serve/tests/page.rs`) holds
+  the border-not-outline part: it fails on a `style.css` rule whose subject is a chosen control and that
+  sets an outline, and names the rule; `chosen()` there holds which markers count, and `MAY_OUTLINE` the
+  exceptions, each with its reason.
 - **The repo tabs' accessible name** (#53). A tab reads its dot's label when shown, its name and its count
   apart ("app 86 left", "read failed docs", from Chromium's accessibility tree in Edge 158, 2026-12-02), with
   no space in the markup: `.tab` is `display:flex`, so its spans are blockified and Chromium separates
@@ -644,7 +647,7 @@ reasons below.
 - `src/serve/app.rs — App, App::new, App::registered, App::start, App::repos_json, App::repo, App::ours`
 - `src/serve/routes.rs — INDEX, STYLE_MARK, SCRIPT_MARK, holds, PAGE, SCRIPT, ReadOne, App::handle`
 - `src/serve/http.rs — Request, Head, Status, Response, bind, serve, answer, parse_head, write`
-- `src/serve/tests/` — the server's answers through `App::handle`: `requests.rs` (refusals, methods, the page), `reads.rs` (full reads, walks, item reads), `registered.rs` (registered repos and their configs)
+- `src/serve/tests/` — the server's answers through `App::handle`: `requests.rs` (refusals, methods, the page), `reads.rs` (full reads, walks, item reads), `registered.rs` (registered repos and their configs); `page.rs` reads `style.css` itself: no chosen control is drawn with an outline (Chosen controls and marks under forced colours)
 - `src/core/item.rs — Item::desc_html, Comment::body_html` (never written to a snapshot or `show --json`)
 - `src/tracker/mod.rs — Tracker::item_rendered` (a source that renders nothing answers `item_with_comments`)
 - `src/adapters/repos.rs — Repo, RepoList, RepoList::file_in, RepoList::load, RepoList::add, RepoList::remove, RepoList::save, name_error, clone_at, default_name`
