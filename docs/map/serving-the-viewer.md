@@ -514,8 +514,10 @@ reasons below.
     gave five buttons and a `+k more` that was not one, so a sixth version could not be narrowed to, and
     dropped the three counts). A version chosen from the menu that is not one of the two shows as a third
     button, pressed, while it is chosen, "No version" included, so the hero says what the list is narrowed
-    to (worker's reading of the verdict's words, 2026-12-21: the prototype drew no third button for "No
-    version"); the released count of #58's hero is not drawn, as the prototype did not. A number is a toggle
+    to (the worker's reading of the verdict's words, kept by the maintainer, 2026-12-21: the prototype
+    drew no third button for "No version"); the released count of #58's hero is not drawn: the hero holds
+    the work ahead, and the Released header counts the rest (maintainer, 2026-12-21; the prototype had
+    left it out unasked). A number is a toggle
     button (`aria-pressed`): choosing it narrows the list to that group (`page.version`, its key), choosing
     it again or "show all" lists every group ("show all" with focus puts focus on the number that was
     pressed, or on "all versions" when that number was a third button); a menu entry chooses and does not toggle, being a
