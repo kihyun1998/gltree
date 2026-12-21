@@ -95,26 +95,43 @@ const versionNumberHtml = (group, count, label, bar) => '<button data-vk="'
   + escapeHtml(groupKey(group)) + '" aria-pressed="' + (groupKey(group) === page.version) + '"><b>'
   + count + '</b><span>' + escapeHtml(label) + '</span>' + bar + '</button>';
 
-function versionHeroHtml(groups) {
-  const planned = groups.filter(group => !group.released && group.value !== null);
-  const none = groups.find(group => group.value === null);
-  const released = groups.filter(group => group.released).length;
-  return '<div class="hero enter"><h2>Issue tree</h2><div class="kpi">'
-    + planned.slice(0, 5).map(group => versionNumberHtml(group, '<span data-roll="' + group.done
-      + '">0</span>/<span data-roll="' + group.roots.length + '">0</span>', group.value,
-      groupBar(group))).join('')
-    + (planned.length > 5 ? '<div><b>+' + (planned.length - 5) + '</b><span>more</span></div>' : '')
-    + versionNumberHtml(none, '<span data-roll="' + none.roots.length + '">0</span>', 'no version', '')
-    + (released ? '<div><b data-roll="' + released + '">0</b><span>released</span></div>' : '')
-    + '<button id="vall"' + (page.version === null ? ' hidden' : '')
-    + '><b aria-hidden="true">×</b><span>show all</span></button></div></div>';
+const rolled = count => '<span data-roll="' + count + '">' + count + '</span>';
+
+const versionButtonHtml = group => group.value === null
+  ? versionNumberHtml(group, rolled(group.roots.length), 'no version', '')
+  : versionNumberHtml(group, rolled(group.done) + '/' + rolled(group.roots.length), group.value,
+    groupBar(group));
+
+const menuItemHtml = group => '<button role="menuitemradio" tabindex="-1" data-vm="'
+  + escapeHtml(groupKey(group)) + '" aria-checked="' + (groupKey(group) === page.version)
+  + '"><span class="v">' + escapeHtml(groupName(group)) + '</span>'
+  + (group.value === null
+    ? '<span></span><span class="c">' + groupCountHtml(group, group.roots.length)
+    : groupBar(group) + '<span class="c">' + group.done + '/' + group.roots.length)
+  + '</span></button>';
+
+function versionsHtml(groups) {
+  const listed = groups.filter(group => !group.released);
+  const planned = listed.filter(group => group.value !== null);
+  const next = planned.slice(0, 2);
+  const chosen = listed.find(group => groupKey(group) === page.version);
+  const open = page.versionMenu;
+  return next.concat(chosen && !next.includes(chosen) ? [chosen] : []).map(versionButtonHtml).join('')
+    + '<div class="vmenu"><button id="vmenu" aria-haspopup="menu" aria-expanded="' + open + '"'
+    + (open ? ' aria-controls="vpop"' : '') + '><b>' + planned.length
+    + ' <span aria-hidden="true">▾</span></b><span>all versions</span></button>'
+    + (open ? '<div class="pop" id="vpop" role="menu" aria-label="Versions">'
+      + listed.map(menuItemHtml).join('') + '</div>' : '')
+    + '</div>' + (page.version === null ? ''
+      : '<button id="vall"><b aria-hidden="true">×</b><span>show all</span></button>');
 }
 
 function updateHero() {
-  document.querySelectorAll('.hero [data-vk]').forEach(button =>
-    button.setAttribute('aria-pressed', String(button.dataset.vk === page.version)));
-  const all = query('#vall');
-  if (all) all.hidden = page.version === null;
+  const versions = query('.hero .vers');
+  if (!versions) return;
+  const restoreFocus = holdFocus(versions);
+  versions.innerHTML = versionsHtml(page.data.versions);
+  restoreFocus();
 }
 
 function chooseVersion(key) {
@@ -129,6 +146,55 @@ function showAllVersions() {
   if (back) focusTarget(byKey('vk', was));
 }
 
+function toggleVersionMenu() {
+  page.versionMenu = !page.versionMenu;
+  updateHero();
+  if (page.versionMenu) focusTarget(query('#vpop [data-vm]'));
+}
+
+function chooseFromMenu(key) {
+  page.versionMenu = false;
+  page.version = key;
+  redrawList();
+}
+
+function closeVersionMenu() {
+  if (!page.versionMenu) return;
+  page.versionMenu = false;
+  updateHero();
+}
+
+function leaveVersionMenu() {
+  const menu = query('.hero .vmenu');
+  if (!menu || !menu.contains(document.activeElement)) closeVersionMenu();
+}
+
+const MENU_STEPS = { ArrowDown: 1, ArrowUp: -1 };
+
+function onVersionMenuKey(e) {
+  const onButton = e.target.id === 'vmenu', item = e.target.closest('#vpop [data-vm]');
+  if (onButton && MENU_STEPS[e.key]) {
+    e.preventDefault();
+    page.versionMenu = true;
+    updateHero();
+    const items = document.querySelectorAll('#vpop [data-vm]');
+    items[MENU_STEPS[e.key] > 0 ? 0 : items.length - 1].focus();
+    return;
+  }
+  if (!onButton && !item) return;
+  if (e.key === 'Escape' || item && e.key === 'Tab' && e.shiftKey) {
+    e.preventDefault();
+    closeVersionMenu();
+    focusTarget(query('#vmenu'));
+    return;
+  }
+  if (!item) return;
+  const to = stepTo(item, e.key, MENU_STEPS);
+  if (!to) return;
+  e.preventDefault();
+  to.focus();
+}
+
 function toggleGroup(key) {
   if (!page.folded.delete(key)) page.folded.add(key);
   redrawList(true);
@@ -141,7 +207,6 @@ function foldAll() {
 }
 
 function heroHtml(every) {
-  if (page.data.versions) return versionHeroHtml(page.data.versions);
   const open = every.flatMap(root => flatten(root)).filter(x => x.node.state === 'open').length;
   const counts = [[every.length, 'families'], [open, 'open items']].concat(
     page.data.badges.filter(badge => badge.missing != null).map(badge => [
@@ -151,6 +216,8 @@ function heroHtml(every) {
   return '<div class="hero enter"><h2>Issue tree</h2><div class="kpi">'
     + counts.map(([count, label]) => '<div><b data-roll="' + count + '">0</b><span>'
       + escapeHtml(label) + '</span></div>').join('')
+    + (page.data.versions ? '<span class="sep"></span><div class="vers">'
+      + versionsHtml(page.data.versions) + '</div>' : '')
     + '</div></div>';
 }
 
@@ -209,15 +276,18 @@ function chooseAxisValue(button) {
 
 const ARROW_STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
+function stepTo(from, key, steps) {
+  const items = [...from.parentNode.children], at = items.indexOf(from), step = steps[key];
+  return step ? items[(at + step + items.length) % items.length]
+    : key === 'Home' ? items[0]
+    : key === 'End' ? items[items.length - 1]
+    : null;
+}
+
 function onRadioKey(e) {
   const button = e.target.closest('.seg [role=radio]');
   if (!button) return;
-  const group = [...button.parentNode.children], at = group.indexOf(button);
-  const step = ARROW_STEPS[e.key];
-  const to = step ? group[(at + step + group.length) % group.length]
-    : e.key === 'Home' ? group[0]
-    : e.key === 'End' ? group[group.length - 1]
-    : null;
+  const to = stepTo(button, e.key, ARROW_STEPS);
   if (!to) return;
   e.preventDefault();
   to.focus();
@@ -251,11 +321,15 @@ const alsoInHtml = elsewhere => elsewhere.length
   ? '<span class="dup">also in ' + escapeHtml(elsewhere.map(groupName).join(', ')) + '</span>'
   : '';
 
-const rootRowHtml = (root, elsewhere = [], key = undefined) => '<button class="li" data-s="'
-  + escapeHtml(root.number) + inGroup(key) + '">' + stateMark(root) + '<span>' + titleHtml(root) + '<small>#' + escapeHtml(root.number)
-  + closedOnHtml(root) + progressBar(root) + blockedByChip(root) + alsoInHtml(elsewhere)
-  + '</small></span><span class="r">' + leftLabel(root) + badgesOf(root).map(badgeChip).join('')
-  + '</span></button>' + subFamilies(root).map(sub => subRowHtml(sub, key)).join('');
+function rootRowHtml(root, elsewhere = [], group = null) {
+  const key = group ? groupKey(group) : undefined;
+  return '<button class="li" data-s="' + escapeHtml(root.number) + inGroup(key) + '">'
+    + stateMark(root) + '<span>' + titleHtml(root) + '<small>#' + escapeHtml(root.number)
+    + closedOnHtml(root) + progressBar(root) + blockedByChip(root) + alsoInHtml(elsewhere)
+    + '</small></span><span class="r">' + leftLabel(root)
+    + badgesOf(root, group && group.value).map(badgeChip).join('')
+    + '</span></button>' + subFamilies(root).map(sub => subRowHtml(sub, key)).join('');
+}
 
 function groupCountHtml(group, inView) {
   if (group.value === null) return escapeHtml(inView) + (inView === 1 ? ' root' : ' roots');
@@ -291,7 +365,7 @@ function sectionsHtml(sections, groups, narrowed) {
     holding.set(n, (holding.get(n) || []).concat([group]))));
   const rowsOf = section => section.roots.map(root => rootRowHtml(root,
     (holding.get(root.number) || []).filter(group => group !== section.group),
-    section.group && groupKey(section.group))).join('');
+    section.group)).join('');
   const todo = page.axes.state === 'todo';
   if (!groups) return rowsOf(sections[0]) || '<div class="empty">None</div>';
   if (narrowed) {

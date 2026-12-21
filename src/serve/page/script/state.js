@@ -11,6 +11,7 @@ const page = {
   data: null,
   axes: { state: 'todo', kind: 'all' },
   version: null,
+  versionMenu: false,
   selectedGroup: null,
   folded: foldedAtFirst(),
   showDone: false,

@@ -326,10 +326,13 @@ that root's tree on the right, by its `▸ N` button. The counts in the hero abo
 finished ones included; a kind button counts within the state chosen.
 
 With a version axis in the repo config (below), the page groups the roots by their target version.
-The hero then shows one number per version not yet released, its finished roots over all its roots
-with a bar (five at most, then `+k more`), how many roots carry no version, and how many released
-versions there are. Choosing a version's number, or "no version", narrows the list to those roots,
-within the state and kind chosen; choosing it again, or "show all", lists every group again. The
+The hero keeps the families, open items and `missing` counts, and after them shows the two lowest
+versions not yet released, each as its finished roots over all its roots with a bar, and "all
+versions", a menu that lists every version not yet released and "No version", each with its
+progress. Choosing a version's number, or an entry of the menu, narrows the list to those roots,
+within the state and kind chosen; a version chosen from the menu joins the hero as a third number
+while it is chosen. Choosing the number again, or "show all", lists every group again. A root in two
+versions is listed under both, and its badge shows the version of the header it is under. The
 list puts the roots under a header per version, in version order, each with its progress; then "No
 version"; then "Released", which holds a header per released version, newest first, saying how many
 of its roots are still open. "No version" and "Released" start folded, every header folds on its own,

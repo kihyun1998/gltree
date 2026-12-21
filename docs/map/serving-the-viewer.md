@@ -162,8 +162,8 @@ reasons below.
   framework, no build step, and no outside address in it (a unit test refuses `://` in the assembled `PAGE`, so it covers every part). Its layout
   follows the Split prototype the maintainer chose (2026-11-19). It applies the state
   axis itself with `tree`'s rule — a root closed with `closed == total` — and computes badges
-  and counts from `labels`, `extra` and the config's `badges`; with a version axis the hero holds
-  the version numbers instead (*Target versions*, below). Every hero number (families, open
+  and counts from `labels`, `extra` and the config's `badges`; with a version axis the hero adds the
+  version numbers after them (*Target versions*, below). Every hero number (families, open
   items, each badge's `missing`) spans all families, finished ones included: `missing` only ever
   marks a closed root, which To do mostly leaves out, and no two of its numbers count different
   sets (maintainer, 2026-11-19). "None" and "Nothing left to do" (or "Nothing in this view", below) are what an empty list and its detail
@@ -396,6 +396,8 @@ reasons below.
   radio, its label and bar too, and no shadow (the page's inset ring, which is not forced under
   `forced-color-adjust: none`); outside forced colours that ring, not an outline, marks it, so the focus
   ring stays apart from the pressed state (a follow-up of #58: an outline hid it in every palette);
+  the checked version menu entry (#59) as the pressed number, `Highlight` with `HighlightText`, its
+  bar's fill too, and a `CanvasText` border with its padding shrunk;
   a version group header a `CanvasText` bottom border, so the row's own focus ring, also
   `Highlight` and drawn just outside the row, stays a separate line; the chosen search result a
   `Highlight` outline drawn inside it (it never takes focus: focus stays in the search box); the go-to
@@ -502,17 +504,45 @@ reasons below.
   not release `v1.0`. `done` is `tree::is_finished`, the one rule
   ([one-rule-for-a-finished-family](one-rule-for-a-finished-family.md)), and `open` the rest. The page
   reads the groups and computes none (`page.data.versions`).
-  - **The hero** with an axis holds, in place of the families, open items and `missing` counts, one
-    button per unreleased version, `done/total` counting up with a bar (`versionHeroHtml`; five at most,
-    then a `+k more` that is not a button, as the prototype drew it), "no version" with its roots, a
-    "released" count of the released versions shown, and "show all" (`#vall`), hidden until a version is
-    narrowed. A number is a toggle button (`aria-pressed`): choosing it narrows the list to that group
-    (`page.version`, its key), choosing it again or "show all" lists every group; "show all" with focus
-    puts focus on the number that was pressed. A narrowing combines with state and kind, whose counts stay
-    over every root; it is kept through a refresh while its group is still there unreleased, and
-    dropped otherwise (`pickRoots`); a tab switch drops it (`showRepo`), unlike the state and kind
-    choices above (maintainer, 2026-12-16: a version value belongs to its repo, so a narrowing carried
-    across tabs would be the leak story 23 of #58 rules out).
+  - **The hero** with an axis keeps the families, open items and `missing` counts first, as it does
+    without one, then a line (`.sep`), then the versions (`.vers`, `versionsHtml`): the two lowest
+    unreleased versions as buttons, `done/total` counting up with a bar; "all versions" (`#vmenu`), how
+    many unreleased versions there are, opening a menu (`#vpop`) of every unreleased version and "No
+    version", each with its progress, any of which narrows the list; and "show all" (`#vall`), drawn only
+    while a version is narrowed (#59: the maintainer chose variant E2 with two buttons of five, drawn over
+    1, 3 and 9 unreleased versions, a badge with `missing` and roots in two versions, 2026-12-21; #58's hero
+    gave five buttons and a `+k more` that was not one, so a sixth version could not be narrowed to, and
+    dropped the three counts). A version chosen from the menu that is not one of the two shows as a third
+    button, pressed, while it is chosen, "No version" included, so the hero says what the list is narrowed
+    to (worker's reading of the verdict's words, 2026-12-21: the prototype drew no third button for "No
+    version"); the released count of #58's hero is not drawn, as the prototype did not. A number is a toggle
+    button (`aria-pressed`): choosing it narrows the list to that group (`page.version`, its key), choosing
+    it again or "show all" lists every group ("show all" with focus puts focus on the number that was
+    pressed, or on "all versions" when that number was a third button); a menu entry chooses and does not toggle, being a
+    `menuitemradio`. The versions are drawn again in place on every list redraw (`updateHero`, holding
+    focus), and their numbers carry their values, so a redraw shows them without counting up. A narrowing
+    combines with state and kind, whose counts stay over every root; it is kept through a refresh while its
+    group is still there unreleased, and dropped otherwise (`pickRoots`); a tab switch drops it
+    (`showRepo`), unlike the state and kind choices above (maintainer, 2026-12-16: a version value belongs
+    to its repo, so a narrowing carried across tabs would be the leak story 23 of #58 rules out).
+  - **The version menu** follows the WAI-ARIA menu button pattern (w3.org/WAI/ARIA/apg/patterns/menu-button
+    and its menubar page, read 2026-12-21; worker's judgement, since the verdict left the keyboard to the
+    page's patterns and a menu that closes on a choice is neither a radio group, whose arrows choose, nor
+    the search's combobox): the button has `aria-haspopup="menu"` and `aria-expanded`, the entries
+    `role="menuitemradio"` with `aria-checked` and `tabindex` -1. A click, Enter or Space on the button
+    opens it on the first entry, Down Arrow on the first and Up Arrow on the last, scrolled into the menu's
+    view; in it, the arrows move, wrapping, Home and End go to the ends (`onVersionMenuKey`, through
+    `stepTo`, which the state and kind radios share), and Enter, Space or a click chooses, closes it and
+    leaves focus on the button. APG's optional Space that checks without closing is not taken. Escape and
+    Shift+Tab close it with focus on the button; Tab, or focus going anywhere else, closes it, read after
+    the focus has moved (`leaveVersionMenu`, on a timer, since a redraw moves focus into the menu drawn
+    again). A press inside the menu keeps focus where it was, as the search results do (its `mousedown`
+    default prevented): a press on its padding or between entries otherwise dropped focus to the page and
+    closed it (#59's check-it, lens).
+    Whether it is open is `page.versionMenu`: a refresh keeps it, a tab switch closes it. The hero sits
+    above the list and the detail (`z-index` 3): its `.enter` fade, filled `both`, keeps it a stacking
+    context once it ends, and the split, positioned and later in the page, drew over the open menu
+    (measured in headless Edge 159, 2026-12-21; under reduced motion, with no animation, it did not).
   - **The list**, grouped, draws a header per group that has roots in the view (`groupHeadHtml`, a
     button with `aria-expanded`): the version, a bar and `d of t done` (all its roots, every state);
     "No version" with how many of its roots the view lists; then "Released · N" with the released values
@@ -569,7 +599,7 @@ reasons below.
   number (`data-z`), a path button by its item number (`data-p`), a relations-box row by its group,
   source and target (`data-j`), an issue-view relations row by its group and target (`data-ik`), a
   group's `N more` by its group (`data-g`), a version group's header by its key (`data-vg`, looked up in
-  `#rows`), a hero version number by its key (`data-vk`, looked up in `.hero`; `KEY_HOMES`), "Open in GitLab" and "View issue" by their class, the issue view's "← Back" (`#vb`), a state or kind radio (`state-todo`, `kind-all`, …; `paintPage` draws the list head again), "show all" (`#vall`), "Fold all" (`#fa`) and the detail itself by their id. Keys
+  `#rows`), a hero version number by its key (`data-vk`, looked up in `.hero`; `KEY_HOMES`), a version menu entry by its key (`data-vm`, the same), "Open in GitLab" and "View issue" by their class, the issue view's "← Back" (`#vb`), a state or kind radio (`state-todo`, `kind-all`, …; `paintPage` draws the list head again), "show all" (`#vall`), "Fold all" (`#fa`) and the detail itself by their id. Keys
   are compared as strings against `dataset`, never put into a selector, so a number the tracker
   sends cannot change what is looked up; the search covers only `#rows` and `#det`, which a fading
   ghost no longer carries as its id. Where the counterpart is gone, focus goes to a fallback (worker's
@@ -577,7 +607,7 @@ reasons below.
   that left the list falls to the selected family's row, or the list when it is empty; something in
   the detail of a family still selected falls to the tree row now at the position it had, the last
   row when the tree got shorter, the row's link where that position holds a row with a zoom chip
-  (`rowLink`). Everything else falls to the detail: the family gone, the tree
+  (`rowLink`). Something in the hero with no counterpart, a third version button the redraw dropped or a menu entry of a menu that closed, falls to "all versions" (`#vmenu`) (#59). Everything else falls to the detail: the family gone, the tree
   empty, or "Open in GitLab" or the detail itself with nothing in its place.
   A fallback onto the list or the detail is not where the next redraw starts from (#43,
   2026-12-02): `standIn` keeps it in `page.fallback` with the place it stands for, and `holdFocus`
@@ -636,8 +666,11 @@ reasons below.
   which the page rebuilds through an allow-list instead (*Cleaning GitLab's HTML*, below). `tree --json` passes `url`, labels and `[extra]` through as the tracker holds them
   (#26's review, comment on #27), so the page is where they meet HTML.
 - **Badges** come from the repo config ([reading-the-repo-config](reading-the-repo-config.md)) and
-  apply to roots only: the first label starting with `prefix` gives the value (the label's rest); a
-  closed root with none shows `missing` when the badge sets it. gltree knows no badge by name, which
+  apply to roots only: the first label starting with `prefix` gives the value (the label's rest); on a
+  list row under a version group the axis badge shows that group's value instead, so a root in two
+  versions shows under each header, and narrowed, the version of that header (`badgesOf`'s second
+  argument; #59, as the maintainer chose on the prototype), while the detail's field box keeps the first
+  label; a closed root with none shows `missing` when the badge sets it. gltree knows no badge by name, which
   keeps [listing-roots](listing-roots.md)' boundary: label meanings are the caller's.
 
 ## Code
@@ -714,12 +747,36 @@ reasons below.
   The focus ring headless Edge computes is `rgb(16, 16, 16)` in the dark and the forced dark palette, on
   the chosen radio as on a number, and hardly shows on their dark ground; a real high-contrast theme's ring
   was not measured. The harness is not committed.
-- With a version axis the hero shows no families, open items or badge `missing` counts (#58, as D3 drew it;
-  the prototype had no badge with `missing`, so whether those counts come back beside the versions was not
-  decided). Open for the maintainer (2026-12-16).
 - A version's hero number counts the roots in every state, while its header's rows follow the state and
-  kind chosen, as the prototype did; a root in two versions shows one badge chip, the first label under the
-  prefix (`badgesOf`), and `also in` names the other.
+  kind chosen, as the prototype did.
+- The detail's field box for a root in two versions shows the first label under the axis prefix, and the
+  hero below 1280 px wide was not drawn; #59's verdict covered neither (2026-12-21).
+- #59's page was checked in headless Edge 159 over CDP at 1440×900 against the real binary serving
+  `--snapshot` from two clones over 16 made-up items, one whose `.gltree.toml` makes `target::` the axis
+  with eight unreleased versions (0.11 to 0.18) and `released = ["0.10"]`, a badge with `missing` and a
+  badge whose labels share the axis's values, with a root in 0.13 and 0.16 and a finished one in 0.12 and
+  0.18, and one with the `missing` badge alone (2026-12-21). Checks: the hero's families, open items and
+  `missing` counts; the two buttons and "all versions" with 8; the menu's nine entries with their
+  progress; choosing the seventh and the eighth from the menu narrowing the list, a pressed third button,
+  the menu closed and focus on its button; the checked entry; Escape; a refresh keeping the third button
+  and focus on it; the third button pressed again dropping it, focus on "all versions"; Enter, the arrows
+  wrapping, Home and End, Up Arrow on the button opening on the last entry; Space choosing "No version" as
+  a third button; a choice of one of the two adding none; Tab and a click outside closing it; the chips
+  under each header, under Finished, and narrowed, the other badge keeping its first label; `also in`;
+  the checked entry under forced colours computing the chosen radio's colours and a border; the open menu
+  drawn over the list and the detail with motion; the page with no axis as before; no console message.
+  After #59's check-it: a third clone with twenty unreleased versions, whose menu scrolls, checks that Up
+  Arrow on the button shows the last entry in the menu's view and that Shift+Tab closes it; the first two
+  clones check Shift+Tab, Tab moving focus past the button, a press on the menu's padding keeping it open,
+  the state and kind radios' arrows, Home and End, and the chosen entry and the pressed number drawn as the
+  chosen radio in both palettes. Each of the three fixed defects failed its check before its fix, and 11
+  mutations of the fixes and of the shared `stepTo` and merged rules each failed a check.
+  Every check but the no-axis ones failed on the page before #59, or could not run there for want of the
+  menu; 15 mutations of the new code each failed the checks named for them; two that survived were
+  redundant lines, removed, and one that survived a forced-colours check reading backgrounds alone made
+  it compare the chosen radio's colours. The menu drawn under the split failed its check before the hero's
+  `z-index`. Screenshots of the open menu, light, dark and forced dark, were looked at. The
+  harness is not committed.
 - #45's page was checked in headless Edge over CDP at 1440×900 against the real binary, three
   registered clones and two local stand-in GraphQL servers, one holding its first answer 3 s
   (2026-11-24): the tabs in order with `app` chosen and written after `#`; the reading dot, then

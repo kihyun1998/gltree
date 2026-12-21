@@ -1,6 +1,6 @@
-const FOCUS_KEYS = ['s', 'x', 'vg', 'vk', 'n', 'u', 'j', 'g', 'z', 'p', 'ik'];
+const FOCUS_KEYS = ['s', 'x', 'vg', 'vk', 'vm', 'n', 'u', 'j', 'g', 'z', 'p', 'ik'];
 
-const KEY_HOMES = { s: '#rows', x: '#rows', vg: '#rows', vk: '.hero' };
+const KEY_HOMES = { s: '#rows', x: '#rows', vg: '#rows', vk: '.hero', vm: '.hero' };
 
 function byKey(key, value, group) {
   const within = query(KEY_HOMES[key] || '#det');
@@ -36,6 +36,7 @@ function spotOf(active) {
     onHeading: active.matches('#det h3'),
     id: active.id,
     inList: !!active.closest('#lst'),
+    inHero: !!active.closest('.hero'),
     family: page.selected,
     position: treeRow ? [...treeRow.parentNode.children].indexOf(treeRow) : -1,
   };
@@ -72,6 +73,7 @@ function holdFocus(root) {
   return () => {
     const counterpart = counterpartOf(spot);
     if (counterpart) return focusTarget(counterpart);
+    if (spot.inHero && focusTarget(query('#vmenu'))) return;
     if (spot.inList) {
       const row = byKey('s', String(page.selected), page.selectedGroup);
       return row ? focusTarget(row) : standIn(query('#lst'), { inList: true });

@@ -53,6 +53,7 @@ function showRepo(name) {
   page.selectedGroup = null;
   page.zoom = null;
   page.version = null;
+  page.versionMenu = false;
   page.folded = foldedAtFirst();
   page.walks = {};
   resetFolds(null);

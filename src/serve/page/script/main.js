@@ -2,6 +2,9 @@ function onPageClick(e) {
   const radio = e.target.closest('.seg [role=radio]');
   if (radio) return chooseAxisValue(radio);
   if (e.target.closest('#vall')) return showAllVersions();
+  if (e.target.closest('#vmenu')) return toggleVersionMenu();
+  const fromMenu = e.target.closest('[data-vm]');
+  if (fromMenu) return chooseFromMenu(fromMenu.dataset.vm);
   const version = e.target.closest('[data-vk]');
   if (version) return chooseVersion(version.dataset.vk);
   const group = e.target.closest('[data-vg]');
@@ -76,7 +79,16 @@ query('#sd').onkeydown = e => {
   }
 };
 query('#rf').onclick = refresh;
-query('#m').onkeydown = onRadioKey;
+query('#m').onkeydown = e => {
+  onRadioKey(e);
+  onVersionMenuKey(e);
+};
+query('#m').addEventListener('mousedown', e => {
+  if (e.target.closest('#vpop')) e.preventDefault();
+});
+query('#m').addEventListener('focusout', e => {
+  if (page.versionMenu && e.target.closest('.vmenu')) setTimeout(leaveVersionMenu);
+});
 query('#m').onclick = onPageClick;
 query('#find').oninput = runSearch;
 query('#find').onkeydown = onSearchKey;

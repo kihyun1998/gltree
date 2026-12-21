@@ -128,9 +128,11 @@ const gitlabLinkHtml = href => href
     + 'Open in GitLab ↗</a>'
   : '';
 
-function badgesOf(root) {
+function badgesOf(root, listedIn = null) {
   return page.data.badges.map(badge => {
-    const label = root.labels.find(l => l.startsWith(badge.prefix));
+    const label = badge.version && listedIn !== null && root.labels.includes(badge.prefix + listedIn)
+      ? badge.prefix + listedIn
+      : root.labels.find(l => l.startsWith(badge.prefix));
     if (label !== undefined) return { badge, value: label.slice(badge.prefix.length) };
     if (root.state === 'closed' && badge.missing != null) return { badge, missing: true };
     return null;
