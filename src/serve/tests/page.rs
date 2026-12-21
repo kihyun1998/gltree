@@ -79,6 +79,7 @@ fn each_focus_guard_form_is_read() {
         ":focus-visible{outline:2px solid}@media (forced-colors:active){:focus-visible{outline-color:red}}\
          .gh:focus-visible,.y:focus-visible{outline-offset:-2px}\
          .a{outline:1px}.b:not(:focus-visible){outline:1px}.c:NOT( :focus-visible ){outline:0}.g:not(:hover){outline:1px}\
+         .l:not(:focus){outline:1px}.m:not( :focus-within ){outline:1px}\
          .d:not(:focus-visible) .e{outline:1px}.f:focus-visible{outline:0}.x :focus-visible{outline:0}\
          .h,.i:not(:focus-visible){outline-offset:1px}.res[aria-selected=true]{outline:1px}\
          .j{all:unset}.k{border:1px}",
@@ -140,6 +141,7 @@ fn each_chosen_marker_form_is_read() {
          .h[aria-pressed = true]{outline:0}.i[aria-pressed=true i]{outline:0}\
          .j[aria-checked=true]{OUTLINE:0}.l[aria-selected=true]{all:unset}\
          .m[aria-pressed=true]:focus-visible{outline:0}.n.on:not(:focus-visible){outline:0}\
+         .u.on:not( :focus-visible ){outline:0}.v.on:not(:focus){outline:0}\
          .o.on::after{outline:0}.r.on::marker{outline:0}.s.on:after{outline:0}.t.on:before{outline:0}.p[aria-current=false]{outline:0}\
          .q:not([aria-pressed=true]){outline:0}",
     );
@@ -191,18 +193,26 @@ fn unguarded<'a>(rules: &[(&'a str, &str)]) -> Vec<&'a str> {
             } else if RING_INSIDE.iter().any(|(inside, _)| *inside == selector) {
                 !outline_declarations(block).all(|(property, _)| property == "outline-offset")
             } else {
-                let subject: String = subject(selector)
-                    .chars()
-                    .filter(|c| !c.is_whitespace())
-                    .collect();
-                !outlined(&[(selector, block)]).is_empty()
-                    && !subject
-                        .to_ascii_lowercase()
-                        .contains(":not(:focus-visible)")
+                !outlined(&[(selector, block)]).is_empty() && !guarded(subject(selector))
             }
         })
         .map(|(selector, _)| selector)
         .collect()
+}
+
+fn guarded(subject: &str) -> bool {
+    let subject: String = subject
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    [
+        ":not(:focus)",
+        ":not(:focus-visible)",
+        ":not(:focus-within)",
+    ]
+    .iter()
+    .any(|guard| subject.contains(guard))
 }
 
 fn sets_a_ring(rules: &[(&str, &str)]) -> bool {
@@ -285,9 +295,10 @@ fn subject(selector: &str) -> &str {
 
 fn chosen(subject: &str) -> bool {
     let lower = subject.to_ascii_lowercase();
-    if [":not(:focus", "::", ":before", ":after"]
-        .iter()
-        .any(|pseudo| lower.contains(pseudo))
+    if guarded(subject)
+        || ["::", ":before", ":after"]
+            .iter()
+            .any(|pseudo| lower.contains(pseudo))
     {
         return false;
     }

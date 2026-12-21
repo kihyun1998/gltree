@@ -441,7 +441,9 @@ reasons below.
   page's focus rule (`FOCUS_RULE` there) sets a drawn outline, and otherwise only its colour and offset;
   a control that draws the ring on its edge (`RING_INSIDE`, each with its reason) sets only the offset;
   and no other rule sets an outline, unless its subject is guarded by `:not(:focus-visible)`, as `.hit`'s
-  is, or `MAY_OUTLINE` lists it, with its reason, as an element that never takes focus.
+  is (`:not(:focus)` and `:not(:focus-within)` guard too, since a focused element matches both; one
+  `guarded()` reads the guard for this check and the chosen-control check alike), or `MAY_OUTLINE` lists
+  it, with its reason, as an element that never takes focus.
 - **The repo tabs' accessible name** (#53). A tab reads its dot's label when shown, its name and its count
   apart ("app 86 left", "read failed docs", from Chromium's accessibility tree in Edge 158, 2026-12-02), with
   no space in the markup: `.tab` is `display:flex`, so its spans are blockified and Chromium separates
