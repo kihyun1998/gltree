@@ -4,6 +4,7 @@
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI","Pretendard","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
 html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .top{flex:none;position:relative;z-index:5;backdrop-filter:saturate(1.4) blur(14px);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--hair)}
 .top .in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:16px;padding:14px 28px}
 .logo{font-weight:650;letter-spacing:-.02em}
@@ -40,6 +41,7 @@ main{flex:1;min-height:0;width:100%;max-width:1080px;margin:0 auto;padding:36px 
 .list .hl{position:absolute;left:6px;right:6px;border-radius:10px;background:var(--hair);transition:top .22s var(--ease),height .22s var(--ease)}
 .li{position:relative;z-index:1;display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 12px;border-radius:10px;width:100%;text-align:left}
 .li .st{margin-top:2px}
+.li:focus-visible,.gh:focus-visible{outline-offset:-2px}
 .li .title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .li small{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--faint);font-size:12px;margin-top:2px}.pg{width:72px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--faint) 30%,transparent);overflow:hidden}.pg i{display:block;height:100%;background:var(--done)}
 .left{font-size:12px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}.left.none{color:var(--done)}
@@ -124,9 +126,10 @@ button.rel:hover,.more:hover{background:var(--hair)}.more{color:var(--sub);font-
 .gh.none .v{color:var(--sub);font-weight:500}.gh.all .v{color:var(--done)}
 .dup{font-size:11px;color:var(--warn)}.empty.none-here{padding:10px 0}
 @media (forced-colors:active){
+:focus-visible{outline-color:Highlight}
 .seg button[aria-checked=true],.tab.on{forced-color-adjust:none;background:Highlight;color:HighlightText}.seg button[aria-checked=true]{border:1px solid CanvasText;padding:2px 9px}.tab.on{border-color:Highlight}.tab.on .n{color:HighlightText}.tab.on .dot{background:HighlightText}
 .switch.on i{background:Highlight}.switch i{outline:1px solid;outline-offset:-1px}.switch i:after{background:CanvasText}.switch.on i:after{background:HighlightText}
-.list .hl{outline:2px solid Highlight;outline-offset:-4px}.res[aria-selected=true]{outline:2px solid Highlight;outline-offset:-2px}.hit:not(:focus-visible){outline:2px solid Highlight;outline-offset:2px}mark{background:Mark;color:MarkText}
+.list .hl{outline:2px solid Highlight;outline-offset:-6px}.res[aria-selected=true]{outline:2px solid Highlight;outline-offset:-2px}.hit:not(:focus-visible){outline:2px solid Highlight;outline-offset:2px}mark{background:Mark;color:MarkText}
 .st.blocked:after{border-top:2px solid}.pg{outline:1px solid;outline-offset:-1px}.pg i{background:CanvasText}
 .dot.reading{border:1px solid}.tab.on .dot.reading{background:none}.dot.failed{background:CanvasText}
 .kpi button[aria-pressed=true],.kpi .pop button[aria-checked=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;box-shadow:none;border:1px solid CanvasText;padding:1px 7px}.kpi .pop button[aria-checked=true]{padding:5px 7px}

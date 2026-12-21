@@ -381,6 +381,25 @@ reasons below.
   failure included, that arrives after a switch is dropped, and so is the next `loadFamilies` a `reading`
   answer scheduled, so an old repo's refresh never paints over the new one; a walk is dropped by `page.treeRequest`
   as before, which a switch also raises. The tabs add no motion: the dots do not pulse.
+- **The focus ring** (#60, 2026-12-21). The page draws its own:
+  `:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`, with `Highlight` as its colour under
+  forced colours. Before it, the browser's ring computed `auto 1px rgb(16, 16, 16)` in headless Edge 158 and
+  hardly showed on the dark palette and under dark forced colours. The look is the maintainer's (variant F2
+  on #60): the ring is the accent and a chosen control's fill the ink, so a chosen control with focus shows
+  both. A group header (`.gh`) and a list row (`.li`) draw it on their edge instead (`outline-offset:-2px`):
+  in headless Edge 159 a header stuck at the top of the list lost the ring's top side to the list's scroll
+  edge, and a row right under a header lost its top side under that header, which is sticky, opaque and
+  drawn above the rows (`z-index` 2). Every other control measured keeps the ring outside and shows its four
+  sides: the first and the last version menu entry with the menu scrolled to that end, the last row of the
+  list, a hero number, a radio, the switch, the search box and a tree row. The ring's contrast with the
+  colours beside it, from screenshots (WCAG 2.2 SC 1.4.11 asks 3:1 against adjacent colours): light 5.3 to
+  6.3:1, dark 5.2 to 6.6:1, light forced 15.1:1 (`#37006e` on white), dark forced 14.4:1 (`#1aebff` on
+  black). On a side where the ring runs beside a neighbour it is lower there: an unchosen radio's ring
+  beside the chosen radio, and a version menu entry right under the checked one (3.0:1 light, 2.7:1 dark,
+  1:1 under forced colours, both `Highlight`), and the
+  top side of a stuck header or of the first row under a header beside the list's border or the header's
+  line (1.4:1 and 1.5:1 under light and dark forced colours); its other sides keep the ratios above. A real
+  Windows high-contrast theme was not measured.
 - **Chosen controls and marks under forced colours** (#53 and its follow-up). Forced colours
   (`forced-colors: active`, Windows high-contrast themes) replace every colour the page sets that is not a
   system colour, borders and backplates included, so a state shown by colour alone vanishes. One
@@ -391,15 +410,17 @@ reasons below.
   (its count span and dot too), the switch's track is outlined and its knob is `CanvasText`, and the switch
   when on takes a `Highlight` track with a `HighlightText` knob, so its side and its fill both carry the
   state. The marks a background alone drew take a line or a system colour instead: the selected family
-  row's highlight (`.list .hl`) a `Highlight` outline set 4px inside it; a pressed hero version number
+  row's highlight (`.list .hl`) a `Highlight` outline set 6px inside it, so the row's focus ring, drawn on
+  its edge (*The focus ring*), stays a separate line (#60: at 4px the two met and read as one thick
+  line); a pressed hero version number
   (#58) `Highlight` with `HighlightText` and a `CanvasText` border with its padding shrunk, as the chosen
   radio, its label and bar too, and no shadow (the page's inset ring, which is not forced under
   `forced-color-adjust: none`); outside forced colours that ring, not an outline, marks it, so the focus
   ring stays apart from the pressed state (a follow-up of #58: an outline hid it in every palette);
   the checked version menu entry (#59) as the pressed number, `Highlight` with `HighlightText`, its
   bar's fill too, and a `CanvasText` border with its padding shrunk;
-  a version group header a `CanvasText` bottom border, so the row's own focus ring, also
-  `Highlight` and drawn just outside the row, stays a separate line; the chosen search result a
+  a version group header a `CanvasText` bottom border, which its focus ring, drawn on the header's edge
+  since #60, covers while it has focus; the chosen search result a
   `Highlight` outline drawn inside it (it never takes focus: focus stays in the search box); the go-to
   target (`.hit`) a `Highlight` outline 2px outside it, only while it is not `:focus-visible`, since the
   target is the element `markAim` focuses and an outline would hide its focus ring, which marks it then;
@@ -416,7 +437,11 @@ reasons below.
   in it (Known holes). `a_chosen_control_is_drawn_without_an_outline` (`src/serve/tests/page.rs`) holds
   the border-not-outline part: it fails on a `style.css` rule whose subject is a chosen control and that
   sets an outline, and names the rule; `chosen()` there holds which markers count, and `MAY_OUTLINE` the
-  exceptions, each with its reason.
+  exceptions, each with its reason. `an_outline_never_replaces_a_focus_ring` (#60) holds the wider rule: the
+  page's focus rule (`FOCUS_RULE` there) sets a drawn outline, and otherwise only its colour and offset;
+  a control that draws the ring on its edge (`RING_INSIDE`, each with its reason) sets only the offset;
+  and no other rule sets an outline, unless its subject is guarded by `:not(:focus-visible)`, as `.hit`'s
+  is, or `MAY_OUTLINE` lists it, with its reason, as an element that never takes focus.
 - **The repo tabs' accessible name** (#53). A tab reads its dot's label when shown, its name and its count
   apart ("app 86 left", "read failed docs", from Chromium's accessibility tree in Edge 158, 2026-12-02), with
   no space in the markup: `.tab` is `display:flex`, so its spans are blockified and Chromium separates
@@ -682,7 +707,7 @@ reasons below.
 - `src/serve/app.rs — App, App::new, App::registered, App::start, App::repos_json, App::repo, App::ours`
 - `src/serve/routes.rs — INDEX, STYLE_MARK, SCRIPT_MARK, holds, PAGE, SCRIPT, ReadOne, App::handle`
 - `src/serve/http.rs — Request, Head, Status, Response, bind, serve, answer, parse_head, write`
-- `src/serve/tests/` — the server's answers through `App::handle`: `requests.rs` (refusals, methods, the page), `reads.rs` (full reads, walks, item reads), `registered.rs` (registered repos and their configs); `page.rs` reads `style.css` itself: no chosen control is drawn with an outline (Chosen controls and marks under forced colours)
+- `src/serve/tests/` — the server's answers through `App::handle`: `requests.rs` (refusals, methods, the page), `reads.rs` (full reads, walks, item reads), `registered.rs` (registered repos and their configs); `page.rs` reads `style.css` itself: no chosen control is drawn with an outline, and no outline but the page's focus rule replaces a focus ring (Chosen controls and marks under forced colours; The focus ring)
 - `src/core/item.rs — Item::desc_html, Comment::body_html` (never written to a snapshot or `show --json`)
 - `src/tracker/mod.rs — Tracker::item_rendered` (a source that renders nothing answers `item_with_comments`)
 - `src/adapters/repos.rs — Repo, RepoList, RepoList::file_in, RepoList::load, RepoList::add, RepoList::remove, RepoList::save, name_error, clone_at, default_name`
@@ -746,9 +771,9 @@ reasons below.
   headers' line apart from the rows, a folded header's turned mark, and a pressed number keeping its size
   and its text's place. A focused pressed number computed the same outline as an unfocused one in the
   default and both forced palettes before the fix; four mutations of the fix each failed its check.
-  The focus ring headless Edge computes is `rgb(16, 16, 16)` in the dark and the forced dark palette, on
-  the chosen radio as on a number, and hardly shows on their dark ground; a real high-contrast theme's ring
-  was not measured. The harness is not committed.
+  The focus ring headless Edge computed then was `rgb(16, 16, 16)` in the dark and the forced dark palette,
+  on the chosen radio as on a number, and hardly showed on their dark ground; #60 gave the page a ring of
+  its own (*The focus ring*). The harness is not committed.
 - A version's hero number counts the roots in every state, while its header's rows follow the state and
   kind chosen, as the prototype did.
 - The detail's field box for a root in two versions shows the first label under the axis prefix, and the
@@ -779,6 +804,22 @@ reasons below.
   it compare the chosen radio's colours. The menu drawn under the split failed its check before the hero's
   `z-index`. Screenshots of the open menu, light, dark and forced dark, were looked at. The
   harness is not committed.
+- #60's page was checked in headless Edge 159 over CDP at 1440×900 against the real binary serving
+  `--snapshot` from a clone whose `.gltree.toml` makes `target::` the axis with `released = ["0.10"]`,
+  over the test fixture with versions on its roots and 48 made-up single roots over 20 versions, so the
+  list and the version menu scroll (2026-12-21). In each of the four palettes (light, dark, light and dark
+  forced colours, emulated): a radio and the chosen radio, a hero number unpressed and pressed, the first,
+  the last and the checked version menu entry, a group header at the top and one stuck after a scroll, the
+  first row under a header, the last row of the list and the selected row, the switch, the search box and
+  a tree row, each focused after a key press (`:focus-visible` true); after the reviews, the menu entry
+  right under the checked one, and the list and the detail focused as the fallback does (`tabIndex` -1),
+  which show the ring on all four sides at the ratios of *The focus ring*. For each, a screenshot before and
+  after focus; the ring found on each side by the pixels that changed, and its contrast with the colours
+  beside it (*The focus ring*). Before the ring was drawn on the edge, the stuck header and the first row
+  showed no top side in any palette; before the highlight moved to 6px, the selected row's ring and
+  highlight met under forced colours. Zoomed screenshots of the chosen radio, the pressed number, the
+  checked entry and the selected row with focus, dark and forced, were looked at. The harness is not
+  committed.
 - #45's page was checked in headless Edge over CDP at 1440×900 against the real binary, three
   registered clones and two local stand-in GraphQL servers, one holding its first answer 3 s
   (2026-11-24): the tabs in order with `app` chosen and written after `#`; the reading dot, then

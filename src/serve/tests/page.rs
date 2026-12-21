@@ -1,9 +1,36 @@
 const STYLE: &str = include_str!("../page/style.css");
 
-const MAY_OUTLINE: &[(&str, &str)] = &[(
-    ".res[aria-selected=true]",
-    "a search result never takes focus: focus stays in the search box, which points at it with aria-activedescendant",
-)];
+const FOCUS_RULE: &str = ":focus-visible";
+
+const RING_INSIDE: &[(&str, &str)] = &[
+    (
+        ".gh:focus-visible",
+        "a version group header stuck at the top of the list loses the ring's top side to the list's scroll edge",
+    ),
+    (
+        ".li:focus-visible",
+        "a row right under a group header loses the ring's top side under that header, which is sticky, opaque and drawn above the rows",
+    ),
+];
+
+const MAY_OUTLINE: &[(&str, &str)] = &[
+    (
+        ".res[aria-selected=true]",
+        "a search result never takes focus: focus stays in the search box, which points at it with aria-activedescendant",
+    ),
+    (
+        ".list .hl",
+        "the selected row's highlight is a span drawn behind the rows; the row takes focus, the highlight never does",
+    ),
+    (
+        ".switch i",
+        "the switch's track is an <i> inside the switch; the switch takes focus, its track never does",
+    ),
+    (
+        ".pg",
+        "a progress bar is a span inside a row, a hero number or a menu entry, which take focus; the bar never does",
+    ),
+];
 
 #[test]
 fn a_chosen_control_is_drawn_without_an_outline() {
@@ -22,6 +49,82 @@ fn a_chosen_control_is_drawn_without_an_outline() {
          \"Chosen controls and marks under forced colours\"). A chosen element that never \
          takes focus goes in MAY_OUTLINE with its reason.",
         outlined.join(", ")
+    );
+}
+
+#[test]
+fn an_outline_never_replaces_a_focus_ring() {
+    let css = without_comments(STYLE);
+    let rules = selector_rules(&css);
+    assert!(
+        sets_a_ring(&rules),
+        "style.css has no {FOCUS_RULE} rule that sets an outline, so the page draws no focus ring of its own"
+    );
+    let unguarded = unguarded(&rules);
+    assert!(
+        unguarded.is_empty(),
+        "style.css sets an outline that replaces or removes the focus ring of an element that \
+         takes focus: {}. Only {FOCUS_RULE} draws the ring: it may set outline (a drawn one), \
+         outline-color and outline-offset; a RING_INSIDE selector only outline-offset. Guard any \
+         other rule with :not(:focus-visible), as .hit does, or, for an element that never takes \
+         focus, list it in MAY_OUTLINE with its reason (#60; docs/map/serving-the-viewer.md, \
+         \"The focus ring\").",
+        unguarded.join(", ")
+    );
+}
+
+#[test]
+fn each_focus_guard_form_is_read() {
+    let css = without_comments(
+        ":focus-visible{outline:2px solid}@media (forced-colors:active){:focus-visible{outline-color:red}}\
+         .gh:focus-visible,.y:focus-visible{outline-offset:-2px}\
+         .a{outline:1px}.b:not(:focus-visible){outline:1px}.c:NOT( :focus-visible ){outline:0}.g:not(:hover){outline:1px}\
+         .d:not(:focus-visible) .e{outline:1px}.f:focus-visible{outline:0}.x :focus-visible{outline:0}\
+         .h,.i:not(:focus-visible){outline-offset:1px}.res[aria-selected=true]{outline:1px}\
+         .j{all:unset}.k{border:1px}",
+    );
+    assert_eq!(
+        unguarded(&selector_rules(&css)),
+        [
+            ".y:focus-visible",
+            ".a",
+            ".g:not(:hover)",
+            ".d:not(:focus-visible) .e",
+            ".f:focus-visible",
+            ".x :focus-visible",
+            ".h",
+            ".j"
+        ]
+    );
+}
+
+#[test]
+fn each_focus_rule_form_is_read() {
+    let css = without_comments(
+        ":focus-visible{outline:2px solid red;outline-offset:2px}:focus-visible{outline-color:red}\
+         :focus-visible{outline:auto}:focus-visible{OUTLINE:1px DOTTED}\
+         :focus-visible{outline:none}:focus-visible{outline:2px none}:focus-visible{outline:0 solid}\
+         :focus-visible{outline:0px solid}:focus-visible{outline-style:none}:focus-visible{outline-width:0}\
+         :focus-visible{all:unset}.gh:focus-visible{outline-offset:-2px}.li:focus-visible{outline:0}\
+         .gh:focus-visible{outline-color:red}",
+    );
+    assert!(sets_a_ring(&selector_rules(&css)));
+    assert!(!sets_a_ring(&selector_rules(
+        ":focus-visible{outline-offset:2px}:focus-visible{outline-color:red}.x:focus-visible{outline:1px solid}"
+    )));
+    assert_eq!(
+        unguarded(&selector_rules(&css)),
+        [
+            ":focus-visible",
+            ":focus-visible",
+            ":focus-visible",
+            ":focus-visible",
+            ":focus-visible",
+            ":focus-visible",
+            ":focus-visible",
+            ".li:focus-visible",
+            ".gh:focus-visible"
+        ]
     );
 }
 
@@ -74,11 +177,73 @@ fn outlined<'a>(rules: &[(&'a str, &str)]) -> Vec<&'a str> {
         .collect()
 }
 
+fn unguarded<'a>(rules: &[(&'a str, &str)]) -> Vec<&'a str> {
+    rules
+        .iter()
+        .copied()
+        .filter(|&(selector, block)| {
+            if selector == FOCUS_RULE {
+                !outline_declarations(block).all(|(property, value)| {
+                    property == "outline-color"
+                        || property == "outline-offset"
+                        || property == "outline" && draws(&value)
+                })
+            } else if RING_INSIDE.iter().any(|(inside, _)| *inside == selector) {
+                !outline_declarations(block).all(|(property, _)| property == "outline-offset")
+            } else {
+                let subject: String = subject(selector)
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                !outlined(&[(selector, block)]).is_empty()
+                    && !subject
+                        .to_ascii_lowercase()
+                        .contains(":not(:focus-visible)")
+            }
+        })
+        .map(|(selector, _)| selector)
+        .collect()
+}
+
+fn sets_a_ring(rules: &[(&str, &str)]) -> bool {
+    rules.iter().any(|&(selector, block)| {
+        selector == FOCUS_RULE
+            && outline_declarations(block).any(|(property, _)| property == "outline")
+    })
+}
+
+fn outline_declarations(block: &str) -> impl Iterator<Item = (String, String)> + '_ {
+    block.split(';').filter_map(|declaration| {
+        let (property, value) = declaration.split_once(':')?;
+        let property = property.trim().to_ascii_lowercase();
+        (property.starts_with("outline") || property == "all")
+            .then(|| (property, value.trim().to_ascii_lowercase()))
+    })
+}
+
+fn draws(outline: &str) -> bool {
+    let words: Vec<&str> = outline.split_whitespace().collect();
+    words.iter().any(|word| {
+        [
+            "auto", "solid", "dotted", "dashed", "double", "groove", "ridge", "inset", "outset",
+        ]
+        .contains(word)
+    }) && !words
+        .iter()
+        .any(|word| word.trim_end_matches("px").parse::<f64>() == Ok(0.0))
+}
+
 fn chosen_rules(css: &str) -> Vec<(&str, &str)> {
+    selector_rules(css)
+        .into_iter()
+        .filter(|(selector, _)| chosen(subject(selector)))
+        .collect()
+}
+
+fn selector_rules(css: &str) -> Vec<(&str, &str)> {
     rules(css)
         .into_iter()
         .flat_map(|(selectors, block)| selectors.split(',').map(move |s| (s.trim(), block)))
-        .filter(|(selector, _)| chosen(subject(selector)))
         .collect()
 }
 
