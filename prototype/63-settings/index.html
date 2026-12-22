@@ -1,0 +1,2409 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>gltree</title>
+<style>
+:root{color-scheme:light dark;--bg:#fafafa;--surface:#fff;--ink:#111;--sub:#6b6b6b;--faint:#a3a3a3;--hair:#ececec;--accent:#4f46e5;--done:#16a34a;--warn:#ea580c;--r:14px;--ease:cubic-bezier(.2,.8,.2,1)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0c;--surface:#141416;--ink:#f2f2f3;--sub:#9a9aa1;--faint:#5c5c63;--hair:#232327;--accent:#818cf8;--done:#4ade80;--warn:#fb923c}}
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI","Pretendard","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{flex:none;position:relative;z-index:5;backdrop-filter:saturate(1.4) blur(14px);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--hair)}
+.top .in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:16px;padding:14px 28px}
+.logo{font-weight:650;letter-spacing:-.02em}
+.grow{flex:1}
+.switch{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:13px;cursor:pointer;user-select:none}
+.switch i{width:34px;height:20px;border-radius:999px;background:var(--hair);position:relative;transition:background .3s}
+.switch i:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .4s var(--ease)}
+.switch.on i{background:var(--accent)}.switch.on i:after{transform:translateX(14px)}
+.refresh{display:flex;align-items:center;gap:8px;padding:7px 14px;border:1px solid var(--hair);border-radius:999px;background:var(--surface);font-size:13px;transition:box-shadow .2s}
+.refresh:hover{box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.refresh svg{width:14px;height:14px}
+.refresh.busy svg{animation:spin .8s linear infinite}.refresh.ok{color:var(--done);border-color:color-mix(in srgb,var(--done) 40%,transparent)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stamp{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;min-width:70px}
+main{flex:1;min-height:0;width:100%;max-width:1080px;margin:0 auto;padding:36px 28px 24px;display:flex;flex-direction:column}
+#m{flex:1;min-height:0;display:flex;flex-direction:column}
+.hero{position:relative;z-index:3;display:flex;align-items:flex-end;gap:40px;margin-bottom:28px}
+.hero h2{font-size:28px;letter-spacing:-.03em;margin:0;font-weight:650}
+.kpi{display:flex;gap:28px}.kpi div{display:flex;flex-direction:column}.kpi b{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.kpi span{color:var(--sub);font-size:12px}
+.st{flex:none;width:16px;height:16px;display:inline-block}
+.st.open{border:2px solid var(--accent);border-radius:50%}
+.st.blocked{border:2px solid var(--warn);border-radius:50%;position:relative}
+.st.blocked:after{content:"";position:absolute;left:2px;right:2px;top:5px;height:2px;background:var(--warn)}
+.st.done{border-radius:50%;background:var(--done);position:relative}
+.st.done:after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid var(--surface);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.num{color:var(--faint);font-variant-numeric:tabular-nums;font-size:13px}
+.title{overflow-wrap:anywhere}.title.closed{color:var(--sub)}
+.blk{font-size:11px;color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:999px;padding:1px 7px}.detail h3~.blk{margin-left:6px}
+.enter{animation:fade .22s ease both}@keyframes fade{from{opacity:0}}
+.ghost{position:absolute;margin:0;z-index:2;animation:out .22s ease forwards}@keyframes out{to{opacity:0}}
+.split{flex:1;min-height:0;position:relative;display:grid;grid-template-columns:320px 1fr;grid-template-rows:minmax(0,1fr);gap:28px}
+.split>div:first-child{display:flex;flex-direction:column;min-height:0}
+.list{flex:1;min-height:0;overflow:auto;position:relative;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r);padding:6px}
+.list .hl{position:absolute;left:6px;right:6px;border-radius:10px;background:var(--hair);transition:top .22s var(--ease),height .22s var(--ease)}
+.li{position:relative;z-index:1;display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 12px;border-radius:10px;width:100%;text-align:left}
+.li .st{margin-top:2px}
+.li:focus-visible,.gh:focus-visible{outline-offset:-2px}
+.li .title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.li small{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--faint);font-size:12px;margin-top:2px}.pg{width:72px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--faint) 30%,transparent);overflow:hidden}.pg i{display:block;height:100%;background:var(--done)}
+.left{font-size:12px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}.left.none{color:var(--done)}
+.detail{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r);padding:28px;max-height:100%;overflow:auto}
+.detail h3{margin:0 0 6px;font-size:22px;letter-spacing:-.02em;font-weight:650}
+.ring{width:64px;height:64px}.ring circle{fill:none;stroke-width:5}.ring .bg{stroke:var(--hair)}.ring .fg{stroke:var(--ink);stroke-linecap:round;transition:stroke-dashoffset .4s var(--ease);transform:rotate(-90deg);transform-origin:center}
+.head{display:flex;align-items:center;gap:8px}
+.tree{margin-top:22px}.node{display:grid;grid-template-columns:18px 50px minmax(0,1fr) 14px;column-gap:8px;align-items:start;padding:7px 8px;margin:0 -8px}
+.node .st{margin-top:3px}.node .meta{grid-column:3;display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.node .meta .chip{max-width:100%;overflow-wrap:anywhere}
+.fold{width:calc(100% + 16px);text-align:left;color:var(--sub);border-radius:8px}.fold span{grid-column:2/-1}.fold:hover{background:var(--hair)}
+.empty{color:var(--sub);padding:60px 0;text-align:center}
+
+.badge{font-size:11px;border-radius:999px;padding:2px 8px;white-space:nowrap;border:1px solid var(--hair);color:var(--sub)}
+.badge.todo{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:color-mix(in srgb,var(--warn) 8%,transparent)}
+.li .r{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.chip{font-size:12px;padding:2px 9px;border-radius:6px;background:var(--hair);color:var(--sub)}
+.fieldbox{margin-top:18px;border:1px solid var(--hair);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.fieldbox .k{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em}
+.fieldbox code{font:13px ui-monospace,SFMono-Regular,Consolas,monospace}
+.open-gl{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:7px 12px;border-radius:999px;background:var(--ink);color:var(--surface);text-decoration:none}
+a.node,button.node[data-n]{color:inherit;text-decoration:none;border-radius:8px;transition:background .2s}button.node[data-n]{width:calc(100% + 16px);text-align:left}
+.node[data-n]:hover{background:var(--hair)}.node .go{color:var(--faint)}.node[data-n]:hover .go{color:var(--accent)}
+.view-it{margin-left:auto;font-size:13px;padding:7px 12px;border:1px solid var(--hair);border-radius:999px;background:var(--surface)}.view-it+.open-gl{margin-left:0}
+.find{position:relative;flex:0 1 340px;margin-left:8px}
+.find input{width:100%;font:inherit;font-size:13px;color:inherit;padding:7px 14px;border:1px solid var(--hair);border-radius:999px;background:var(--surface)}
+.results{position:absolute;top:calc(100% + 6px);left:0;width:min(560px,80vw);max-height:60vh;overflow:auto;background:var(--surface);border:1px solid var(--hair);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:6px}
+.res{display:grid;grid-template-columns:16px auto minmax(0,1fr);gap:8px;align-items:start;padding:7px 8px;border-radius:8px;cursor:pointer}.res .st{margin-top:2px}
+.res[aria-selected=true]{background:var(--hair)}.res small{grid-column:3;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+.results .none{color:var(--sub);padding:10px 8px;font-size:13px}
+mark{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;border-radius:3px}
+.iv-top{display:flex;align-items:center;gap:8px;margin-bottom:20px}
+.back{font-size:13px;padding:7px 12px;border:1px solid var(--hair);border-radius:999px;background:var(--surface)}
+.wait{color:var(--sub);margin-top:22px}.bad{color:var(--warn);margin-top:22px;overflow-wrap:anywhere}
+.md{margin-top:18px;line-height:1.6;overflow-wrap:anywhere}.md.plain{white-space:pre-wrap}.md.none{color:var(--sub)}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{font-size:15px;margin:18px 0 6px;letter-spacing:0;font-weight:650}.md h1{font-size:19px}.md h2{font-size:17px}
+.md a{color:var(--accent)}.md table{border-collapse:collapse;display:block;overflow:auto;max-width:100%}.md th,.md td{border:1px solid var(--hair);padding:5px 9px;text-align:left}
+.md pre{background:var(--hair);padding:10px 12px;border-radius:8px;overflow:auto;white-space:pre}.md code{font:13px ui-monospace,SFMono-Regular,Consolas,monospace}.md :not(pre)>code{background:var(--hair);padding:1px 5px;border-radius:5px}
+.md blockquote{margin:0;padding-left:12px;border-left:3px solid var(--hair);color:var(--sub)}.md li:has(>input[type=checkbox]){list-style:none}
+.cmts{margin-top:28px;border-top:1px solid var(--hair);padding-top:18px}.cmts>.k{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em}
+.cmt{margin-top:18px}.who{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--faint)}.who b{color:var(--sub);font-weight:600}.cmt .md{margin-top:4px}
+.int{font-size:11px;color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:999px;padding:0 7px}
+
+.badge.val{color:var(--done);border-color:color-mix(in srgb,var(--done) 35%,transparent);background:color-mix(in srgb,var(--done) 8%,transparent)}
+.banner{margin:0 0 22px;padding:12px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);background:color-mix(in srgb,var(--warn) 8%,transparent);color:var(--warn)}
+.stale{font-size:12px;color:var(--warn);margin-top:14px}
+.tabs{flex:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--hair);border-radius:999px;background:var(--surface);font-size:13px;color:var(--sub)}
+.tab:hover{box-shadow:0 2px 10px rgba(0,0,0,.06)}.tab.on{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 55%,transparent)}
+.tab .n{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}.tab .n.none{color:var(--done)}
+.rels{margin-top:18px;border:1px solid var(--hair);border-radius:12px;padding:10px 8px;display:flex;flex-direction:column;gap:10px}
+.rels .k{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;padding:0 6px 2px}
+.rel,.more{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:5px 6px;border-radius:8px}
+.rel .title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rel .src,.rel .in{flex:none;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+button.rel:hover,.more:hover{background:var(--hair)}.more{color:var(--sub);font-size:13px}
+.hit{background:color-mix(in srgb,var(--accent) 16%,transparent)!important;border-radius:8px}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}.dot.reading{background:var(--accent)}.dot.failed{background:var(--warn)}
+.bks{font-size:11px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:999px;padding:1px 7px}
+.li.sub{padding-top:7px;padding-bottom:7px}.li.sub .title{font-size:13px}
+.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 14px;font-size:13px;color:var(--faint)}
+.crumb button{display:inline-flex;gap:4px;max-width:18em;color:var(--accent);border-radius:6px;padding:2px 6px}.crumb button span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crumb button:hover{background:var(--hair)}.crumb b{color:var(--ink);font-weight:600}
+.zrow{display:flex;align-items:flex-start;gap:4px;margin:0 -8px}.zrow>.node[data-n]{flex:1;min-width:0;margin:0;width:auto}
+.zchip{flex:none;margin-top:7px;font-size:11px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;padding:0 7px;white-space:nowrap}.zchip:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.rels.own{margin-top:12px}
+.lhead{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--hair);border-radius:999px;background:var(--surface)}
+.seg button{padding:3px 10px;border-radius:999px;font-size:13px;color:var(--sub);white-space:nowrap}.seg button:hover{background:var(--hair)}
+.seg button b{margin-left:1px;font-weight:500;font-variant-numeric:tabular-nums}
+.seg button[aria-checked=true],.kpi .pop button[aria-checked=true]{background:var(--ink);color:var(--surface)}
+.order{flex-basis:100%;font-size:12px;color:var(--sub)}
+.kpi button{text-align:left;display:flex;flex-direction:column;border-radius:10px;padding:2px 8px;margin:-2px -8px}.kpi button:hover{background:var(--hair)}
+.kpi button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}.kpi .pg{width:64px;margin-top:4px}.kpi b span{font-size:inherit;color:inherit}
+.kpi .sep{border-left:1px solid var(--hair)}.kpi .vers{flex-direction:row;gap:28px}.kpi .vmenu{position:relative}
+.pop{position:absolute;top:calc(100% + 8px);left:-8px;z-index:9;min-width:240px;max-height:60vh;overflow:auto;gap:2px;padding:6px;background:var(--surface);border:1px solid var(--hair);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+.kpi .pop button{display:grid;grid-template-columns:minmax(64px,auto) 64px auto;gap:10px;align-items:center;margin:0;padding:6px 8px;border-radius:8px}
+.kpi .pop span{font-size:13px;color:var(--ink)}.kpi .pop .c{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;text-align:right}.kpi .pop .pg{margin-top:0}
+.kpi .pop button[aria-checked=true] span{color:inherit}
+.fold-all{padding:3px 10px;border:1px solid var(--hair);border-radius:999px;background:var(--surface);font-size:12px;color:var(--sub)}.fold-all:hover{background:var(--hair)}
+.gh{position:sticky;top:-6px;z-index:2;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;padding:9px 12px 7px;margin-top:4px;background:var(--surface);border-bottom:1px solid var(--hair);font-size:12px}
+.gh:first-child{margin-top:0}.gh.sub{padding-left:26px}.gh:hover{background:color-mix(in srgb,var(--hair) 60%,var(--surface))}.gh.all:hover{background:var(--surface)}
+.gh .v{font-weight:650;font-size:13px;overflow-wrap:anywhere}.gh .c{color:var(--faint);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center}
+.gh .tw{color:var(--faint)}.gh[aria-expanded=false] .tw{display:inline-block;transform:rotate(-90deg)}
+.gh.none .v{color:var(--sub);font-weight:500}.gh.all .v{color:var(--done)}
+.dup{font-size:11px;color:var(--warn)}.empty.none-here{padding:10px 0}
+@media (forced-colors:active){
+:focus-visible{outline-color:Highlight}
+.seg button[aria-checked=true],.tab.on{forced-color-adjust:none;background:Highlight;color:HighlightText}.seg button[aria-checked=true]{border:1px solid CanvasText;padding:2px 9px}.tab.on{border-color:Highlight}.tab.on .n{color:HighlightText}.tab.on .dot{background:HighlightText}
+.switch.on i{background:Highlight}.switch i{outline:1px solid;outline-offset:-1px}.switch i:after{background:CanvasText}.switch.on i:after{background:HighlightText}
+.list .hl{outline:2px solid Highlight;outline-offset:-6px}.res[aria-selected=true]{outline:2px solid Highlight;outline-offset:-2px}.hit:not(:focus-visible){outline:2px solid Highlight;outline-offset:2px}mark{background:Mark;color:MarkText}
+.st.blocked:after{border-top:2px solid}.pg{outline:1px solid;outline-offset:-1px}.pg i{background:CanvasText}
+.dot.reading{border:1px solid}.tab.on .dot.reading{background:none}.dot.failed{background:CanvasText}
+.kpi button[aria-pressed=true],.kpi .pop button[aria-checked=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;box-shadow:none;border:1px solid CanvasText;padding:1px 7px}.kpi .pop button[aria-checked=true]{padding:5px 7px}
+.kpi button[aria-pressed=true] span{color:HighlightText}.kpi button[aria-pressed=true] .pg i,.kpi .pop button[aria-checked=true] .pg i{background:HighlightText}
+.gh{border-bottom:1px solid CanvasText}
+}
+
+:root[data-theme=light]{color-scheme:light;--bg:#fafafa;--surface:#fff;--ink:#111;--sub:#6b6b6b;--faint:#a3a3a3;--hair:#ececec;--accent:#4f46e5;--done:#16a34a;--warn:#ea580c}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b0b0c;--surface:#141416;--ink:#f2f2f3;--sub:#9a9aa1;--faint:#5c5c63;--hair:#232327;--accent:#818cf8;--done:#4ade80;--warn:#fb923c}
+.stamp,.logo{white-space:nowrap}
+.gear{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--hair);border-radius:999px;background:var(--surface);font-size:13px;white-space:nowrap}
+.gear:hover{box-shadow:0 2px 10px rgba(0,0,0,.06)}.gear[aria-expanded=true]{border-color:var(--ink)}
+.p-btn{padding:7px 14px;border:1px solid var(--hair);border-radius:999px;background:var(--surface);font-size:13px;white-space:nowrap}.p-btn:hover{background:var(--hair)}
+.p-btn.main{background:var(--ink);color:var(--surface);border-color:var(--ink)}.p-btn.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}.p-btn:disabled{opacity:.5;cursor:default}
+.p-in{width:100%;font:13px ui-monospace,Consolas,monospace;color:inherit;padding:8px 12px;border:1px solid var(--hair);border-radius:10px;background:var(--bg)}.p-in.bad{margin:0;border-color:var(--warn);color:inherit}
+.p-err{color:var(--warn);font-size:13px;overflow-wrap:anywhere}.p-sub{color:var(--sub);font-size:13px}.p-path{font:12px ui-monospace,Consolas,monospace;color:var(--sub);overflow-wrap:anywhere}
+.p-lab{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}.p-note{font-size:13px;border:1px solid var(--hair);border-radius:10px;padding:10px 12px;color:var(--sub);overflow-wrap:anywhere}.p-note label{display:flex;gap:8px;margin-top:6px;color:var(--ink)}
+button.switch{padding:0;color:var(--ink)}
+.p-form{display:grid;gap:10px}.p-repo{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--hair)}.p-repo:first-child{border-top:0}.p-repo .w{flex:1;min-width:0}.p-repo b{font-weight:600}.p-repo .s{font-size:12px;color:var(--accent)}.p-repo .s.failed{color:var(--warn)}
+.p-ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:13px}
+
+/* A */
+.a-main{flex:1;min-height:0;overflow:auto;width:100%}.a-in{max-width:860px;margin:0 auto;padding:36px 28px 90px}
+.a-in h2{font-size:28px;letter-spacing:-.03em;margin:18px 0 8px;font-weight:650}
+.a-sec{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;padding:28px 0;border-top:1px solid var(--hair)}.a-sec h3{margin:0 0 4px;font-size:15px}
+.a-now{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 14px}.a-row{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:12px}
+.a-add{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:10px;align-items:end;margin-bottom:8px}.a-list{margin-top:10px;border:1px solid var(--hair);border-radius:var(--r);background:var(--surface);padding:2px 16px}
+
+/* B */
+.b-panel{position:fixed;top:0;right:0;bottom:0;width:400px;max-width:100vw;z-index:20;background:var(--surface);border-left:1px solid var(--hair);box-shadow:-10px 0 40px rgba(0,0,0,.14);display:flex;flex-direction:column}
+.b-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--hair)}.b-head h2{margin:0;font-size:17px}
+.b-body{flex:1;overflow:auto;padding:4px 20px 90px}.b-sec{padding:18px 0;border-bottom:1px solid var(--hair)}.b-sec:last-child{border:0}.b-sec h3{margin:0;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}.b-sec h3+*{margin-top:12px}
+body.b-open main,body.b-open .top{width:calc(100vw - 400px);margin-left:0;margin-right:0}body.b-open main{max-width:none}
+
+/* C */
+.c-stamp{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);padding:7px 10px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}.c-stamp:hover,.c-stamp[aria-expanded=true]{background:var(--hair)}
+.c-pop{position:fixed;z-index:30;width:384px;max-width:calc(100vw - 24px);background:var(--surface);border:1px solid var(--hair);border-radius:14px;box-shadow:0 10px 36px rgba(0,0,0,.18);padding:16px;display:grid;gap:12px}.c-pop h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.c-dots{margin-left:-6px;padding:6px 8px;border-radius:999px;color:var(--sub);font-size:13px}.c-dots:hover,.c-dots[aria-expanded=true]{background:var(--hair)}.c-strip{align-self:center;font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+
+/* not part of any design */
+.proto{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:8px;background:#ffe14d;color:#111;border-radius:12px;padding:7px 12px;font:13px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.35);white-space:nowrap}
+.proto button,.proto select{font:inherit;color:#111;background:#fff;border:1px solid #0003;border-radius:7px;padding:3px 9px}
+</style></head><body>
+<div class="top"><div class="in">
+ <span class="logo">gltree</span>
+ <div class="find"><input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Waiting for the full read…" aria-label="Search items by number or title" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div class="results" id="hits" role="listbox" aria-label="Items found" hidden></div></div>
+ <span class="grow"></span>
+ <span class="switch" id="sd" role="switch" aria-checked="false" tabindex="0"><i></i>Show done items</span>
+ <button class="refresh" id="rf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span>Refresh</span></button>
+ <span class="stamp" id="at"></span>
+</div></div>
+<main><nav class="tabs" id="tabs" aria-label="Repos" hidden></nav><p class="banner" id="err" hidden></p><div id="m"><div class="empty">Reading…</div></div></main>
+<script>
+
+const params = new URLSearchParams(location.search);
+const VARIANT = ['A', 'B', 'C'].includes(params.get('variant')) ? params.get('variant') : 'A';
+const SCENES = { two: '2 repos', twelve: '12 repos', none: 'No repo yet', failed: 'A read failed', snapshot: '--snapshot' };
+const SCENE = SCENES[params.get('scene')] ? params.get('scene') : 'two';
+const CLONE = 'D:\\work\\notes-app';
+const repo = (name, path, open, error) => ({ name, path, open, error, state: error ? 'failed' : 'ready', at: Date.now() - 18 * 60000 });
+const TWO = () => [repo('storefront', 'D:\\work\\storefront', 23), repo('design-kit', 'C:\\Users\\me\\code\\design-kit', 7)];
+const S = {
+  on: true, every: 60, theme: 'system', open: false, pop: null, confirm: null, adding: false, alsoClone: true,
+  add: { path: '', name: '', busy: false, error: '' }, cloneAt: Date.now() - 18 * 60000,
+  repos: { two: TWO, none: () => [], snapshot: () => [],
+    failed: () => [repo('storefront', 'D:\\work\\storefront', 23), repo('old-site', 'D:\\archive\\old-site', null, 'the clone D:\\archive\\old-site is gone')],
+    twelve: () => TWO().concat(['billing', 'mobile-app', 'docs-site', 'search-service', 'auth-gateway', 'data-pipeline', 'admin-console', 'release-tools', 'localisation-and-translation-workbench'].map((n, i) => repo(n, 'D:\\work\\' + n, i * 9 % 41)),
+      [repo('customer-portal', 'C:\\Users\\me\\Documents\\Projects\\2026\\client-work\\frontend\\applications\\customer-portal-and-self-service-console', 112)]),
+  }[SCENE](),
+};
+const treeOf = seed => {
+  const words = ['Search finds an item by its number', 'Export keeps the column order', 'The menu closes on Escape', 'A slow answer never replaces a newer one', 'Dates follow the reader\'s locale', 'Sign-in survives a restart', 'The list says why it is empty', 'Keyboard focus stays on the row'];
+  let n = 10 + seed;
+  const node = (title, closed, children) => {
+    const all = children.flatMap(c => [c].concat(c.under));
+    return { number: ++n, title, state: closed ? 'closed' : 'open', children, under: all, total: all.length, closed: all.filter(c => c.state === 'closed').length,
+      labels: closed ? [] : ['feature'], extra: {}, url: null, blocked_by_open: [], blocks: [], from: null, related: [], closed_at: closed ? '2026-12-1' + n % 9 + 'T09:00:00Z' : null };
+  };
+  return { version: 5, roots: words.map((w, i) => node(w, i > 5, i % 2 ? [] : words.slice(0, 3 + i % 4).map((x, k) => node(x, i > 5 || k < i % 3 + 1, [])))) };
+};
+const TREES = {};
+const wait = ms => new Promise(done => setTimeout(done, ms));
+window.fetch = async (path, { method = 'GET' } = {}) => {
+  const url = new URL(path, 'http://stub.example'), name = url.searchParams.get('repo');
+  const at = S.repos.find(r => r.name === name);
+  const answer = value => ({ ok: true, status: 200, json: async () => value });
+  await wait(url.pathname === '/api/refresh' ? 900 : 60);
+  if (url.pathname === '/api/repos') return answer({ version: 6, repos: S.repos.map(r => ({ name: r.name, state: r.state, error: r.error || null, read_at: null, families: 8, open: r.state === 'ready' ? r.open : null })) });
+  const seed = name ? name.length : 3, tree = TREES[seed] ||= treeOf(seed);
+  if (url.pathname.startsWith('/api/tree/')) return answer({ roots: tree.roots.filter(r => r.number === +url.pathname.split('/').pop()) });
+  if (url.pathname.startsWith('/api/item/')) return { ok: false, status: 502, json: async () => ({ error: 'the prototype has no issue text' }) };
+  if (url.pathname === '/api/refresh' && !(at && at.error)) at ? at.at = Date.now() : S.cloneAt = Date.now();
+  if (at && at.error) return answer({ version: 6, repo: name, state: 'failed', error: at.error, read_at: null, badges: [], versions: null, tree: null });
+  if (at && at.state === 'reading') return answer({ version: 6, repo: name, state: 'reading', error: null, read_at: null, badges: [], versions: null, tree: null });
+  return answer({ version: 6, repo: name, state: 'ready', error: null, read_at: new Date(at ? at.at : S.cloneAt).toISOString(), badges: [], versions: null, tree });
+};
+
+const NO_VERSION = 'none';
+const RELEASED = 'released';
+
+const foldedAtFirst = () => new Set([NO_VERSION, RELEASED]);
+
+const droppedOnSwitch = () => ({
+  data: null,
+  version: null,
+  versionMenu: false,
+  selectedGroup: null,
+  folded: foldedAtFirst(),
+  unfolded: new Set(),
+  moreRelations: new Set(),
+  aim: null,
+  index: { tree: null, byNumber: null, entries: [] },
+  foldsOf: null,
+  selected: null,
+  last: { root: null, note: null },
+  shownDetail: null,
+  listedRows: null,
+  walks: {},
+  view: null,
+  results: [],
+  resultAt: -1,
+  zoom: null,
+  fallback: null,
+});
+
+const page = {
+  repos: [],
+  repo: null,
+  generation: 0,
+  tabTimer: 0,
+  axes: { state: 'todo', kind: 'all' },
+  showDone: false,
+  treeRequest: 0,
+  flashTimer: 0,
+  itemRequest: 0,
+  ...droppedOnSwitch(),
+};
+
+const groupKey = group => group.value === null ? NO_VERSION : 'v:' + group.value;
+
+const isFolded = group =>
+  page.folded.has(groupKey(group)) || group.released && page.folded.has(RELEASED);
+
+const keptRoot = number => page.data.tree.roots.find(root => root.number === number);
+
+function insideZoom(target) {
+  const path = page.last.root && pathTo(page.last.root, page.zoom.item);
+  return !!(path && pathTo(path[path.length - 1], target));
+}
+
+function listRepos(names) {
+  page.repos = names;
+}
+
+function switchRepo(name) {
+  page.generation++;
+  page.treeRequest++;
+  page.itemRequest++;
+  Object.assign(page, droppedOnSwitch(), { repo: name });
+}
+
+function keepRead(value) {
+  page.data = value;
+  page.walks = {};
+}
+
+function chooseRoot(number, group) {
+  const earlier = { family: page.selected, zoom: page.zoom, view: closeIssue() };
+  page.aim = null;
+  page.zoom = null;
+  page.selectedGroup = group;
+  page.selected = number;
+  return earlier;
+}
+
+function goToItem(target, family) {
+  closeIssue();
+  const earlier = { family: page.selected, zoom: page.zoom, aim: page.aim };
+  if (family !== page.selected) {
+    const root = keptRoot(family);
+    if (!root) return null;
+    page.axes.state = isFinished(root) ? 'done' : 'todo';
+    if (!matchesKind(root, page.axes.kind)) page.axes.kind = 'all';
+    page.selected = family;
+    revealRoot(family);
+  } else if (page.zoom && !insideZoom(target)) {
+    page.zoom = null;
+  }
+  const drawnItem = page.zoom && page.zoom.root === family ? page.zoom.item : family;
+  page.aim = { number: target, family, heading: target === drawnItem, since: Date.now() };
+  return earlier;
+}
+
+function goToResult(target, family) {
+  const zoom = page.zoom;
+  page.zoom = null;
+  keepResults([]);
+  const earlier = goToItem(target, family);
+  return earlier && { ...earlier, zoom };
+}
+
+function zoomOn(family, item, group = page.selectedGroup) {
+  closeIssue();
+  const earlier = { family: page.selected };
+  page.aim = null;
+  page.selectedGroup = group;
+  if (family !== page.selected && !keptRoot(family)) return null;
+  page.selected = family;
+  page.zoom = item === family ? null : { root: family, item };
+  return earlier;
+}
+
+function clearZoom() {
+  page.zoom = null;
+}
+
+function enterFamily() {
+  page.treeRequest++;
+  if (page.selected !== page.foldsOf) {
+    page.unfolded.clear();
+    page.moreRelations.clear();
+    page.foldsOf = page.selected;
+  }
+  if (page.view && page.view.family !== page.selected) closeIssue();
+}
+
+function selectFamily(number) {
+  page.selected = number;
+}
+
+function unfoldParent(number) {
+  page.unfolded.add(number);
+}
+
+function unfoldRelations(kind) {
+  page.moreRelations.add(kind);
+}
+
+function flipShowDone() {
+  page.showDone = !page.showDone;
+}
+
+function markAimDrawn(timer) {
+  page.aim.timer = timer;
+  page.aim.done = true;
+}
+
+function viewIssue(number, from, top, path) {
+  page.view = {
+    number,
+    family: page.selected,
+    top,
+    from,
+    node: path[path.length - 1],
+    above: path.slice(0, -1).map(node => node.number),
+    got: null,
+    error: null,
+  };
+  return ++page.itemRequest;
+}
+
+function keepIssue(item) {
+  page.view.got = item;
+}
+
+function keepIssueError(message) {
+  page.view.error = message;
+}
+
+function closeIssue() {
+  if (!page.view) return null;
+  const view = page.view;
+  page.view = null;
+  page.itemRequest++;
+  page.shownDetail = null;
+  return view;
+}
+
+function setAxis(axis, value) {
+  page.axes[axis] = value;
+}
+
+function narrowTo(key) {
+  page.version = key;
+}
+
+function narrowFromMenu(key) {
+  page.versionMenu = false;
+  page.version = key;
+}
+
+function openVersionMenu(open) {
+  page.versionMenu = open;
+}
+
+function revealRoot(number) {
+  const groups = page.data.versions;
+  if (!groups) return;
+  const holding = groups.filter(group => group.roots.includes(number));
+  if (page.version !== null && !holding.some(group => groupKey(group) === page.version)) {
+    page.version = null;
+  }
+  if (page.version !== null || !holding.length || holding.some(group => !isFolded(group))) return;
+  page.folded.delete(groupKey(holding[0]));
+  if (holding[0].released) page.folded.delete(RELEASED);
+}
+
+function flipFold(key) {
+  if (!page.folded.delete(key)) page.folded.add(key);
+}
+
+function foldGroups(keys, fold) {
+  keys.forEach(key => fold ? page.folded.add(key) : page.folded.delete(key));
+}
+
+function keepIndex(index) {
+  page.index = index;
+}
+
+function keepListedRows(html) {
+  page.listedRows = html;
+}
+
+function keepLast(root, note) {
+  page.last = { root, note };
+}
+
+function keepShownDetail(html) {
+  page.shownDetail = html;
+}
+
+function takeTreeTicket() {
+  return ++page.treeRequest;
+}
+
+function keepWalk(number, root) {
+  page.walks[number] = { root, at: Date.now() };
+}
+
+function keepResults(results) {
+  page.results = results;
+  page.resultAt = -1;
+}
+
+function pointAtResult(k) {
+  page.resultAt = k;
+}
+
+function keepFallback(container, spot) {
+  page.fallback = { container, spot };
+}
+
+function dropFallback() {
+  page.fallback = null;
+}
+
+function keepTabTimer(timer) {
+  page.tabTimer = timer;
+}
+
+function keepFlashTimer(timer) {
+  page.flashTimer = timer;
+}
+
+const query = selector => document.querySelector(selector);
+
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ESCAPES[c]);
+
+function safeUrl(url, base) {
+  if (typeof url !== 'string') return null;
+  try {
+    const parsed = new URL(url, base || undefined);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+const asText = value => typeof value === 'string' ? value : JSON.stringify(value);
+
+const reducedMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const formatClock = t =>
+  new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+const formatDay = t =>
+  new Date(t).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+
+function formatWhen(t) {
+  const date = new Date(t);
+  if (isNaN(date)) return String(t);
+  return date.toLocaleString([], {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+}
+
+async function callApi(method, path) {
+  const response = await fetch(path, { method });
+  let value = null;
+  try {
+    value = await response.json();
+  } catch (e) {}
+  if (!response.ok) {
+    throw new Error(
+      value && typeof value.error === 'string' ? value.error : 'HTTP ' + response.status);
+  }
+  return value;
+}
+
+const repoQuery = () => page.repo === null ? '' : '?repo=' + encodeURIComponent(page.repo);
+
+const isFinished = root => root.state === 'closed' && root.closed === root.total;
+
+const percentDone = node =>
+  node.total ? Math.round(node.closed / node.total * 100) : (node.state === 'closed' ? 100 : 0);
+
+const itemsLeft = node => node.total ? node.total - node.closed : node.state === 'open' ? 1 : 0;
+
+function flatten(node, depth = 0, out = []) {
+  out.push({ node, depth });
+  node.children.forEach(child => flatten(child, depth + 1, out));
+  return out;
+}
+
+function pathTo(node, target, path = []) {
+  path.push(node);
+  if (node.number === target || node.children.some(child => pathTo(child, target, path))) {
+    return path;
+  }
+  path.pop();
+  return null;
+}
+
+function itemIndex() {
+  const tree = page.data.tree;
+  if (page.index.tree !== tree) {
+    const byNumber = new Map(), entries = [];
+    const walk = (node, root, above) => {
+      if (!byNumber.has(node.number)) {
+        const entry = { node, root, above };
+        byNumber.set(node.number, entry);
+        entries.push(entry);
+      }
+      node.children.forEach(child => walk(child, root, above.concat(node.number)));
+    };
+    tree.roots.forEach(root => walk(root, root, []));
+    keepIndex({ tree, byNumber, entries });
+  }
+  return page.index.entries;
+}
+
+function locate(number) {
+  itemIndex();
+  return page.index.byNumber.get(number);
+}
+
+const closedClass = node => node.state === 'closed' ? 'closed' : '';
+
+const MARK_LABELS = { done: 'done', blocked: 'blocked', open: 'to do' };
+
+function stateMark(node) {
+  const kind = node.state === 'closed' ? 'done' : node.blocked_by_open.length ? 'blocked' : 'open';
+  return '<span class="st ' + kind + '" role="img" aria-label="' + MARK_LABELS[kind] + '"></span>';
+}
+
+const titleHtml = (node, before = '') =>
+  '<span class="title ' + closedClass(node) + '">' + before + escapeHtml(node.title) + '</span>';
+
+const numberList = numbers => numbers.map(n => '#' + escapeHtml(n)).join(', ');
+
+const numberPath = numbers => numbers.map(n => '#' + escapeHtml(n)).join(' › ');
+
+const blockedByChip = node => node.blocked_by_open.length
+  ? '<span class="blk">blocked by ' + numberList(node.blocked_by_open) + '</span>'
+  : '';
+
+const blocksChip = node => node.blocks && node.blocks.length
+  ? '<span class="bks">blocks ' + numberList(node.blocks) + '</span>'
+  : '';
+
+const labelChipsHtml = labels => labels.length
+  ? '<div class="chips">'
+    + labels.map(label => '<span class="chip">' + escapeHtml(label) + '</span>').join('')
+    + '</div>'
+  : '';
+
+const gitlabLinkHtml = href => href
+  ? '<a class="open-gl" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">'
+    + 'Open in GitLab ↗</a>'
+  : '';
+
+function badgesOf(root, listedIn = null) {
+  return page.data.badges.map(badge => {
+    const label = badge.version && listedIn !== null && root.labels.includes(badge.prefix + listedIn)
+      ? badge.prefix + listedIn
+      : root.labels.find(l => l.startsWith(badge.prefix));
+    if (label !== undefined) return { badge, value: label.slice(badge.prefix.length) };
+    if (root.state === 'closed' && badge.missing != null) return { badge, missing: true };
+    return null;
+  }).filter(Boolean);
+}
+
+const badgeChip = shown => shown.missing
+  ? '<span class="badge todo">' + escapeHtml(shown.badge.name) + ': '
+    + escapeHtml(shown.badge.missing) + '</span>'
+  : '<span class="badge val">' + escapeHtml(shown.badge.name) + ': '
+    + escapeHtml(shown.value) + '</span>';
+
+function crossfade(old, html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const fresh = template.content.firstElementChild;
+  fresh.classList.add('enter');
+  if (!old.firstChild || reducedMotion()) return old.replaceWith(fresh);
+  const place = {
+    top: old.offsetTop + 'px',
+    left: old.offsetLeft + 'px',
+    right: old.parentNode.clientWidth - old.offsetLeft - old.offsetWidth + 'px',
+    height: old.offsetHeight + 'px',
+    opacity: getComputedStyle(old).opacity,
+  };
+  const end = e => {
+    if (e.target === old && e.animationName === 'out') old.remove();
+  };
+  old.before(fresh);
+  old.removeAttribute('id');
+  old.classList.add('ghost');
+  old.inert = true;
+  Object.assign(old.style, place);
+  old.addEventListener('animationend', end);
+  old.addEventListener('animationcancel', end);
+}
+
+function fillRing() {
+  const ring = query('.ring .fg');
+  if (ring) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      ring.style.strokeDashoffset = ring.dataset.off;
+    }));
+  }
+}
+
+const FOCUS_KEYS = ['s', 'x', 'vg', 'vk', 'vm', 'n', 'u', 'j', 'g', 'z', 'p', 'ik'];
+
+const KEY_HOMES = { s: '#rows', x: '#rows', vg: '#rows', vk: '.hero', vm: '.hero' };
+
+function byKey(key, value, group) {
+  const within = query(KEY_HOMES[key] || '#det');
+  if (!within) return within;
+  const found = [...within.querySelectorAll('[data-' + key + ']')].filter(e => e.dataset[key] === value);
+  return found.find(e => e.dataset.sg === group) || found[0];
+}
+
+function focusTarget(target) {
+  if (!target) return false;
+  target.focus({ preventScroll: true });
+  if (document.activeElement !== target) {
+    target.tabIndex = -1;
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+    target.focus({ preventScroll: true });
+  }
+  const list = query('#lst');
+  if (list && target.parentNode === query('#rows')) scrollIntoList(list, target);
+  return document.activeElement === target;
+}
+
+const rowLink = child => child.matches('.zrow') ? child.firstElementChild : child;
+
+function spotOf(active) {
+  const key = FOCUS_KEYS.find(k => k in active.dataset);
+  const treeRow = active.closest('#det .tree>*');
+  return {
+    key,
+    value: key && active.dataset[key],
+    group: active.dataset.sg,
+    onGitlabLink: active.matches('.open-gl'),
+    onViewIssue: active.matches('.view-it'),
+    onHeading: active.matches('#det h3'),
+    id: active.id,
+    inList: !!active.closest('#lst'),
+    inHero: !!active.closest('.hero'),
+    family: page.selected,
+    position: treeRow ? [...treeRow.parentNode.children].indexOf(treeRow) : -1,
+  };
+}
+
+function counterpartOf(spot) {
+  if (spot.key) return byKey(spot.key, spot.value, spot.group);
+  if (spot.onGitlabLink) return query('#det .open-gl');
+  if (spot.onViewIssue) return query('#det .view-it');
+  if (spot.onHeading) return query('#det h3');
+  return spot.id ? document.getElementById(spot.id) : null;
+}
+
+function standIn(container, spot) {
+  if (!focusTarget(container)) return;
+  const marked = page.fallback?.container === container;
+  keepFallback(container, spot);
+  if (marked) return;
+  const done = new AbortController();
+  const drop = () => {
+    done.abort();
+    dropFallback();
+  };
+  container.addEventListener('blur', drop, { signal: done.signal });
+  container.addEventListener('pointerdown', drop, { signal: done.signal });
+}
+
+function holdFocus(root) {
+  const active = document.activeElement;
+  if (!active || !root.contains(active)) return () => {};
+  const spot = page.fallback?.container === active ? page.fallback.spot : spotOf(active);
+  return () => {
+    const counterpart = counterpartOf(spot);
+    if (counterpart) return focusTarget(counterpart);
+    if (spot.inHero && focusTarget(query('#vmenu'))) return;
+    if (spot.inList) {
+      const row = byKey('s', String(page.selected), page.selectedGroup);
+      return row ? focusTarget(row) : standIn(query('#lst'), { inList: true });
+    }
+    const tree = query('#det .tree');
+    if (page.selected === spot.family && spot.position >= 0 && tree && tree.children.length) {
+      return focusTarget(rowLink(tree.children[Math.min(spot.position, tree.children.length - 1)]));
+    }
+    standIn(query('#det'), spot);
+  };
+}
+
+const AXES = {
+  state: [['todo', 'To do'], ['done', 'Finished']],
+  kind: [['single', 'Single'], ['family', 'Family'], ['all', 'All']],
+};
+
+const AXIS_LABELS = { state: 'State', kind: 'Kind' };
+
+const axisOf = button => Object.keys(AXES).find(axis => axis in button.dataset);
+
+const matchesState = (root, state) => isFinished(root) === (state === 'done');
+
+const matchesKind = (root, kind) => kind === 'all' || !root.children.length === (kind === 'single');
+
+function closedTime(root) {
+  const t = Date.parse(root.closed_at);
+  return isNaN(t) ? null : t;
+}
+
+const newest = (a, b) => b.number - a.number;
+
+const NEWEST_FIRST = {
+  compare: newest,
+  words: () => 'Newest first',
+};
+
+const MOST_DONE_FIRST = {
+  compare: (a, b) => percentDone(b) - percentDone(a) || newest(a, b),
+  words: () => 'Most done first, then newest',
+};
+
+const RECENTLY_CLOSED_FIRST = {
+  compare: (a, b) => (closedTime(b) ?? 0) - (closedTime(a) ?? 0) || newest(a, b),
+  words: undated => 'Most recently closed first'
+    + (undated ? '; ' + undated + ' with no closing date recorded last' : ''),
+};
+
+const ORDERS = {
+  todo: { single: NEWEST_FIRST, family: MOST_DONE_FIRST, all: NEWEST_FIRST },
+  done: { single: RECENTLY_CLOSED_FIRST, family: RECENTLY_CLOSED_FIRST, all: RECENTLY_CLOSED_FIRST },
+};
+
+const COUNTED = {
+  state: matchesState,
+  kind: (root, value) => matchesState(root, page.axes.state) && matchesKind(root, value),
+};
+
+const groupName = group => group.value === null ? 'No version' : group.value;
+
+const groupBar = group => progressBar({ closed: group.done, total: group.roots.length });
+
+const inGroup = key => key === undefined ? '' : '" data-sg="' + escapeHtml(key);
+
+function foldKeys() {
+  const groups = page.data.versions;
+  return groups.map(groupKey).concat(groups.some(group => group.released) ? [RELEASED] : []);
+}
+
+function pickRoots() {
+  const every = page.data.tree.roots, groups = page.data.versions;
+  const { state, kind } = page.axes;
+  const byNumber = new Map(every.map(root => [root.number, root]));
+  const inView = roots => roots
+    .filter(root => root && matchesState(root, state) && matchesKind(root, kind))
+    .sort(ORDERS[state][kind].compare);
+  const narrowed = groups && groups.find(group => !group.released && groupKey(group) === page.version);
+  if (!narrowed) narrowTo(null);
+  const sections = !groups ? [{ roots: inView(every.slice()) }]
+    : (narrowed ? [narrowed] : groups)
+      .map(group => ({ group, roots: inView(group.roots.map(n => byNumber.get(n))) }));
+  const listed = [...new Set(sections.flatMap(section => section.roots))];
+  if (!listed.find(root => root.number === page.selected)) {
+    const shown = sections.find(section => section.roots.length && !(groups && !narrowed && isFolded(section.group)));
+    selectFamily(shown ? shown.roots[0].number : listed.length ? listed[0].number : null);
+  }
+  return { every, roots: listed, html: sectionsHtml(sections, groups, narrowed) };
+}
+
+const versionNumberHtml = (group, count, label, bar) => '<button data-vk="'
+  + escapeHtml(groupKey(group)) + '" aria-pressed="' + (groupKey(group) === page.version) + '"><b>'
+  + count + '</b><span>' + escapeHtml(label) + '</span>' + bar + '</button>';
+
+const rolled = count => '<span data-roll="' + count + '">' + count + '</span>';
+
+const versionButtonHtml = group => group.value === null
+  ? versionNumberHtml(group, rolled(group.roots.length), 'no version', '')
+  : versionNumberHtml(group, rolled(group.done) + '/' + rolled(group.roots.length), group.value,
+    groupBar(group));
+
+const menuItemHtml = group => '<button role="menuitemradio" tabindex="-1" data-vm="'
+  + escapeHtml(groupKey(group)) + '" aria-checked="' + (groupKey(group) === page.version)
+  + '"><span class="v">' + escapeHtml(groupName(group)) + '</span>'
+  + (group.value === null
+    ? '<span></span><span class="c">' + groupCountHtml(group, group.roots.length)
+    : groupBar(group) + '<span class="c">' + group.done + '/' + group.roots.length)
+  + '</span></button>';
+
+function versionsHtml(groups) {
+  const listed = groups.filter(group => !group.released);
+  const planned = listed.filter(group => group.value !== null);
+  const next = planned.slice(0, 2);
+  const chosen = listed.find(group => groupKey(group) === page.version);
+  const open = page.versionMenu;
+  return next.concat(chosen && !next.includes(chosen) ? [chosen] : []).map(versionButtonHtml).join('')
+    + '<div class="vmenu"><button id="vmenu" aria-haspopup="menu" aria-expanded="' + open + '"'
+    + (open ? ' aria-controls="vpop"' : '') + '><b>' + planned.length
+    + ' <span aria-hidden="true">▾</span></b><span>all versions</span></button>'
+    + (open ? '<div class="pop" id="vpop" role="menu" aria-label="Versions">'
+      + listed.map(menuItemHtml).join('') + '</div>' : '')
+    + '</div>' + (page.version === null ? ''
+      : '<button id="vall"><b aria-hidden="true">×</b><span>show all</span></button>');
+}
+
+function updateHero() {
+  const versions = query('.hero .vers');
+  if (!versions) return;
+  const restoreFocus = holdFocus(versions);
+  versions.innerHTML = versionsHtml(page.data.versions);
+  restoreFocus();
+}
+
+function chooseVersion(key) {
+  narrowTo(page.version === key ? null : key);
+  redrawList();
+}
+
+function showAllVersions() {
+  const was = page.version, back = document.activeElement === query('#vall');
+  narrowTo(null);
+  redrawList();
+  if (back) focusTarget(byKey('vk', was));
+}
+
+function toggleVersionMenu() {
+  openVersionMenu(!page.versionMenu);
+  updateHero();
+  if (page.versionMenu) focusTarget(query('#vpop [data-vm]'));
+}
+
+function chooseFromMenu(key) {
+  narrowFromMenu(key);
+  redrawList();
+}
+
+function closeVersionMenu() {
+  if (!page.versionMenu) return;
+  openVersionMenu(false);
+  updateHero();
+}
+
+function leaveVersionMenu() {
+  const menu = query('.hero .vmenu');
+  if (!menu || !menu.contains(document.activeElement)) closeVersionMenu();
+}
+
+const MENU_STEPS = { ArrowDown: 1, ArrowUp: -1 };
+
+function onVersionMenuKey(e) {
+  const onButton = e.target.id === 'vmenu', item = e.target.closest('#vpop [data-vm]');
+  if (onButton && MENU_STEPS[e.key]) {
+    e.preventDefault();
+    openVersionMenu(true);
+    updateHero();
+    const items = document.querySelectorAll('#vpop [data-vm]');
+    items[MENU_STEPS[e.key] > 0 ? 0 : items.length - 1].focus();
+    return;
+  }
+  if (!onButton && !item) return;
+  if (e.key === 'Escape' || item && e.key === 'Tab' && e.shiftKey) {
+    e.preventDefault();
+    closeVersionMenu();
+    focusTarget(query('#vmenu'));
+    return;
+  }
+  if (!item) return;
+  const to = stepTo(item, e.key, MENU_STEPS);
+  if (!to) return;
+  e.preventDefault();
+  to.focus();
+}
+
+function toggleGroup(key) {
+  flipFold(key);
+  redrawList(true);
+}
+
+function foldAll() {
+  const keys = foldKeys(), open = keys.every(key => !page.folded.has(key));
+  foldGroups(keys, open);
+  redrawList(true);
+}
+
+function heroHtml(every) {
+  const open = every.flatMap(root => flatten(root)).filter(x => x.node.state === 'open').length;
+  const counts = [[every.length, 'families'], [open, 'open items']].concat(
+    page.data.badges.filter(badge => badge.missing != null).map(badge => [
+      every.filter(root => badgesOf(root).some(m => m.badge === badge && m.missing)).length,
+      badge.name + ': ' + badge.missing,
+    ]));
+  return '<div class="hero enter"><h2>Issue tree</h2><div class="kpi">'
+    + counts.map(([count, label]) => '<div><b data-roll="' + count + '">0</b><span>'
+      + escapeHtml(label) + '</span></div>').join('')
+    + (page.data.versions ? '<span class="sep"></span><div class="vers">'
+      + versionsHtml(page.data.versions) + '</div>' : '')
+    + '</div></div>';
+}
+
+function rollCounts() {
+  const calm = reducedMotion();
+  document.querySelectorAll('[data-roll]').forEach(el => {
+    const to = +el.dataset.roll, start = performance.now();
+    if (calm) {
+      el.textContent = to;
+      return;
+    }
+    const step = t => {
+      const k = Math.min(1, (t - start) / 300);
+      el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+const listHeadHtml = () => '<div class="lhead" id="lh">'
+  + Object.entries(AXIS_LABELS).map(([axis, name]) =>
+    '<div class="seg" role="radiogroup" aria-label="' + name + '">'
+    + AXES[axis].map(([value, label]) => '<button role="radio" id="' + axis + '-' + value
+      + '" data-' + axis + '="' + value + '">' + label + ' <b></b></button>').join('')
+    + '</div>').join('')
+  + '<button class="fold-all" id="fa" hidden></button>'
+  + '<span class="order" id="order" aria-live="polite"></span></div>';
+
+function updateListHead() {
+  const head = query('#lh');
+  if (!head || !page.data) return;
+  const every = page.data.tree.roots;
+  head.querySelectorAll('[role=radio]').forEach(button => {
+    const axis = axisOf(button), value = button.dataset[axis], on = value === page.axes[axis];
+    button.setAttribute('aria-checked', String(on));
+    button.tabIndex = on ? 0 : -1;
+    button.querySelector('b').textContent = every.filter(root => COUNTED[axis](root, value)).length;
+  });
+  const undated = every.filter(root => matchesState(root, 'done')
+    && matchesKind(root, page.axes.kind) && closedTime(root) === null).length;
+  query('#order').textContent = ORDERS[page.axes.state][page.axes.kind].words(undated);
+  const foldButton = query('#fa');
+  foldButton.hidden = !page.data.versions || page.version !== null;
+  if (!foldButton.hidden) {
+    foldButton.textContent = foldKeys().every(key => !page.folded.has(key)) ? 'Fold all' : 'Unfold all';
+  }
+}
+
+function chooseAxisValue(button) {
+  const axis = axisOf(button), value = button.dataset[axis];
+  if (value === page.axes[axis]) return;
+  setAxis(axis, value);
+  redrawList();
+}
+
+const ARROW_STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+function stepTo(from, key, steps) {
+  const items = [...from.parentNode.children], at = items.indexOf(from), step = steps[key];
+  return step ? items[(at + step + items.length) % items.length]
+    : key === 'Home' ? items[0]
+    : key === 'End' ? items[items.length - 1]
+    : null;
+}
+
+function onRadioKey(e) {
+  const button = e.target.closest('.seg [role=radio]');
+  if (!button) return;
+  const to = stepTo(button, e.key, ARROW_STEPS);
+  if (!to) return;
+  e.preventDefault();
+  to.focus();
+  chooseAxisValue(to);
+}
+
+const subFamilies = root => flatten(root).filter(({ node, depth }) =>
+  depth > 0 && node.children.length && matchesState(node, page.axes.state));
+
+const progressBar = node =>
+  '<span class="pg"><i style="width:' + percentDone(node) + '%"></i></span>';
+
+function leftLabel(node) {
+  const left = itemsLeft(node);
+  if (!left) return '<span class="left none">done</span>';
+  return '<span class="left">' + left + ' left</span>';
+}
+
+const subRowHtml = ({ node, depth }, key) => '<button class="li sub" data-x="' + escapeHtml(node.number)
+  + inGroup(key) + '" style="padding-left:' + (12 + depth * 18) + 'px">' + stateMark(node) + '<span>'
+  + titleHtml(node, '<span aria-hidden="true">↳ </span>') + '<small>#' + escapeHtml(node.number)
+  + ' · ' + node.children.length + (node.children.length === 1 ? ' child' : ' children')
+  + progressBar(node) + '</small></span><span class="r">' + leftLabel(node) + '</span></button>';
+
+function closedOnHtml(root) {
+  const t = root.state === 'closed' ? closedTime(root) : null;
+  return t === null ? '' : ' · closed ' + escapeHtml(formatDay(t));
+}
+
+const alsoInHtml = elsewhere => elsewhere.length
+  ? '<span class="dup">also in ' + escapeHtml(elsewhere.map(groupName).join(', ')) + '</span>'
+  : '';
+
+function rootRowHtml(root, elsewhere = [], group = null) {
+  const key = group ? groupKey(group) : undefined;
+  return '<button class="li" data-s="' + escapeHtml(root.number) + inGroup(key) + '">'
+    + stateMark(root) + '<span>' + titleHtml(root) + '<small>#' + escapeHtml(root.number)
+    + closedOnHtml(root) + progressBar(root) + blockedByChip(root) + alsoInHtml(elsewhere)
+    + '</small></span><span class="r">' + leftLabel(root)
+    + badgesOf(root, group && group.value).map(badgeChip).join('')
+    + '</span></button>' + subFamilies(root).map(sub => subRowHtml(sub, key)).join('');
+}
+
+function groupCountHtml(group, inView) {
+  if (group.value === null) return escapeHtml(inView) + (inView === 1 ? ' root' : ' roots');
+  const done = group.done + ' of ' + group.roots.length + ' done';
+  if (!group.released) return groupBar(group) + done;
+  return (group.open ? '<span class="dup">' + group.open + ' open</span>' : '') + done;
+}
+
+const groupHeadHtml = (group, inView) => '<button class="gh'
+  + (group.value === null ? ' none' : '') + (group.released ? ' sub' : '') + '" data-vg="'
+  + escapeHtml(groupKey(group)) + '" aria-expanded="' + !page.folded.has(groupKey(group))
+  + '"><span class="tw" aria-hidden="true">▾</span><span class="v">' + escapeHtml(groupName(group))
+  + '</span><span class="c">' + groupCountHtml(group, inView) + '</span></button>';
+
+function releasedHeadHtml(groups) {
+  const open = groups.reduce((sum, group) => sum + group.open, 0);
+  const roots = groups.reduce((sum, group) => sum + group.roots.length, 0);
+  return '<button class="gh none" data-vg="' + RELEASED + '" aria-expanded="'
+    + !page.folded.has(RELEASED) + '"><span class="tw" aria-hidden="true">▾</span><span class="v">'
+    + 'Released · ' + groups.length + '</span><span class="c">'
+    + escapeHtml(groups.map(groupName).join(', '))
+    + (open ? ' · <span class="dup">' + open + ' still open</span>' : ' · ' + roots + ' roots')
+    + '</span></button>';
+}
+
+const allDoneHtml = group => '<div class="gh all"><span></span><span class="v">'
+  + escapeHtml(groupName(group)) + '</span><span class="c">all ' + group.roots.length
+  + ' done</span></div>';
+
+function sectionsHtml(sections, groups, narrowed) {
+  const holding = new Map();
+  (groups || []).forEach(group => group.roots.forEach(n =>
+    holding.set(n, (holding.get(n) || []).concat([group]))));
+  const rowsOf = section => section.roots.map(root => rootRowHtml(root,
+    (holding.get(root.number) || []).filter(group => group !== section.group),
+    section.group)).join('');
+  const todo = page.axes.state === 'todo';
+  if (!groups) return rowsOf(sections[0]) || '<div class="empty">None</div>';
+  if (narrowed) {
+    return rowsOf(sections[0]) || '<div class="empty">' + (todo ? 'Nothing left in ' : 'Nothing finished in ')
+      + escapeHtml(groupName(narrowed)) + '</div>';
+  }
+  let html = '';
+  sections.filter(section => !section.group.released).forEach(section => {
+    const group = section.group;
+    if (section.roots.length) {
+      html += groupHeadHtml(group, section.roots.length) + (isFolded(group) ? '' : rowsOf(section));
+    } else if (todo && group.value !== null && group.roots.length && !group.open) {
+      html += allDoneHtml(group);
+    }
+  });
+  const released = sections.filter(section => section.group.released);
+  if (released.length) {
+    html += releasedHeadHtml(released.map(section => section.group));
+    if (!page.folded.has(RELEASED)) {
+      released.forEach(section => {
+        html += groupHeadHtml(section.group, section.roots.length) + (isFolded(section.group) ? ''
+          : rowsOf(section) || '<div class="empty none-here">' + (todo ? 'Nothing left' : 'None') + '</div>');
+      });
+    }
+  }
+  return html || '<div class="empty">None</div>';
+}
+
+function scrollIntoList(list, row) {
+  const top = row.offsetTop, bottom = top + row.offsetHeight;
+  if (top < list.scrollTop) list.scrollTop = top;
+  else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+}
+
+const listResize = new ResizeObserver(() => moveHighlight(true));
+
+function moveHighlight(stay) {
+  const list = query('#lst');
+  if (!list) return;
+  const zoomed = page.zoom && page.zoom.root === page.selected
+    ? byKey('x', String(page.zoom.item), page.selectedGroup)
+    : null;
+  const row = zoomed || byKey('s', String(page.selected), page.selectedGroup);
+  const highlight = list.querySelector('.hl');
+  list.querySelectorAll('[aria-current]').forEach(e => {
+    if (e !== row) e.removeAttribute('aria-current');
+  });
+  if (!row) {
+    highlight.style.opacity = 0;
+    return;
+  }
+  row.setAttribute('aria-current', 'true');
+  highlight.style.opacity = 1;
+  highlight.style.top = row.offsetTop + 'px';
+  highlight.style.height = row.offsetHeight + 'px';
+  if (!stay) scrollIntoList(list, row);
+}
+
+function redrawList(inPlace = false) {
+  if (!page.data) return;
+  const was = page.selected, { html } = pickRoots();
+  if (html !== page.listedRows) {
+    keepListedRows(html);
+    if (inPlace) {
+      const restoreFocus = holdFocus(query('#rows'));
+      query('#rows').innerHTML = html;
+      restoreFocus();
+    } else {
+      crossfade(query('#rows'), '<div id="rows">' + html + '</div>');
+    }
+  }
+  updateHero();
+  updateListHead();
+  moveHighlight(inPlace);
+  if (page.selected !== was || page.selected === null && detailHtml(null) !== page.shownDetail) {
+    chooseFamily();
+  }
+}
+
+const indentStyle = depth => ' style="padding-left:' + (8 + (depth - 1) * 22) + 'px"';
+
+function treeRowMetaHtml(node) {
+  const hidden = node.labels.slice(3);
+  return blockedByChip(node) + blocksChip(node)
+    + node.labels.slice(0, 3).map(label => '<span class="chip">' + escapeHtml(label) + '</span>')
+      .join('')
+    + (hidden.length
+      ? '<span class="chip" title="' + escapeHtml(hidden.join(', ')) + '">+' + hidden.length
+        + '</span>'
+      : '');
+}
+
+function treeRowHtml(node, depth) {
+  const meta = treeRowMetaHtml(node), href = safeUrl(node.url), number = escapeHtml(node.number);
+  const attributes = ' data-n="' + number + '"' + indentStyle(depth);
+  const inner = stateMark(node) + '<span class="num">#' + number + '</span>' + titleHtml(node)
+    + '<span class="go" aria-hidden="true">›</span>'
+    + (meta ? '<span class="meta">' + meta + '</span>' : '');
+  const row = href
+    ? '<a class="node" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer"'
+      + attributes + '>' + inner + '</a>'
+    : '<button class="node"' + attributes + '>' + inner + '</button>';
+  if (!node.children.length) return row;
+  return '<div class="zrow">' + row + '<button class="zchip" data-z="' + number
+    + '" aria-label="Zoom into #' + number + '" title="Zoom into #' + number + '">▸ '
+    + node.children.length + '</button></div>';
+}
+
+function branchRows(parent, depth, out, all) {
+  const fold = !(all || page.showDone || page.unfolded.has(parent.number));
+  let foldShown = false;
+  parent.children.forEach(child => {
+    if (fold && isFinished(child)) {
+      if (!foldShown) {
+        foldShown = true;
+        out.push('<button class="node fold" data-u="' + escapeHtml(parent.number) + '"'
+          + indentStyle(depth) + '><span>✓ ' + parent.children.filter(isFinished).length
+          + ' done — show</span></button>');
+      }
+      return;
+    }
+    out.push(treeRowHtml(child, depth));
+    branchRows(child, depth + 1, out, all || isFinished(child));
+  });
+  return out;
+}
+
+function unfold(button) {
+  unfoldParent(+button.dataset.u);
+  redrawDetail();
+}
+
+const RELATION_KINDS = [
+  ['blocked_by_open', 'Blocked by'], ['blocks', 'Blocks'], ['from', 'From'], ['related', 'Related'],
+];
+
+const relationEnds = (node, kind) =>
+  kind === 'from' ? (node.from == null ? [] : [node.from]) : node[kind] || [];
+
+const familyMembers = root => new Map(flatten(root).map(({ node }) => [node.number, node]));
+
+function relationTarget(members, target, drawn) {
+  const node = members.get(target), found = node ? null : locate(target);
+  const elsewhere = found && found.root.number !== drawn && found.root.number !== target;
+  return { node: node || (found && found.node), inRoot: elsewhere ? found.root.number : null };
+}
+
+function relationRowHtml(target, { node, inRoot }, before, key, go) {
+  const inner = before + (node ? stateMark(node) : '<span class="st"></span>')
+    + '<span class="num">#' + escapeHtml(target) + '</span>' + (node ? titleHtml(node) : '')
+    + (inRoot != null ? '<span class="in">in #' + escapeHtml(inRoot) + '</span>' : '');
+  return node
+    ? '<button class="rel"' + key + go + '>' + inner + '</button>'
+    : '<div class="rel"' + key + '>' + inner + '</div>';
+}
+
+const latestRoot = number => page.walks[number] ? page.walks[number].root : keptRoot(number);
+
+const zoomPath = root =>
+  page.zoom && root && page.zoom.root === root.number ? pathTo(root, page.zoom.item) : null;
+
+function detailHtml(root, note) {
+  if (!root) {
+    const all = page.axes.state === 'todo' && page.axes.kind === 'all' && page.version === null;
+    return '<div class="detail" id="det"><div class="empty">'
+      + (all ? 'Nothing left to do' : 'Nothing in this view') + '</div></div>';
+  }
+  const path = zoomPath(root);
+  return cardHtml(path ? path[path.length - 1] : root, note, path);
+}
+
+const pathHtml = path => '<nav class="crumb" aria-label="Path">'
+  + path.slice(0, -1).map(node => '<button data-p="' + escapeHtml(node.number) + '"><span>#'
+    + escapeHtml(node.number) + '</span><span>' + escapeHtml(node.title)
+    + '</span></button><span aria-hidden="true">›</span>').join('')
+  + '<b aria-current="location">#' + escapeHtml(path[path.length - 1].number) + '</b></nav>';
+
+function ringHtml(item) {
+  const circumference = 2 * Math.PI * 27;
+  return '<svg class="ring" viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="27"/>'
+    + '<circle class="fg" cx="32" cy="32" r="27" stroke-dasharray="' + circumference
+    + '" stroke-dashoffset="' + circumference + '" data-off="'
+    + (circumference * (1 - percentDone(item) / 100)) + '"/></svg>';
+}
+
+function fieldBoxHtml(item, shown) {
+  const extra = shown.badge.extra, value = extra != null ? item.extra[extra] : undefined;
+  return '<div class="fieldbox">' + badgeChip(shown)
+    + (value != null
+      ? '<div><div class="k">extra.' + escapeHtml(extra) + '</div><code>'
+        + escapeHtml(asText(value)) + '</code></div>'
+      : shown.missing
+        ? '<div class="num">Closed with no ' + escapeHtml(shown.badge.prefix) + ' label</div>'
+        : '')
+    + '</div>';
+}
+
+function cardHtml(item, note, path) {
+  const descendants = item.total
+    ? escapeHtml(item.closed) + ' / ' + escapeHtml(item.total) + ' descendants closed'
+    : 'no descendants';
+  return '<div class="detail" id="det">' + (path ? pathHtml(path) : '')
+    + '<div style="display:flex;gap:18px;align-items:center">' + ringHtml(item)
+    + '<div style="flex:1"><div class="head">' + stateMark(item) + '<span class="num">#'
+    + escapeHtml(item.number) + ' · ' + escapeHtml(item.state) + '</span></div><h3>'
+    + escapeHtml(item.title) + '</h3><span class="num">' + descendants + '</span>'
+    + blockedByChip(item) + '</div><button class="view-it" data-v="' + escapeHtml(item.number)
+    + '">View issue</button>' + gitlabLinkHtml(safeUrl(item.url)) + '</div>'
+    + relationsBoxHtml(item)
+    + labelChipsHtml(item.labels)
+    + badgesOf(item).map(shown => fieldBoxHtml(item, shown)).join('')
+    + (note ? '<div class="stale">' + escapeHtml(note) + '</div>' : '')
+    + '<div class="tree">' + branchRows(item, 1, []).join('') + '</div></div>';
+}
+
+function relationGroupHtml(item, members, { kind, name, out }) {
+  const all = page.moreRelations.has(kind);
+  return '<div data-k="' + escapeHtml(kind) + '"><div class="k">' + escapeHtml(name) + '</div>'
+    + (all ? out : out.slice(0, 5)).map(({ source, target }) => relationRowHtml(target,
+      relationTarget(members, target, item.number),
+      source !== item.number ? '<span class="src">#' + escapeHtml(source) + ' →</span>' : '',
+      ' data-j="' + escapeHtml(kind + ':' + source + ':' + target) + '"',
+      ' data-t="' + escapeHtml(target) + '"')).join('')
+    + (!all && out.length > 5
+      ? '<button class="more" data-g="' + escapeHtml(kind) + '">' + escapeHtml(out.length - 5)
+        + ' more</button>'
+      : '')
+    + '</div>';
+}
+
+function relationsBoxHtml(item) {
+  const family = flatten(item), members = familyMembers(item);
+  const groups = RELATION_KINDS.map(([kind, name]) => ({
+    kind,
+    name,
+    out: family.flatMap(({ node }) =>
+      relationEnds(node, kind).map(target => ({ source: node.number, target }))),
+  })).filter(group => group.out.length);
+  if (!groups.length) return '';
+  return '<div class="rels">'
+    + groups.map(group => relationGroupHtml(item, members, group)).join('') + '</div>';
+}
+
+function showMoreRelations(kind) {
+  unfoldRelations(kind);
+  redrawDetail();
+  const group = [...query('#det').querySelectorAll('[data-k]')].find(e => e.dataset.k === kind);
+  const first = group && group.querySelectorAll('[data-j]')[5];
+  if (first) focusTarget(first);
+}
+
+function dropLostZoom(root) {
+  if (page.zoom && (!root || page.zoom.root !== root.number || !pathTo(root, page.zoom.item))) {
+    clearZoom();
+    moveHighlight(true);
+  }
+}
+
+function revealAim(root) {
+  const aim = page.aim;
+  if (!aim || !root || root.number !== aim.family) return;
+  const zoomed = zoomPath(root);
+  const path = pathTo(zoomed ? zoomed[zoomed.length - 1] : root, aim.number) || [];
+  for (let i = 1; i < path.length; i++) {
+    if (isFinished(path[i])) {
+      unfoldParent(path[i - 1].number);
+      break;
+    }
+  }
+}
+
+function markAim() {
+  const aim = page.aim;
+  if (!aim || page.selected !== aim.family || page.view) return;
+  const gone = Date.now() - aim.since;
+  if (gone > 1600) return;
+  const target = aim.heading ? query('#det h3') : byKey('n', String(aim.number));
+  if (!target) return;
+  target.classList.add('hit');
+  clearTimeout(aim.timer);
+  const first = !aim.done;
+  markAimDrawn(setTimeout(() => target.classList.remove('hit'), 1600 - gone));
+  if (first) {
+    focusTarget(target);
+    target.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function chooseFamily() {
+  enterFamily();
+  const root = page.selected === null ? null : keptRoot(page.selected);
+  dropLostZoom(root);
+  revealAim(root);
+  keepLast(root, null);
+  keepShownDetail(detailHtml(root, null));
+  if (page.view) {
+    crossfade(query('#det'), '<div class="detail" id="det">' + issueViewHtml() + '</div>');
+  } else {
+    crossfade(query('#det'), page.shownDetail);
+    fillRing();
+    markAim();
+  }
+  if (page.selected !== null) walkFamily(page.selected);
+}
+
+function fillDetail(detail, html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  detail.replaceChildren(...template.content.firstElementChild.childNodes);
+}
+
+function drawDetail(root, note) {
+  revealAim(root);
+  keepLast(root, note);
+  dropLostZoom(root);
+  if (page.view) return;
+  const html = detailHtml(root, note);
+  if (html === page.shownDetail) return markAim();
+  keepShownDetail(html);
+  const detail = query('#det'), restoreFocus = holdFocus(detail);
+  const oldRing = detail.querySelector('.ring .fg');
+  const from = oldRing && getComputedStyle(oldRing).strokeDashoffset;
+  fillDetail(detail, html);
+  restoreFocus();
+  const ring = detail.querySelector('.ring .fg');
+  if (ring && from) ring.style.strokeDashoffset = from;
+  fillRing();
+  markAim();
+}
+
+const redrawDetail = () => drawDetail(page.last.root, page.last.note);
+
+function landOn(target, family, move) {
+  const earlier = move(target, family);
+  if (!earlier) return;
+  clearTimeout(earlier.aim && earlier.aim.timer);
+  if (family !== earlier.family) {
+    redrawList();
+    chooseFamily();
+    return;
+  }
+  if (page.zoom !== earlier.zoom) moveHighlight(true);
+  redrawDetail();
+}
+
+function goTo(target, move = goToItem) {
+  const root = page.last.root;
+  const found = root && pathTo(root, target) ? null : locate(target);
+  if (!found && !root) return;
+  landOn(target, found ? found.root.number : root.number, move);
+}
+
+function zoomTo(family, item, inDetail, group) {
+  const earlier = zoomOn(family, item, group);
+  if (!earlier) return;
+  if (family !== earlier.family) {
+    redrawList();
+    chooseFamily();
+    moveHighlight();
+    return;
+  }
+  moveHighlight(inDetail);
+  redrawDetail();
+  const detail = query('#det');
+  if (detail) detail.scrollTop = 0;
+  if (inDetail) focusTarget(query('#det h3'));
+}
+
+const KEPT_TAGS = new Set([
+  'p br hr h1 h2 h3 h4 h5 h6 ul ol li table thead tbody tfoot tr th td caption pre',
+  'code blockquote strong b em i s del ins sub sup span div a input details summary',
+  'kbd dl dt dd mark small',
+].join(' ').split(' '));
+
+const DROPPED_TAGS = new Set([
+  'script style template iframe frame frameset object embed noscript noembed',
+  'textarea select button form svg math video audio canvas link meta base title',
+  'head',
+].join(' ').split(' '));
+
+function makeOutwardLink(link, href) {
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+}
+
+function rebuildImage(image, target, base, insideLink) {
+  const href = safeUrl(image.getAttribute('data-src') || image.getAttribute('src'), base);
+  const alt = image.getAttribute('alt'), label = alt ? 'Image: ' + alt : 'Image';
+  if (href && !insideLink) {
+    const link = document.createElement('a');
+    makeOutwardLink(link, href);
+    link.textContent = label;
+    target.append(link);
+  } else {
+    target.append(label);
+  }
+}
+
+function rebuildCheckbox(input, target) {
+  if (String(input.getAttribute('type')).toLowerCase() !== 'checkbox') return;
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.disabled = true;
+  box.defaultChecked = input.hasAttribute('checked');
+  target.append(box);
+}
+
+function rebuildLink(source, target, base, insideLink) {
+  const href = safeUrl(source.getAttribute('href'), base);
+  if (!href || insideLink) return rebuildNodes(source, target, base, insideLink);
+  const link = document.createElement('a');
+  makeOutwardLink(link, href);
+  const title = source.getAttribute('title');
+  if (title) link.title = title;
+  rebuildNodes(source, link, base, true);
+  if (link.textContent.trim()) target.append(link);
+}
+
+function copyCellAttributes(source, copy) {
+  ['colspan', 'rowspan'].forEach(name => {
+    const value = source.getAttribute(name);
+    if (value && /^\d{1,3}$/.test(value)) copy.setAttribute(name, value);
+  });
+  const align = String(source.getAttribute('align') || source.style.textAlign).toLowerCase();
+  if (['left', 'center', 'right'].includes(align)) copy.style.textAlign = align;
+}
+
+function rebuildNodes(source, target, base, insideLink) {
+  for (const child of source.childNodes) {
+    if (child.nodeType === 3) {
+      target.append(child.data);
+      continue;
+    }
+    if (child.nodeType !== 1) continue;
+    const tag = child.localName;
+    if (DROPPED_TAGS.has(tag)) continue;
+    if (tag === 'img') {
+      rebuildImage(child, target, base, insideLink);
+      continue;
+    }
+    if (!KEPT_TAGS.has(tag)) {
+      rebuildNodes(child, target, base, insideLink);
+      continue;
+    }
+    if (tag === 'input') {
+      rebuildCheckbox(child, target);
+      continue;
+    }
+    if (tag === 'a') {
+      rebuildLink(child, target, base, insideLink);
+      continue;
+    }
+    const copy = document.createElement(tag);
+    if (tag === 'td' || tag === 'th') copyCellAttributes(child, copy);
+    if (tag === 'ol') {
+      const start = child.getAttribute('start');
+      if (start && /^\d{1,9}$/.test(start)) copy.setAttribute('start', start);
+    }
+    if (tag === 'details' && child.hasAttribute('open')) copy.setAttribute('open', '');
+    rebuildNodes(child, copy, base, insideLink);
+    target.append(copy);
+  }
+}
+
+const FRONT_MATTER = 'pre[data-lang-params="frontmatter"]';
+
+function cleanHtml(html, base, withHeader) {
+  const body = new DOMParser().parseFromString(String(html), 'text/html').body;
+  if (withHeader) {
+    const first = body.firstElementChild;
+    if (first && (first.matches(FRONT_MATTER)
+      || first.classList.contains('markdown-code-block') && first.querySelector(FRONT_MATTER))) {
+      first.remove();
+    }
+  }
+  const out = document.createElement('div');
+  rebuildNodes(body, out, base, false);
+  return out.innerHTML;
+}
+
+function stripHeader(text) {
+  const s = String(text ?? '');
+  const fence = /^\+\+\+\r?\n/.exec(s);
+  if (!fence) return s;
+  let at = fence[0].length;
+  for (const line of s.slice(at).split(/(?<=\n)/)) {
+    at += line.length;
+    if (line.replace(/\r?\n$/, '') === '+++') return s.slice(at).replace(/^(\r?\n)+/, '');
+  }
+  return s;
+}
+
+function proseHtml(text, html, base, withHeader, empty) {
+  if (typeof html === 'string') {
+    const cleaned = cleanHtml(html, base, withHeader);
+    if (cleaned.trim()) return '<div class="md">' + cleaned + '</div>';
+  }
+  const plain = withHeader ? stripHeader(text) : String(text ?? '');
+  if (plain.trim()) return '<div class="md plain">' + escapeHtml(plain) + '</div>';
+  return empty ? '<div class="md none">' + escapeHtml(empty) + '</div>' : '';
+}
+
+function commentHtml(comment, base) {
+  return '<div class="cmt"><div class="who"><b>' + escapeHtml(comment.author ?? 'unknown')
+    + '</b><span>' + escapeHtml(formatWhen(comment.created_at)) + '</span>'
+    + (comment.internal ? '<span class="int">internal</span>' : '') + '</div>'
+    + proseHtml(comment.body, comment.body_html, base, false, '') + '</div>';
+}
+
+function commentsHtml(comments, base) {
+  const heading = label => '<div class="cmts"><div class="k">' + escapeHtml(label) + '</div>';
+  if (!Array.isArray(comments)) {
+    return heading('Comments')
+      + '<div class="wait">Comments not recorded; take a fresh snapshot</div></div>';
+  }
+  if (!comments.length) return heading('Comments') + '<div class="wait">No comments</div></div>';
+  return heading(comments.length + (comments.length === 1 ? ' comment' : ' comments'))
+    + comments.map(comment => commentHtml(comment, base)).join('') + '</div>';
+}
+
+function ownRelationsHtml(node) {
+  const groups = RELATION_KINDS
+    .map(([kind, name]) => ({ kind, name, targets: relationEnds(node, kind) }))
+    .filter(group => group.targets.length);
+  if (!groups.length) return '';
+  const members = page.last.root ? familyMembers(page.last.root) : new Map();
+  return '<div class="rels own">' + groups.map(({ kind, name, targets }) => '<div><div class="k">'
+    + escapeHtml(name) + ' · ' + targets.length + '</div>'
+    + targets.map(target => relationRowHtml(target, relationTarget(members, target, null), '', '',
+      ' data-iv="' + escapeHtml(target) + '" data-ik="' + escapeHtml(kind + ':' + target) + '"'))
+      .join('')
+    + '</div>').join('') + '</div>';
+}
+
+function issueBodyHtml(view, href) {
+  const got = view.got;
+  if (got) {
+    return proseHtml(got.body, got.body_html, href, true, 'No description')
+      + commentsHtml(got.comments, href);
+  }
+  if (view.error != null) {
+    return '<div class="bad">Cannot read #' + escapeHtml(view.number) + ': '
+      + escapeHtml(view.error) + '</div>';
+  }
+  return '<div class="wait">Reading #' + escapeHtml(view.number) + ' from GitLab…</div>';
+}
+
+function issueViewHtml() {
+  const view = page.view, node = view.node || {};
+  const item = view.got || {
+    number: view.number,
+    title: node.title,
+    state: node.state,
+    labels: node.labels || [],
+    url: node.url,
+  };
+  const href = safeUrl(item.url);
+  const mark = stateMark({ state: item.state, blocked_by_open: node.blocked_by_open || [] });
+  return '<div class="iv-top"><button class="back" id="vb">← Back to the tree</button>'
+    + gitlabLinkHtml(href) + '</div>'
+    + '<div class="head">' + mark + '<span class="num">#' + escapeHtml(item.number)
+    + (item.state ? ' · ' + escapeHtml(item.state) : '')
+    + (view.above.length ? ' · ' + numberPath(view.above) + ' ›' : '')
+    + '</span></div><h3>' + escapeHtml(item.title ?? '') + '</h3>'
+    + (view.node ? ownRelationsHtml(view.node) : '')
+    + labelChipsHtml(Array.isArray(item.labels) ? item.labels : [])
+    + issueBodyHtml(view, href);
+}
+
+function drawIssueView(opening) {
+  const detail = query('#det');
+  if (!detail || !page.view) return;
+  const restoreFocus = opening ? null : holdFocus(detail);
+  fillDetail(detail, '<div>' + issueViewHtml() + '</div>');
+  if (opening) {
+    detail.scrollTop = 0;
+    focusTarget(query('#vb'));
+  } else {
+    restoreFocus();
+  }
+}
+
+function openIssue(number, from, top) {
+  const root = page.last.root;
+  if (!root) return;
+  const path = pathTo(root, number);
+  if (!path) return;
+  const ticket = viewIssue(number, from, top ?? query('#det').scrollTop, path);
+  drawIssueView(true);
+  const current = () => page.view && ticket === page.itemRequest;
+  callApi('GET', '/api/item/' + number + repoQuery()).then(value => {
+    if (!current()) return;
+    keepIssue(value);
+    drawIssueView(false);
+  }, e => {
+    if (!current()) return;
+    keepIssueError(e.message);
+    drawIssueView(false);
+  });
+}
+
+function restoreTree(view, focus) {
+  const detail = query('#det');
+  keepShownDetail(detailHtml(page.last.root, page.last.note));
+  fillDetail(detail, page.shownDetail);
+  const ring = detail.querySelector('.ring .fg');
+  if (ring) ring.style.strokeDashoffset = ring.dataset.off;
+  detail.scrollTop = view.top;
+  if (!focus) return;
+  if (view.from === 'head') return focusTarget(query('#det .view-it'));
+  const number = String(view.number);
+  const row = byKey('n', number);
+  if (row) return focusTarget(row);
+  standIn(detail, { key: 'n', value: number, position: -1 });
+}
+
+function leaveIssue() {
+  const view = closeIssue();
+  if (view) restoreTree(view, true);
+}
+
+function searchByNumber(digits) {
+  const number = +digits;
+  return itemIndex()
+    .filter(e => e.node.number === number || String(e.node.number).startsWith(digits))
+    .sort((a, b) => (b.node.number === number) - (a.node.number === number)
+      || a.node.number - b.node.number)
+    .slice(0, 10);
+}
+
+function searchByWords(words) {
+  return itemIndex()
+    .filter(e => {
+      const title = String(e.node.title).toLowerCase();
+      return words.every(word => title.includes(word));
+    })
+    .sort((a, b) => (a.node.state === 'closed') - (b.node.state === 'closed')
+      || b.node.number - a.node.number)
+    .slice(0, 30);
+}
+
+function searchItems(text) {
+  const number = /^#?(\d+)$/.exec(text);
+  if (number) return { words: null, hits: searchByNumber(number[1]) };
+  const words = text.toLowerCase().split(/\s+/);
+  return { words, hits: searchByWords(words) };
+}
+
+function highlightWords(title, words) {
+  const s = String(title), lower = s.toLowerCase();
+  if (!words || lower.length !== s.length) return escapeHtml(s);
+  const marked = [];
+  words.forEach(word => {
+    for (let i = lower.indexOf(word); i >= 0; i = lower.indexOf(word, i + word.length)) {
+      for (let k = i; k < i + word.length; k++) marked[k] = true;
+    }
+  });
+  let out = '', open = false;
+  for (let i = 0; i < s.length; i++) {
+    const on = !!marked[i];
+    if (on !== open) {
+      out += on ? '<mark>' : '</mark>';
+      open = on;
+    }
+    out += escapeHtml(s[i]);
+  }
+  return out + (open ? '</mark>' : '');
+}
+
+function resultRowHtml(entry, k, words) {
+  const node = entry.node;
+  const place = node.number === entry.root.number
+    ? 'family'
+    : 'in ' + numberPath(entry.above);
+  return '<div class="res" role="option" id="res' + k + '" data-k="' + k
+    + '" aria-selected="false">' + stateMark(node) + '<span class="num">#'
+    + escapeHtml(node.number) + '</span><span class="title ' + closedClass(node) + '">'
+    + highlightWords(node.title, words) + '</span><small>' + place + '</small></div>';
+}
+
+function runSearch() {
+  const input = query('#find'), box = query('#hits'), text = input.value.trim();
+  if (!text) {
+    hideResults();
+    return;
+  }
+  if (!page.data) {
+    keepResults([]);
+    box.innerHTML = '<div class="none">Waiting for the full read…</div>';
+  } else {
+    const { hits, words } = searchItems(text);
+    keepResults(hits);
+    box.innerHTML = hits.length
+      ? hits.map((entry, k) => resultRowHtml(entry, k, words)).join('')
+      : '<div class="none">No item matches</div>';
+  }
+  box.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+  highlightResult(page.results.length ? 0 : -1);
+}
+
+function highlightResult(k) {
+  pointAtResult(k);
+  const input = query('#find');
+  [...query('#hits').children].forEach((row, j) => {
+    if (row.dataset.k == null) return;
+    const on = j === k;
+    row.setAttribute('aria-selected', String(on));
+    if (on) {
+      input.setAttribute('aria-activedescendant', row.id);
+      row.scrollIntoView({ block: 'nearest' });
+    }
+  });
+  if (k < 0) input.removeAttribute('aria-activedescendant');
+}
+
+function closeResultsBox() {
+  const input = query('#find');
+  query('#hits').hidden = true;
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+}
+
+function hideResults() {
+  closeResultsBox();
+  keepResults([]);
+}
+
+function chooseResult(k) {
+  const entry = page.results[k];
+  if (!entry) return;
+  closeResultsBox();
+  goTo(entry.node.number, goToResult);
+}
+
+function onSearchKey(e) {
+  const open = !query('#hits').hidden;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!open) {
+      runSearch();
+      e.preventDefault();
+      return;
+    }
+    const count = page.results.length;
+    if (count) {
+      e.preventDefault();
+      highlightResult((page.resultAt + (e.key === 'ArrowDown' ? 1 : count - 1)) % count);
+    }
+    return;
+  }
+  if (e.key === 'Enter') {
+    if (open && page.resultAt >= 0) {
+      e.preventDefault();
+      chooseResult(page.resultAt);
+    }
+    return;
+  }
+  if (e.key === 'Escape' && open) {
+    e.preventDefault();
+    hideResults();
+  }
+}
+
+function updateTab(repo) {
+  const tab = [...query('#tabs').children].find(b => b.dataset.r === repo.name);
+  if (!tab) return;
+  tab.querySelector('.n').outerHTML = repo.open == null
+    ? '<span class="n"></span>'
+    : '<span class="n' + (repo.open ? '' : ' none') + '">' + escapeHtml(repo.open) + ' left</span>';
+  const dot = tab.querySelector('.dot'), state = repo.state === 'ready' ? '' : repo.state;
+  dot.className = 'dot ' + state;
+  dot.hidden = !state;
+  dot.setAttribute('aria-label', state === 'failed' ? 'read failed' : 'reading');
+  tab.title = state === 'failed' ? String(repo.error) : '';
+}
+
+function markCurrentTab() {
+  [...query('#tabs').children].forEach(tab => {
+    const on = tab.dataset.r === page.repo;
+    tab.classList.toggle('on', on);
+    if (on) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  });
+}
+
+async function refreshTabs() {
+  if (!page.repos.length) return;
+  clearTimeout(page.tabTimer);
+  let value;
+  try {
+    value = await callApi('GET', '/api/repos');
+  } catch (e) {
+    return;
+  }
+  value.repos.forEach(updateTab);
+  clearTimeout(page.tabTimer);
+  if (value.repos.some(repo => repo.state === 'reading')) {
+    keepTabTimer(setTimeout(refreshTabs, 1500));
+  }
+}
+
+function repoFromHash() {
+  let hash = '';
+  try {
+    hash = decodeURIComponent(location.hash.slice(1));
+  } catch (e) {}
+  return page.repos.includes(hash) ? hash : null;
+}
+
+function showRepo(name) {
+  switchRepo(name);
+  hideResults();
+  query('#err').hidden = true;
+  query('#m').innerHTML = '<div class="empty">Reading…</div>';
+  setRefreshButton(false, 'Refresh');
+  updateStamp();
+  markCurrentTab();
+  loadFamilies();
+}
+
+const tabHtml = name => '<button class="tab" data-r="' + escapeHtml(name)
+  + '"><span class="dot" role="img" hidden></span><span>' + escapeHtml(name)
+  + '</span><span class="n"></span></button>';
+
+async function boot() {
+  let value = null;
+  try {
+    value = await callApi('GET', '/api/repos');
+  } catch (e) {}
+  const listed = value && Array.isArray(value.repos);
+  listRepos(listed ? value.repos.map(repo => String(repo.name)) : []);
+  if (!page.repos.length) {
+    loadFamilies();
+    return;
+  }
+  const tabs = query('#tabs');
+  tabs.innerHTML = page.repos.map(tabHtml).join('');
+  tabs.hidden = false;
+  value.repos.forEach(updateTab);
+  if (value.repos.some(repo => repo.state === 'reading')) {
+    keepTabTimer(setTimeout(refreshTabs, 1500));
+  }
+  tabs.onclick = e => {
+    const tab = e.target.closest('[data-r]');
+    if (tab) location.hash = encodeURIComponent(tab.dataset.r);
+  };
+  addEventListener('hashchange', () => {
+    const name = repoFromHash();
+    if (name !== null && name !== page.repo) showRepo(name);
+  });
+  const name = repoFromHash() ?? page.repos[0];
+  if (repoFromHash() === null) history.replaceState(null, '', '#' + encodeURIComponent(name));
+  showRepo(name);
+}
+
+function showBanner(message) {
+  const banner = query('#err');
+  banner.textContent = message;
+  banner.hidden = false;
+}
+
+function updateStamp() {
+  query('#at').textContent = page.data ? 'Read ' + formatClock(page.data.read_at) : '';
+  query('#find').placeholder = page.data ? 'Search # or title' : 'Waiting for the full read…';
+}
+
+function syncSwitch() {
+  const toggle = query('#sd');
+  toggle.classList.toggle('on', page.showDone);
+  toggle.setAttribute('aria-checked', String(page.showDone));
+}
+
+function toggleShowDone() {
+  flipShowDone();
+  syncSwitch();
+  if (page.data) redrawDetail();
+}
+
+function paintPage() {
+  if (!page.data) return;
+  const was = page.selected, detail = query('#det'), top = detail ? detail.scrollTop : 0;
+  const restoreFocus = holdFocus(query('#m')), { every, html } = pickRoots();
+  keepListedRows(html);
+  query('#m').innerHTML = heroHtml(every) + '<div class="split enter"><div>' + listHeadHtml()
+    + '<div class="list" id="lst"><span class="hl"></span><div id="rows">' + page.listedRows
+    + '</div></div></div><div id="det"></div></div>';
+  syncSwitch();
+  listResize.disconnect();
+  listResize.observe(query('#lst'));
+  updateListHead();
+  rollCounts();
+  moveHighlight();
+  updateStamp();
+  chooseFamily();
+  if (page.selected === was) query('#det').scrollTop = top;
+  restoreFocus();
+  if (!query('#hits').hidden) runSearch();
+}
+
+async function walkFamily(number) {
+  const ticket = takeTreeTicket();
+  let root;
+  try {
+    root = (await callApi('GET', '/api/tree/' + number + repoQuery())).roots[0];
+  } catch (e) {
+    if (ticket !== page.treeRequest) return;
+    const walk = page.walks[number];
+    const shown = walk
+      ? 'Showing the read of this family at ' + formatClock(walk.at)
+      : 'Showing the last full read';
+    drawDetail(latestRoot(number), shown + ': ' + e.message);
+    return;
+  }
+  if (ticket !== page.treeRequest || !root) return;
+  keepWalk(number, root);
+  drawDetail(root);
+}
+
+const refreshBusy = () => query('#rf').classList.contains('busy');
+
+function setRefreshButton(busy, label, ok = false) {
+  clearTimeout(page.flashTimer);
+  const button = query('#rf');
+  button.classList.toggle('busy', busy);
+  button.classList.toggle('ok', ok);
+  button.querySelector('span').textContent = label;
+}
+
+function keepFirstRead(value) {
+  if (!page.data && value.tree) {
+    keepRead(value);
+    paintPage();
+  }
+}
+
+function stopReading(message) {
+  setRefreshButton(false, 'Refresh');
+  if (!page.data) query('#m').innerHTML = '';
+  showBanner(message);
+}
+
+function takeFamilies(value) {
+  const wasBusy = refreshBusy();
+  if (value.state === 'reading') {
+    keepFirstRead(value);
+    if (!wasBusy) setRefreshButton(true, 'Reading…');
+    const generation = page.generation;
+    setTimeout(() => {
+      if (generation === page.generation) loadFamilies();
+    }, 1000);
+    return;
+  }
+  refreshTabs();
+  if (value.state === 'failed') {
+    keepFirstRead(value);
+    stopReading((page.data ? 'The refresh failed: ' : 'The read failed: ') + value.error);
+    return;
+  }
+  setRefreshButton(false, wasBusy ? 'Up to date' : 'Refresh', wasBusy);
+  keepRead(value);
+  query('#err').hidden = true;
+  paintPage();
+  if (wasBusy) keepFlashTimer(setTimeout(() => setRefreshButton(false, 'Refresh'), 1400));
+}
+
+async function request(method, path, lead) {
+  const generation = page.generation;
+  let value;
+  try {
+    value = await callApi(method, path);
+  } catch (e) {
+    if (generation === page.generation) {
+      stopReading(lead + e.message);
+      refreshTabs();
+    }
+    return;
+  }
+  if (generation === page.generation) takeFamilies(value);
+}
+
+function loadFamilies() {
+  request('GET', '/api/families' + repoQuery(), 'Cannot read the families: ');
+}
+
+function refresh() {
+  if (refreshBusy()) return;
+  setRefreshButton(true, 'Reading…');
+  request('POST', '/api/refresh' + repoQuery(), 'The refresh failed: ');
+}
+
+function onPageClick(e) {
+  const radio = e.target.closest('.seg [role=radio]');
+  if (radio) return chooseAxisValue(radio);
+  if (e.target.closest('#vall')) return showAllVersions();
+  if (e.target.closest('#vmenu')) return toggleVersionMenu();
+  const fromMenu = e.target.closest('[data-vm]');
+  if (fromMenu) return chooseFromMenu(fromMenu.dataset.vm);
+  const version = e.target.closest('[data-vk]');
+  if (version) return chooseVersion(version.dataset.vk);
+  const group = e.target.closest('[data-vg]');
+  if (group) return toggleGroup(group.dataset.vg);
+  if (e.target.closest('#fa')) return foldAll();
+  if (e.target.closest('#vb')) return leaveIssue();
+  const viewButton = e.target.closest('[data-v]');
+  if (viewButton) return openIssue(+viewButton.dataset.v, 'head');
+  const treeRow = e.target.closest('#det .tree [data-n]');
+  if (treeRow) {
+    if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    return openIssue(+treeRow.dataset.n, 'row');
+  }
+  const fold = e.target.closest('[data-u]');
+  if (fold) return unfold(fold);
+  const zoomButton = e.target.closest('[data-z],[data-p]');
+  if (zoomButton) {
+    return zoomTo(page.selected, +(zoomButton.dataset.z ?? zoomButton.dataset.p), true);
+  }
+  const subRow = e.target.closest('[data-x]');
+  if (subRow) {
+    const item = +subRow.dataset.x, found = locate(item);
+    if (found) zoomTo(found.root.number, item, false, subRow.dataset.sg ?? null);
+    return;
+  }
+  const ownRelation = e.target.closest('[data-iv]');
+  if (ownRelation) {
+    const target = +ownRelation.dataset.iv;
+    if (page.last.root && pathTo(page.last.root, target)) {
+      openIssue(target, 'row', page.view && page.view.top);
+    } else {
+      goTo(target);
+    }
+    return;
+  }
+  const relation = e.target.closest('[data-t]');
+  if (relation) return goTo(+relation.dataset.t);
+  const more = e.target.closest('[data-g]');
+  if (more) return showMoreRelations(more.dataset.g);
+  const rootRow = e.target.closest('[data-s]');
+  if (rootRow) chooseRootRow(+rootRow.dataset.s, rootRow.dataset.sg ?? null);
+}
+
+function chooseRootRow(number, group) {
+  const earlier = chooseRoot(number, group);
+  if (number === earlier.family) {
+    if (earlier.view) {
+      restoreTree(earlier.view, false);
+    } else if (earlier.zoom) {
+      redrawDetail();
+      query('#det').scrollTop = 0;
+    }
+    moveHighlight();
+    walkFamily(number);
+    return;
+  }
+  moveHighlight();
+  chooseFamily();
+}
+
+query('#sd').onclick = toggleShowDone;
+query('#sd').onkeydown = e => {
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    toggleShowDone();
+  }
+};
+query('#rf').onclick = refresh;
+query('#m').onkeydown = e => {
+  onRadioKey(e);
+  onVersionMenuKey(e);
+};
+query('#m').addEventListener('mousedown', e => {
+  if (e.target.closest('#vpop')) e.preventDefault();
+});
+query('#m').addEventListener('focusout', e => {
+  if (page.versionMenu && e.target.closest('.vmenu')) setTimeout(leaveVersionMenu);
+});
+query('#m').onclick = onPageClick;
+query('#find').oninput = runSearch;
+query('#find').onkeydown = onSearchKey;
+query('#hits').onmousedown = e => e.preventDefault();
+query('#hits').onclick = e => {
+  const row = e.target.closest('[data-k]');
+  if (row) chooseResult(+row.dataset.k);
+};
+query('.find').addEventListener('focusout', e => {
+  if (!query('.find').contains(e.relatedTarget)) hideResults();
+});
+boot();
+
+
+const EVERY = [[15, '15 min'], [30, '30 min'], [60, '1 hour'], [180, '3 hours'], [720, '12 hours']];
+const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+const NAMES = { A: 'A page of its own', B: 'A side panel', C: 'In place, no settings page' };
+const SNAP = 'Not used now: this server was started with --snapshot and shows that file only.';
+const h = escapeHtml, clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const everyName = () => EVERY.find(e => e[0] === S.every)[1];
+const lastRead = () => page.data && page.data.read_at ? +new Date(page.data.read_at) : null;
+function nextText(form) {
+  if (!S.on) return form === 'short' ? 'auto off' : 'Off. Press Refresh to read again.';
+  const last = lastRead();
+  if (!last) return form === 'short' ? 'auto on' : 'On, every ' + everyName() + '.';
+  const at = last + S.every * 60000, left = Math.max(0, Math.round((at - Date.now()) / 60000));
+  if (form === 'short') return left ? 'next ' + clock(at) : 'next now';
+  return left ? 'Next read at ' + clock(at) + ', in ' + (left < 60 ? left + ' min' : Math.floor(left / 60) + ' h ' + left % 60 + ' min') : 'Next read is due now';
+}
+const next = form => '<span data-next="' + form + '">' + h(nextText(form)) + '</span>';
+const switchHtml = label => '<button class="switch' + (S.on ? ' on' : '') + '" role="switch" aria-checked="' + S.on + '" data-act="on" data-k="on" aria-label="Automatic refresh"><i></i>' + label + '</button>';
+const segHtml = (act, label, options, chosen, off) => '<div class="seg" role="radiogroup" aria-label="' + label + '"' + (off ? ' style="opacity:.45"' : '') + '>'
+  + options.map(([v, t]) => '<button role="radio" data-act="' + act + '" data-v="' + v + '" data-k="' + act + v + '" aria-checked="' + (v === chosen) + '" tabindex="' + (v === chosen ? 0 : -1) + '"' + (off ? ' disabled' : '') + '>' + t + '</button>').join('') + '</div>';
+const everySeg = () => segHtml('every', 'Read again every', EVERY, S.every, !S.on);
+const themeSeg = () => segHtml('theme', 'Theme', THEMES, S.theme);
+const pathIn = () => '<div><label class="p-lab" for="p-path">Path of a clone</label><input class="p-in' + (S.add.error ? ' bad' : '') + '" id="p-path" data-k="path" data-f="path" placeholder="D:\\work\\my-project" value="' + h(S.add.path) + '"' + (S.add.error ? ' aria-invalid="true" aria-describedby="p-err"' : '') + '></div>';
+const nameIn = () => '<div><label class="p-lab" for="p-name">Name (optional)</label><input class="p-in" id="p-name" data-k="name" data-f="name" placeholder="from the project" value="' + h(S.add.name) + '"></div>';
+const addBtn = () => '<button class="p-btn main" data-act="add" data-k="add"' + (S.add.busy ? ' disabled' : '') + '>' + (S.add.busy ? 'Adding…' : 'Add') + '</button>';
+const errHtml = () => '<div class="p-err" id="p-err" role="alert">' + h(S.add.error) + '</div>';
+const firstNote = () => S.repos.length ? '' : '<div class="p-note">No repo is registered, so this page shows the clone gltree was started in. Once you add one, it shows registered repos only.<label><input type="checkbox" data-act="also" data-k="also"' + (S.alsoClone ? ' checked' : '') + '> Also register this clone (' + h(CLONE) + ')</label></div>';
+const stateText = r => r.state === 'failed' ? 'Read failed: ' + r.error : r.state === 'reading' ? 'Reading…' : r.open + ' left';
+const askHtml = r => '<div class="p-ask" role="group" aria-label="Remove ' + h(r.name) + '"><span>Take it off the list? The clone stays on disk.</span><button class="p-btn warn" data-act="remove" data-v="' + h(r.name) + '" data-k="remove">Remove</button><button class="p-btn" data-act="keep" data-k="keep">Keep</button></div>';
+const repoRow = r => '<div class="p-repo"><div class="w"><b>' + h(r.name) + '</b> <span class="s ' + r.state + '">' + h(stateText(r)) + '</span><div class="p-path">' + h(r.path) + '</div>' + (S.confirm === r.name ? askHtml(r) : '') + '</div>'
+  + (S.confirm === r.name ? '' : '<button class="p-btn" data-act="ask" data-v="' + h(r.name) + '" data-k="ask' + h(r.name) + '" aria-label="Remove ' + h(r.name) + '">Remove</button>') + '</div>';
+const gear = () => '<button class="gear" data-act="open" data-k="gear" aria-expanded="' + S.open + '">⚙ Settings</button>';
+
+function drawA() {
+  bar.innerHTML = gear();
+  document.querySelector('main').style.display = S.open ? 'none' : '';
+  host.className = S.open ? 'a-main' : '';
+  host.innerHTML = !S.open ? '' : '<div class="a-in"><button class="back" data-act="open" data-k="back">← Back to the tree</button><h2>Settings</h2><p class="p-sub">Changes apply at once.</p>'
+    + '<section class="a-sec"><div><h3>Automatic refresh</h3><div class="p-sub">Reads the repo shown, while this page is visible.</div></div><div><p class="a-now">' + next('long') + '</p><div class="a-row">' + switchHtml(S.on ? 'On' : 'Off') + everySeg() + '</div></div></section>'
+    + '<section class="a-sec"><div><h3>Repos</h3><div class="p-sub">Each is a clone on this computer, shown as a tab.</div></div><div>' + (SCENE === 'snapshot' ? '<div class="p-note">' + SNAP + '</div>'
+      : firstNote() + '<div class="a-add"' + (S.repos.length ? '' : ' style="margin-top:14px"') + '>' + pathIn() + nameIn() + addBtn() + '</div>' + errHtml() + (S.repos.length ? '<div class="a-list">' + S.repos.map(repoRow).join('') + '</div>' : '')) + '</div></section>'
+    + '<section class="a-sec"><div><h3>Theme</h3></div><div>' + themeSeg() + '</div></section></div>';
+}
+
+function drawB() {
+  bar.innerHTML = gear();
+  document.body.classList.toggle('b-open', S.open);
+  host.innerHTML = !S.open ? '' : '<aside class="b-panel" role="dialog" aria-label="Settings"><div class="b-head"><h2>Settings</h2><button class="p-btn" data-act="open" data-k="close">Close</button></div><div class="b-body">'
+    + '<section class="b-sec"><h3>Automatic refresh ' + switchHtml('') + '</h3><div class="p-sub">' + next('long') + '</div><div style="margin-top:12px">' + everySeg() + '</div></section>'
+    + '<section class="b-sec"><h3>Theme ' + themeSeg() + '</h3></section>'
+    + '<section class="b-sec"><h3>Repos ' + (SCENE === 'snapshot' || S.adding ? '' : '<button class="p-btn" data-act="adding" data-k="adding">Add a repo</button>') + '</h3>'
+    + (SCENE === 'snapshot' ? '<div class="p-note">' + SNAP + '</div>'
+      : (S.adding ? '<div class="p-form">' + firstNote() + pathIn() + nameIn() + errHtml() + '<div class="p-ask" style="margin:0">' + addBtn() + '<button class="p-btn" data-act="adding" data-k="cancel">Cancel</button></div></div>' : '')
+        + '<div>' + (S.repos.length ? S.repos.map(repoRow).join('') : S.adding ? '' : '<div class="p-sub">None registered. This page shows the clone gltree was started in.</div>') + '</div>') + '</section></div></aside>';
+}
+
+function popHtml() {
+  if (S.pop === 'refresh') return '<h3>Automatic refresh ' + switchHtml('') + '</h3><div class="p-sub">' + next('long') + '</div>' + everySeg() + '<div class="p-sub">Reads the repo shown, while this page is visible.</div>';
+  if (S.pop === 'theme') return '<h3>Theme</h3>' + themeSeg();
+  if (S.pop === 'add') return '<h3>Add a repo</h3>' + firstNote() + pathIn() + nameIn() + errHtml() + '<div>' + addBtn() + '</div>';
+  const r = S.repos.find(x => 'repo:' + x.name === S.pop);
+  return r ? '<h3>' + h(r.name) + '</h3><div class="p-sub">' + h(stateText(r)) + '</div><div class="p-path">' + h(r.path) + '</div>' + (S.confirm === r.name ? askHtml(r) : '<div><button class="p-btn" data-act="ask" data-v="' + h(r.name) + '" data-k="ask">Remove from the list</button></div>') : '';
+}
+const popBtn = (pop, cls, text, label) => '<button class="' + cls + '" data-act="pop" data-v="' + h(pop) + '" data-k="pop' + h(pop) + '" aria-haspopup="dialog" aria-expanded="' + (S.pop === pop) + '"' + (label ? ' aria-label="' + h(label) + '"' : '') + '>' + text + '</button>';
+function decorateTabs() {
+  const tabs = document.querySelector('#tabs');
+  tabs.querySelectorAll('.c-x').forEach(e => e.remove());
+  tabs.hidden = false;
+  tabs.querySelectorAll('.tab').forEach(tab => tab.insertAdjacentHTML('afterend', popBtn('repo:' + tab.dataset.r, 'c-dots c-x', '⋯', 'About ' + tab.dataset.r)));
+  if (!S.repos.length) tabs.insertAdjacentHTML('beforeend', '<span class="c-strip c-x">' + (SCENE === 'snapshot' ? 'tracker.json. Registered repos are not used with --snapshot.' : 'This clone: ' + h(CLONE)) + '</span>');
+  if (SCENE !== 'snapshot') tabs.insertAdjacentHTML('beforeend', popBtn('add', 'tab c-x', '+ Add a repo'));
+}
+function drawC() {
+  document.querySelector('#at').style.display = 'none';
+  const last = lastRead();
+  bar.innerHTML = popBtn('refresh', 'c-stamp', (last ? 'Read ' + clock(last) + ' · ' : '') + next('short') + ' ▾') + popBtn('theme', 'gear', '◐', 'Theme');
+  decorateTabs();
+  const body = S.pop ? popHtml() : '';
+  host.innerHTML = body ? '<div class="c-pop" role="dialog" aria-label="' + h(S.pop) + '">' + body + '</div>' : '';
+  const anchor = body && document.querySelector('[data-act=pop][aria-expanded=true]');
+  if (anchor) {
+    const box = anchor.getBoundingClientRect(), pop = host.firstChild;
+    pop.style.top = box.bottom + 8 + 'px';
+    pop.style.left = Math.max(12, Math.min(box.left, innerWidth - pop.offsetWidth - 12)) + 'px';
+  }
+}
+
+const bar = document.createElement('span'), host = document.createElement('div');
+bar.style.cssText = 'display:inline-flex;gap:8px;align-items:center';
+document.querySelector('.top .in').append(bar);
+document.querySelector('main').before(host);
+
+function draw(focus) {
+  const active = document.activeElement, k = focus || active && active.dataset.k, at = active && active.selectionStart;
+  const scroller = host.querySelector('.b-body') || host, top = scroller.scrollTop;
+  ({ A: drawA, B: drawB, C: drawC })[VARIANT]();
+  (host.querySelector('.b-body') || host).scrollTop = top;
+  const to = k && [...document.querySelectorAll('[data-k]')].find(e => e.dataset.k === k);
+  if (to) {
+    to.focus({ preventScroll: !focus });
+    if (at != null && to.setSelectionRange && !focus) to.setSelectionRange(at, at);
+  }
+}
+function retab(show) {
+  const tabs = document.querySelector('#tabs');
+  listRepos(S.repos.map(r => r.name));
+  tabs.innerHTML = page.repos.map(tabHtml).join('');
+  tabs.hidden = !page.repos.length;
+  tabs.onclick = e => {
+    const tab = e.target.closest('[data-r]');
+    if (tab) location.hash = encodeURIComponent(tab.dataset.r);
+  };
+  refreshTabs();
+  if (show !== undefined) {
+    history.replaceState(null, '', show === null ? '#' : '#' + encodeURIComponent(show));
+    showRepo(show);
+  } else markCurrentTab();
+}
+async function addRepo() {
+  const path = S.add.path.trim(), name = S.add.name.trim() || path.split(/[\\/]/).filter(Boolean).pop() || '';
+  const refuse = why => { Object.assign(S.add, { busy: false, error: why }); draw('path'); };
+  if (!path) return refuse('Give the path of a clone.');
+  S.add.busy = true;
+  S.add.error = '';
+  draw();
+  await wait(700);
+  if (/not-git/.test(path)) return refuse('`' + path + '` is not a git clone');
+  if (S.repos.some(r => r.name === name)) return refuse('a repo is already registered as `' + name + '`; give another name');
+  const first = !S.repos.length;
+  if (first && S.alsoClone && path !== CLONE) S.repos.push(repo('notes-app', CLONE, 14));
+  const added = { ...repo(name, path, 31), state: 'reading' };
+  S.repos.push(added);
+  S.add = { path: '', name: '', busy: false, error: '' };
+  S.adding = false;
+  S.pop = null;
+  retab(first ? S.repos[0].name : undefined);
+  draw(VARIANT === 'A' ? 'path' : VARIANT === 'B' ? 'adding' : 'popadd');
+  await wait(3500);
+  Object.assign(added, { state: 'ready', at: Date.now() });
+  refreshTabs();
+  draw();
+}
+function removeRepo(name) {
+  S.repos = S.repos.filter(r => r.name !== name);
+  S.confirm = S.pop = null;
+  retab(page.repo === name ? (S.repos[0] ? S.repos[0].name : null) : undefined);
+  draw(VARIANT === 'A' ? 'path' : VARIANT === 'B' ? 'adding' : 'popadd');
+}
+const readIfDue = () => { if (S.on && lastRead() && lastRead() + S.every * 60000 <= Date.now()) refresh(); };
+const ACTS = {
+  open() { S.open = !S.open; S.confirm = null; draw(S.open ? (VARIANT === 'A' ? 'back' : 'close') : 'gear'); },
+  on() { S.on = !S.on; draw(); readIfDue(); },
+  every(v) { S.every = +v; draw('every' + v); readIfDue(); },
+  theme(v) {
+    S.theme = v;
+    if (v === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = v;
+    draw('theme' + v);
+  },
+  add: addRepo,
+  adding() { S.adding = !S.adding; S.add.error = ''; draw(S.adding ? 'path' : 'adding'); },
+  also() { S.alsoClone = !S.alsoClone; },
+  ask(v) { S.confirm = v; draw('keep'); },
+  keep() { const was = S.confirm; S.confirm = null; draw(VARIANT === 'C' ? 'ask' : 'ask' + was); },
+  remove: removeRepo,
+  pop(v) { S.pop = S.pop === v ? null : v; S.confirm = null; S.add.error = ''; draw(S.pop === 'add' ? 'path' : 'pop' + v); },
+};
+document.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    e.stopPropagation();
+    return ACTS[act.dataset.act](act.dataset.v);
+  }
+  if (S.pop && !e.target.closest('.c-pop')) { S.pop = null; draw(); }
+}, true);
+document.addEventListener('input', e => { if (e.target.dataset.f) S.add[e.target.dataset.f] = e.target.value; });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset.f) addRepo();
+  if (e.key === 'Escape' && (S.pop || S.open)) {
+    const was = S.pop;
+    if (was) { S.pop = null; draw('pop' + was); } else ACTS.open();
+  }
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  const radio = e.target.closest && e.target.closest('[role=radio][data-act]');
+  if (radio && step) {
+    const all = [...radio.parentNode.children], to = all[(all.indexOf(radio) + step + all.length) % all.length];
+    e.preventDefault();
+    ACTS[to.dataset.act](to.dataset.v);
+  } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input,select,[role=radio],[role=menuitemradio]')) go({ variant: 'ABC'[('ABC'.indexOf(VARIANT) + step + 3) % 3] });
+});
+const go = change => { location.search = '?' + new URLSearchParams({ variant: VARIANT, scene: SCENE, ...change }); };
+const proto = document.createElement('div');
+proto.className = 'proto';
+proto.innerHTML = '<button data-p="-1" aria-label="Previous variant">←</button><b>' + VARIANT + ': ' + NAMES[VARIANT] + '</b><button data-p="1" aria-label="Next variant">→</button><select aria-label="State">' + Object.entries(SCENES).map(([k, v]) => '<option value="' + k + '"' + (k === SCENE ? ' selected' : '') + '>' + v + '</option>').join('') + '</select><span>prototype</span>';
+proto.onclick = e => { if (e.target.dataset.p) go({ variant: 'ABC'[('ABC'.indexOf(VARIANT) + +e.target.dataset.p + 3) % 3] }); };
+proto.querySelector('select').onchange = e => go({ scene: e.target.value });
+document.body.append(proto);
+const stamp = updateStamp;
+updateStamp = () => { stamp(); draw(); };
+if (VARIANT === 'C') new MutationObserver(() => { if (document.querySelectorAll('#tabs .tab[data-r]').length !== document.querySelectorAll('#tabs .c-dots').length) decorateTabs(); }).observe(document.querySelector('#tabs'), { childList: true });
+setInterval(() => document.querySelectorAll('[data-next]').forEach(e => { e.textContent = nextText(e.dataset.next); }), 5000);
+draw();
+</script></body></html>
