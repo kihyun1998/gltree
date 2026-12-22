@@ -1,0 +1,38 @@
+
+:root[data-theme=light]{color-scheme:light;--bg:#fafafa;--surface:#fff;--ink:#111;--sub:#6b6b6b;--faint:#a3a3a3;--hair:#ececec;--accent:#4f46e5;--done:#16a34a;--warn:#ea580c}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b0b0c;--surface:#141416;--ink:#f2f2f3;--sub:#9a9aa1;--faint:#5c5c63;--hair:#232327;--accent:#818cf8;--done:#4ade80;--warn:#fb923c}
+
+/* A: one filled band per version; the rows keep their place */
+[data-v=A] .gh{background:color-mix(in srgb,var(--ink) 11%,var(--surface));border-bottom:0;border-radius:8px;padding:9px 12px;margin-top:14px;color:var(--ink)}
+[data-v=A] .g:first-child>.gh{margin-top:0}
+[data-v=A] .gh:hover{background:color-mix(in srgb,var(--ink) 17%,var(--surface))}
+[data-v=A] .gh .v{font-size:16px;font-weight:700}[data-v=A] .gh .c,[data-v=A] .gh .tw{color:var(--sub)}
+[data-v=A] .gh.none .v{font-size:14px;font-weight:600}[data-v=A] .gh.sub .v{font-size:14px}
+[data-v=A] .g.closed+.g>.gh,[data-v=A] .g.closed>.gh{margin-top:4px}
+[data-v=A] .gh.sub{background:color-mix(in srgb,var(--ink) 5%,var(--surface))}
+
+/* B: the list stops being one box; each version is its own card */
+[data-v=B] .list.has-g{background:none;border:0;padding:0}
+[data-v=B] .has-g .g{background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 20%,var(--surface));border-radius:var(--r);padding:0 5px 5px;margin-bottom:16px}
+[data-v=B] .has-g .g.closed{padding-bottom:0;margin-bottom:8px}
+[data-v=B] .has-g .gh{top:0;margin:0 -5px 4px;width:calc(100% + 10px);padding:11px 16px;border-radius:var(--r) var(--r) 0 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 20%,var(--surface))}
+[data-v=B] .has-g .g.closed>.gh{border-bottom:0;margin-bottom:0;border-radius:var(--r)}
+[data-v=B] .gh .v{font-size:16px;font-weight:700}[data-v=B] .gh.none .v{font-size:14px;font-weight:600}[data-v=B] .gh .c{color:var(--sub)}
+[data-v=B] .has-g .g.under{margin-left:14px}
+
+/* C: no header row above an open group; its version stands beside the rows and stays while they pass */
+[data-v=C] .list.has-g .hl{left:66px}
+[data-v=C] .g{padding:0 0 10px;margin-bottom:10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 28%,var(--surface))}
+[data-v=C] .g:last-child{border:0;margin:0}
+[data-v=C] .g.open{display:grid;grid-template-columns:54px minmax(0,1fr);column-gap:6px}
+[data-v=C] .g.open>.rows{border-left:3px solid color-mix(in srgb,var(--ink) 28%,var(--surface));min-width:0}
+[data-v=C] .g.open>.gh{top:0;align-self:start;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 2px 8px 6px;margin:0;border:0;border-radius:8px}
+[data-v=C] .g.open>.gh .tw{order:3}[data-v=C] .g.open>.gh .v{font-size:15px;font-weight:700}
+[data-v=C] .g.open>.gh.none .v{font-size:13px}
+[data-v=C] .g.open>.gh .c{justify-content:flex-start;font-size:11px;color:var(--sub);gap:4px}[data-v=C] .g.open>.gh .pg{width:40px}
+[data-v=C] .g.closed{padding:0 0 4px;margin-bottom:4px}[data-v=C] .g.closed>.gh{border:0;margin:0;position:static}[data-v=C] .g.closed .v{font-size:15px;font-weight:700}
+[data-v=C] .g.heads{padding:0;margin:0;border:0}
+[data-v=C] .li{padding-left:9px;padding-right:9px}
+
+.proto{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:8px;background:#ffe14d;color:#111;border-radius:12px;padding:7px 12px;font:13px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.35);white-space:nowrap}
+.proto button,.proto select{font:inherit;color:#111;background:#fff;border:1px solid #0003;border-radius:7px;padding:3px 9px}
