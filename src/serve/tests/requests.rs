@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn another_host_is_refused_before_anything_is_read() {
     let a = app(Arc::new(Mutex::new(items())));
-    a.repos[0].refresh().unwrap();
+    refreshed(&a);
     for host in [
         None,
         Some("evil.example:7420"),
@@ -27,7 +27,7 @@ fn another_host_is_refused_before_anything_is_read() {
 fn a_refresh_from_another_origin_is_refused_and_reads_nothing() {
     let held = Arc::new(Mutex::new(items()));
     let a = app(Arc::clone(&held));
-    a.repos[0].refresh().unwrap();
+    refreshed(&a);
     held.lock()
         .unwrap()
         .push(Item::new(9, State::Open, "new", ""));
@@ -66,7 +66,8 @@ fn a_wrong_method_is_405_and_an_unknown_path_404() {
         ("POST", "/", 405),
         ("GET", "/api/refresh", 405),
         ("DELETE", "/api/families", 405),
-        ("POST", "/api/repos", 405),
+        ("PUT", "/api/repos", 405),
+        ("DELETE", "/api/settings", 405),
         ("POST", "/api/tree/1", 405),
         ("GET", "/api/other", 404),
         ("GET", "/index.html", 404),
@@ -82,7 +83,10 @@ fn a_wrong_method_is_405_and_an_unknown_path_404() {
 #[test]
 fn on_port_80_a_host_without_a_port_is_ours_and_case_does_not_matter() {
     let open: Open = Box::new(|| Err(Error::unreadable("the tracker", "unused")));
-    let a = App::new(open, false, RepoConfig::defaults(), 80);
+    let a = App {
+        port: 80,
+        ..clone_app(open)
+    };
     for host in ["127.0.0.1", "localhost", "127.0.0.1:80", "LOCALHOST"] {
         let r = a.handle(&Request {
             host: Some(host),
@@ -101,7 +105,7 @@ fn on_port_80_a_host_without_a_port_is_ours_and_case_does_not_matter() {
 #[test]
 fn a_cross_site_call_to_the_api_is_refused_before_anything_is_read_but_the_page_opens() {
     let open: Open = Box::new(|| panic!("read on a cross-site call"));
-    let a = App::new(open, true, RepoConfig::defaults(), 7420);
+    let a = clone_app(open);
     for site in ["cross-site", "same-site"] {
         for (method, path) in [
             ("GET", "/api/tree/1"),
@@ -109,6 +113,10 @@ fn a_cross_site_call_to_the_api_is_refused_before_anything_is_read_but_the_page_
             ("GET", "/api/families"),
             ("GET", "/api/repos"),
             ("POST", "/api/refresh"),
+            ("GET", "/api/settings"),
+            ("POST", "/api/settings"),
+            ("POST", "/api/repos"),
+            ("DELETE", "/api/repos"),
         ] {
             let r = a.handle(&Request {
                 site: Some(site),
@@ -132,12 +140,14 @@ fn a_cross_site_call_to_the_api_is_refused_before_anything_is_read_but_the_page_
 #[test]
 fn a_405_names_the_allowed_methods_and_head_answers_like_get() {
     let a = app(Arc::new(Mutex::new(items())));
-    a.repos[0].refresh().unwrap();
+    refreshed(&a);
     for (method, path, allow) in [
         ("POST", "/", "GET, HEAD"),
         ("GET", "/api/refresh", "POST"),
         ("POST", "/api/tree/1", "GET, HEAD"),
         ("POST", "/api/item/1", "GET, HEAD"),
+        ("PUT", "/api/repos", "GET, HEAD, POST, DELETE"),
+        ("PUT", "/api/settings", "GET, HEAD, POST"),
     ] {
         let r = a.handle(&get(method, path));
         assert_eq!(

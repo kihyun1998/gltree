@@ -3,6 +3,7 @@
 
 mod app;
 mod http;
+mod keeper;
 mod repo;
 mod routes;
 #[cfg(test)]
@@ -10,8 +11,9 @@ mod tests;
 
 pub use app::App;
 pub use http::{bind, serve};
-pub use repo::{Configure, Open, Repo};
+pub use keeper::Keeper;
+pub use repo::Open;
 
 /// The version of the JSON shapes this module answers with, besides `/api/tree`'s, which is `tree`'s.
-pub const JSON_VERSION: u32 = 6;
+pub const JSON_VERSION: u32 = 7;
 pub const DEFAULT_PORT: u16 = 7420;

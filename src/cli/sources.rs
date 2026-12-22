@@ -3,6 +3,7 @@ use gltree::adapters::gitlab::GitLab;
 use gltree::adapters::gitlab::login;
 use gltree::adapters::gitlab::remote::Remote;
 use gltree::adapters::repos::RepoList;
+use gltree::adapters::settings::Settings;
 use gltree::adapters::snapshot::SnapshotFile;
 use gltree::tracker::{Error as TrackerError, Tracker};
 use std::path::{Path, PathBuf};
@@ -36,10 +37,17 @@ pub(super) fn source(snapshot: Option<PathBuf>) -> Result<Box<dyn Tracker + Send
     })
 }
 
-pub(super) fn repo_list() -> Result<RepoList, TrackerError> {
-    let home = std::env::home_dir()
-        .ok_or_else(|| TrackerError::unreadable("the home folder", "the system names none"))?;
-    RepoList::load(RepoList::file_in(&home))
+fn home() -> Result<PathBuf, TrackerError> {
+    std::env::home_dir()
+        .ok_or_else(|| TrackerError::unreadable("the home folder", "the system names none"))
+}
+
+pub(super) fn repo_list_file() -> Result<PathBuf, TrackerError> {
+    Ok(RepoList::file_in(&home()?))
+}
+
+pub(super) fn settings_file() -> Result<PathBuf, TrackerError> {
+    Ok(Settings::file_in(&home()?))
 }
 
 fn registered_clone(path: &Path) -> Result<(), TrackerError> {

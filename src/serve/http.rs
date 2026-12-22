@@ -17,6 +17,7 @@ pub(super) struct Request<'a> {
     pub(super) host: Option<&'a str>,
     pub(super) origin: Option<&'a str>,
     pub(super) site: Option<&'a str>,
+    pub(super) body: &'a [u8],
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -37,6 +38,7 @@ pub(super) enum Status {
     Forbidden,
     NotFound,
     MethodNotAllowed,
+    Conflict,
     TooLarge,
     BadGateway,
 }
@@ -49,6 +51,7 @@ impl Status {
             Status::Forbidden => 403,
             Status::NotFound => 404,
             Status::MethodNotAllowed => 405,
+            Status::Conflict => 409,
             Status::TooLarge => 413,
             Status::BadGateway => 502,
         }
@@ -61,6 +64,7 @@ impl Status {
             Status::Forbidden => "Forbidden",
             Status::NotFound => "Not Found",
             Status::MethodNotAllowed => "Method Not Allowed",
+            Status::Conflict => "Conflict",
             Status::TooLarge => "Content Too Large",
             Status::BadGateway => "Bad Gateway",
         }
@@ -155,7 +159,8 @@ fn answer(stream: TcpStream, app: &App) -> io::Result<()> {
             false,
         );
     }
-    io::copy(&mut reader.by_ref().take(h.length), &mut io::sink())?;
+    let mut body = Vec::new();
+    reader.by_ref().take(h.length).read_to_end(&mut body)?;
     let res = app.handle(&Request {
         method: h.method,
         path: h.path,
@@ -163,6 +168,7 @@ fn answer(stream: TcpStream, app: &App) -> io::Result<()> {
         host: h.host,
         origin: h.origin,
         site: h.site,
+        body: &body,
     });
     write(&stream, &res, h.method == "HEAD")
 }

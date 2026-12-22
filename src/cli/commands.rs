@@ -127,6 +127,11 @@ order the page names; on the right is the selected family's
 tree, read fresh, every item linked to its page on the server. The refresh
 button reads the whole tracker again. It writes nothing to the tracker.
 
+The Settings button opens a page that sets automatic refresh (the repo shown
+is read again every hour while the page is visible, unless set otherwise),
+adds and removes registered repos, and chooses the theme. The settings are
+kept in ~/.gltree/settings.toml.
+
 With repos registered by `gltree serve add`, it shows every one of them,
 wherever it runs: a tab above the page for each, in the order they were
 registered, with how many items it has open. Every registered repo is read
@@ -134,7 +139,9 @@ at start, all at once, and the refresh button reads the repo shown. With
 none registered, it shows the clone it runs in. --snapshot shows that file
 alone and leaves the list out. The list is ~/.gltree/repos.toml (~ is your
 home folder, %USERPROFILE% on Windows); `serve add`, `serve list` and
-`serve remove` keep it, and no other command reads it.
+`serve remove` keep it, as the settings page does, and no other command
+reads it. A running serve shows a change to it within seconds; when the last
+repo goes, it shows the clone it was started in, if any.
 
 Badges come from `[[badges]]` in the repo config: each names a label prefix,
 and a root's label that starts with it is shown as a badge. A badge with
@@ -153,7 +160,8 @@ Output:
   Text: the address, `http://127.0.0.1:PORT/`, before the first read starts.
   On stderr, a line when the first read starts and one when it ends, with
   the number of families and the time it took, or with why it failed; with
-  repos registered, one such line for each repo, its name first.
+  repos registered, one such line for each repo, its name first, a repo added
+  while it runs included.
 
 Requirements:
   With no repo registered, run it inside a clone of the GitLab project. It

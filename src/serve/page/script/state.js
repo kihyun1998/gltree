@@ -24,13 +24,23 @@ const droppedOnSwitch = () => ({
   resultAt: -1,
   zoom: null,
   fallback: null,
+  triedAt: 0,
+  quiet: 0,
 });
 
 const page = {
+  listing: null,
+  listTicket: 0,
+  changingList: false,
   repos: [],
   repo: null,
   generation: 0,
-  tabTimer: 0,
+  watchTimer: 0,
+  quietReads: 0,
+  settings: null,
+  settingsLine: Promise.resolve(),
+  confirming: null,
+  repoRows: null,
   axes: { state: 'todo', kind: 'all' },
   showDone: false,
   treeRequest: 0,
@@ -51,8 +61,52 @@ function insideZoom(target) {
   return !!(path && pathTo(path[path.length - 1], target));
 }
 
-function listRepos(names) {
-  page.repos = names;
+function keepListing(value) {
+  page.listing = value;
+  page.repos = value.repos.map(repo => repo.name);
+  if (!page.repos.includes(page.confirming)) page.confirming = null;
+}
+
+function takeListTicket() {
+  return ++page.listTicket;
+}
+
+function beginListChange() {
+  page.changingList = true;
+  page.listTicket++;
+}
+
+function endListChange() {
+  page.changingList = false;
+}
+
+function askToRemove(name) {
+  page.confirming = name;
+}
+
+function keepRepoRows(html) {
+  page.repoRows = html;
+}
+
+function keepSettings(value) {
+  page.settings = value;
+}
+
+function lineUpSettings(change) {
+  page.settingsLine = page.settingsLine.then(change);
+}
+
+function beginQuietRead() {
+  page.quiet = ++page.quietReads;
+  return page.quiet;
+}
+
+function endQuietRead() {
+  page.quiet = 0;
+}
+
+function keepTry() {
+  page.triedAt = Date.now();
 }
 
 function switchRepo(name) {
@@ -257,8 +311,8 @@ function dropFallback() {
   page.fallback = null;
 }
 
-function keepTabTimer(timer) {
-  page.tabTimer = timer;
+function keepWatchTimer(timer) {
+  page.watchTimer = timer;
 }
 
 function keepFlashTimer(timer) {

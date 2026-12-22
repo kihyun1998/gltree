@@ -8,16 +8,18 @@ a refresh button, the badges a repo names in its config, the roots grouped and n
 version where the config names a version axis, a search over every item, and an issue view
 that reads one item's body and comments. It
 shows the tracker of the clone it runs in, or, once repos are registered in `~/.gltree/repos.toml`,
-every registered repo behind a row of tabs.
+every registered repo behind a row of tabs. A settings page keeps that list, sets how often the repo
+shown is read again by itself, and chooses the theme.
 
 ## Governing decisions
 **None.** The shape rests on issue #27, confirmed with the maintainer (2026-11-19), and on the
 reasons below.
 
 ## Design model
-- **Read only.** The server calls only the tracker port's reads: `all_items` through `tree::tree`,
+- **The tracker is read only.** The server calls only the tracker port's reads: `all_items` through `tree::tree`,
   `level` through `tree::live_tree` (`Repo::read_all`, `Repo::tree_of`), and `item_rendered` for
-  `/api/item/N` (`Repo::item_of`). Nothing on the page writes (issue #27, out of scope).
+  `/api/item/N` (`Repo::item_of`). Nothing on the page writes to a tracker (issue #27, out of scope); the
+  settings page writes the two files under `~/.gltree` and nothing else (#63).
 - **The repo list** (issue #45, maintainer, 2026-11-24). `~/.gltree/repos.toml` holds `[[repo]]`
   entries, each a `name` and the absolute `path` of a clone, in the order they were registered
   (`repos::RepoList`); the home folder is `std::env::home_dir`, which reads `USERPROFILE` first on
@@ -37,17 +39,19 @@ reasons below.
   compares the query's value as sent, with no decoding. The file is read whole and refused as
   malformed when it breaks a rule `add` holds (a taken or bad name, a relative path) or names a key
   it does not take; it is written through `snapshot::replace_file`, so a failed write leaves the old
-  list. `serve add`, `serve list` and `serve remove` read no repo config, so they run anywhere.
+  list. Every change goes through `RepoList::change` (*Two writers*, below), and `repos::register` is the
+  one place that refuses a clone, for `serve add` and the page alike; only the end of a name-taken
+  refusal differs (`--name` on the command line, "give another name" on the page). Two clones wanted under one name, which only the page can ask for (the first repo and the clone `serve` was started in), are refused before the list is read. `serve add`, `serve list` and `serve remove` read no repo config, so they run anywhere.
 - **What `serve` shows** (#45). With no `--snapshot` and at least one repo registered, every
-  registered repo, wherever it runs (`cli::serve::serve_registered`); with none, the clone it runs in, as
-  before (`cli::serve::serve_clone`); with `--snapshot`, that file alone, the list not even read, so a
+  registered repo, wherever it runs (`cli::serve::serve_registered`); with none, the clone it runs in
+  (`cli::serve::serve_alone`); with `--snapshot`, that file alone, the list not even read, so a
   broken list does not stop it. A list that cannot be read stops `serve` with exit 2 before the
-  address. Each registered repo is a `serve::Repo`: its name, its `Open` over `cli::sources::registered_tracker`,
-  its `Configure` over `cli::sources::registered_config` and its kept read. Before the address, each clone's
-  `origin` and glab login are read with no network (`server_in`, the same as `server` with the
-  clone's folder); a failure there (a clone that is gone, an `origin` or login that fails) becomes that
-  repo's first read, so its tab fails with the reason and the others run. Every
-  repo's first full read starts at once, each on its own thread (`App::start` with the repo's index),
+  address. Each registered repo is a `serve::Repo`: its name, its path, its `Open` over `cli::sources::registered_tracker`,
+  its `Configure` over `cli::sources::registered_config` (both through `Keeper`, below) and its kept read. Each clone's
+  `origin` and glab login are read by its own reads (`server_in`, the same as `server` with the
+  clone's folder); a failure there (a clone that is gone, an `origin` or login that fails) is that
+  repo's failed read, so its tab fails with the reason and the others run. Every
+  repo's first full read starts at once, each on its own thread (`App::read_first`),
   since one read of a real tracker takes about 30–45 s (maintainer, 2026-11-24); stderr says when they
   start and, per repo with its name first, when each ends. A refresh reads the repo it names only.
 - **A registered repo's config is read with each full read** (#46). `Repo::read_all` opens the
@@ -60,7 +64,7 @@ reasons below.
   config. Until a first read succeeds the repo has the default config, which shows no badges and no
   tree. A walk reads no config: it takes the kept one, so the walked tree and the list keep one config
   between refreshes (#46, worker's judgement, 2026-11-24, following the issue's plan). With no repo
-  registered, `serve_clone` reads the clone's config once before the address and a broken one stops
+  registered, `serve_alone` reads the clone's config once before the address and a broken one stops
   `serve` with exit 2, as before; that `Repo` has no `Configure` and keeps the config it was given.
   `RepoConfig::scheme` knows one scheme, so today only `badges` shows which config a read used.
 - **Two reads.** The full read (`tree::tree` with no root, every family, finished ones included)
@@ -69,7 +73,7 @@ reasons below.
   the server it walks from N (`walk`, as `tree N` does), from a snapshot it reads the file again. A
   full read of a tracker of a few thousand items took about 45 s (maintainer, measured, 2026-11-19),
   so the page shows the kept read at once and swaps in the walked tree when it arrives.
-- **The tracker is opened per read** through `serve::Open`, a closure `serve_clone` builds over `source`,
+- **The tracker is opened per read** through `serve::Open`, a closure `serve_alone` builds over `source`,
   the same opener every other command uses (for a registered repo, over `registered_tracker`, which
   checks the clone is there before `server_in` and reads no config): a `SnapshotFile` for `--snapshot`, otherwise `server()`,
   with a failure to open kept as the tracker's own error — so a refresh after a new login picks it up,
@@ -78,17 +82,17 @@ reasons below.
 - **No async runtime and no new dependency** (issue #27: smallest footprint, matching the blocking
   HTTP client). `std::net::TcpListener` bound to `Ipv4Addr::LOCALHOST` (`bind`); each connection on
   its own thread (`serve`), so a 45 s refresh or a browser's idle pre-opened socket does not stall the
-  others; a 10 s read timeout ends an idle one. The head is read to 16 KiB, a body to 64 KiB and
-  discarded; every answer closes the connection (`answer`, `parse_head`, `write`). HEAD answers as
+  others; a 10 s read timeout ends an idle one. The head is read to 16 KiB, a body to 64 KiB
+  whole (`Request::body`); every answer closes the connection (`answer`, `parse_head`, `write`). HEAD answers as
   GET without the body, and a 405 names its `Allow` (RFC 9110). A failed accept waits 100 ms before the
   next, so a lasting error (no file handles left) does not spin a core. A judgement over a small server
-  crate (reading, 2026-11-19): the six routes need no more. `/api/tree/N` and `/api/item/N` share
+  crate (reading, 2026-11-19): the seven routes need no more. `/api/tree/N` and `/api/item/N` share
   one branch of `App::handle` (`ReadOne`), so a number that does not parse, a method other than GET
   or HEAD, `?repo=` and the 404 / 502 split are the same for both.
 - **The address comes first, the first read after it** (issue #35, confirmed with the maintainer,
   2026-11-23; it reverses #27's "the first full read happens at start, before the address is printed",
   maintainer, 2026-11-20). On a tracker of 2,803 items on a self-hosted CE the old order showed nothing
-  in the terminal for about a minute (maintainer, measured, 2026-11-20). Before the address, `serve_clone`
+  in the terminal for about a minute (maintainer, measured, 2026-11-20). Before the address, `serve_alone`
   calls `source` once: for the server that reads git's `origin`, the glab login and the CA certificate
   with no network; for `--snapshot` it opens the file and refuses a directory (`SnapshotFile::open`; on Linux and
   macOS opening a directory succeeds, so the open alone would let one through). Either failing exits
@@ -116,19 +120,20 @@ reasons below.
   website from reading the tracker through DNS rebinding; a head with two `Host` lines is refused
   (400). Under `/api/`, a request a browser marks `Sec-Fetch-Site` other than `same-origin` or
   `none` is refused, so another site's page cannot make the server walk the tracker with the user's
-  token; a refresh whose `Origin` is another site's is refused too, for a browser that sends no
-  `Sec-Fetch-Site`. A request with neither header (curl, a script on the machine) is served
+  token; any method there but GET and HEAD whose `Origin` is another site's is refused too, for a browser that sends no
+  `Sec-Fetch-Site`: a refresh, and a change of the settings or the repo list (#63). A request with neither header (curl, a script on the machine) is served
   (`App::ours`, `App::handle`). Every answer sets `no-store`, `nosniff`,
   `no-referrer` and a CSP allowing only the page's inline script and style and `connect-src 'self'`.
   `/api/repos` is under `/api/`, so the same checks hold for it, and a repo name is never a path:
   the server looks it up among the registered names and opens only the clone path the list holds.
-- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 6 (5 before #58, 4 before #51, 3 before #47, 2 before #45) —
-  `{version, repos: [{name, state, error, read_at, families, open}]}`, `{version, repo, state, error,
+- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 7 (6 before #63, 5 before #58, 4 before #51, 3 before #47, 2 before #45) —
+  `{version, showing, clone, read_at, error, repos: [{name, path, state, error, read_at, families, open}]}`, `{version, repo, state, error,
   read_at, badges, versions, tree}` (`versions` `null` with no version axis or no kept read, otherwise
   `[{value, roots, done, open, released}]`, `versions::to_json`, *Target versions* below), `/api/item/N`'s `{version, number, title, state, labels, url, body, body_html,
   comments: [{author, created_at, internal, body, body_html}]}` and `{version, error}`; `/api/item/N`
   came with #48 at version 4, since adding an endpoint changes no existing shape, and its `comments`
-  is `null` where the source did not record them ([not-recorded-is-not-none](not-recorded-is-not-none.md)); `repos` is the registered repos in the order they
+  is `null` where the source did not record them ([not-recorded-is-not-none](not-recorded-is-not-none.md)); `showing` is `registered`, `clone`, `snapshot` or `nothing` (*The list while serving*, below), `clone` the clone
+  `serve` was started in as `{name, path}` or `null`, `read_at` the last read of the clone or snapshot shown, `null` with registered repos, whose own `read_at` says it, and `error` why the list cannot be read; `repos` is the registered repos in the order they
   were registered, empty with none registered or with `--snapshot`, and `families` and `open` count
   the kept read's families and open items, counted once when the read ends (`open_items`), `null`
   until one has; `repo` is the repo's name, `null` for the clone it runs in. With repos registered,
@@ -140,13 +145,76 @@ reasons below.
   written by `utc` with no date crate. Status: 404 for an unknown path or number, 405 for a known path
   with another method, 400 / 413 for a head or body it will not read, 403 as above, 502 for a read
   that failed, with the tracker's message.
+- **What the server needs of the computer it runs on is one trait, `Keeper`** (#63): the repo list and the
+  settings, read and changed as their files hold them then, the clone `serve` was started in, and a clone's
+  tracker and config. `cli::serve::HomeKeeper` is the real one over `~/.gltree`; the tests hold one in memory
+  (`FakeKeeper`), so no test in `src/serve/` touches a home folder.
+- **The list while serving** (#63). `App::sync` reads the list file on every `/api/repos` and every call that
+  names a repo, and brings the repos shown in line with it, so a repo added or removed on the page or by `serve
+  add` and `serve remove` shows with no restart. A repo is the same one while its name and path are; a new one
+  gets its first read on a thread, and one that kept both keeps its read. The lock on the repos shown is held
+  over the file read, so two requests at once start one first read. Three cases are settled:
+  - A repo removed while it is read goes at once. The read ends on its own `Arc` and is dropped with it.
+  - A list that breaks while `serve` runs changes nothing shown: `/api/repos` carries the reason in `error`, the
+    settings page says it, and a change is refused, so the broken file is never written over.
+  - The last repo gone shows what a restart would: the clone `serve` was started in, or, outside one,
+    where a restart would stop with exit 2, a page that says no repo is registered and leads to the settings
+    (`Shown::Nothing`; maintainer, #63). The first repo added takes the clone's place, and the clone joins it
+    only when asked (`clone_too`), both or neither.
+  With `--snapshot` the list is never read, and a change to it answers 409.
+- **Two writers** (#63). `serve` and the `serve add` / `serve remove` of another terminal can write one file at
+  the same time. `lock::change` takes an exclusive `File::lock`, and inside it the file is read, changed and
+  written, so a change is made to what the file holds then and never to a copy read earlier. The lock is on
+  `<file>.lock` beside the file, since `replace_file` renames a new file into place and a lock on the old one would
+  guard a file no longer there. On a file system without locks the change runs
+  without one: `ErrorKind::Unsupported`, and `ENOLCK` by its number (37 on Linux, 77 on macOS, from the `libc`
+  crate 0.2.191), which NFS with no lock service answers and std 1.96 gives no kind (`no_locks_here`). A reader takes no lock: 4 readers of 200 reads each beside 8 writers saw no missing or
+  half-written list in 8 runs on Windows (`changes_made_at_once_are_all_kept`, 2026-12-22).
+- **The settings** (#63) are `~/.gltree/settings.toml`: `auto_refresh` (`true`), `refresh_minutes` (60; one of 15,
+  30, 60, 180, 720) and `theme` (`system`, `light`, `dark`), each optional. They sit in a file because a browser keeps
+  its own storage per port, and `--port 0` changes it. A change names only what it changes and is merged into the
+  file. A file that breaks a rule is refused whole: the page uses the defaults and says why, and a change is
+  refused until the file is mended. `/api/settings`' shape is in the README.
+- **Automatic refresh** (#63; on, every hour, from the start: maintainer). The page decides, not the server,
+  since only the page knows which repo is shown and whether it is visible: a page nobody looks at costs the tracker
+  nothing. `readIfDue` runs only at the end of `watchList`, with the list just read; `watchList` runs every 3 s, and at once when
+  a repo's read arrives, when the settings change and when the page becomes visible, so a repo opened or returned to
+  after its time is read then. The time counts from the server's last read of the repo (`serverReadAt`, from
+  `/api/repos`), not from the copy the window holds: with the repo open in two windows, one read serves both. The
+  other window sees a newer `read_at` and takes that read from `/api/families` quietly (`takeNewerRead`), with no read
+  of the tracker; with automatic refresh off it stays as it is. The page's own last try counts where it is
+  later (`page.triedAt`), so a read that
+  fails is tried again after the interval and not on the next tick, and a clock that disagrees with `read_at` does
+  not start one read after another (seen with the page's clock moved 61 minutes on: 7 reads in place of one).
+  A hidden page sets no timer.
+- **A quiet refresh** (`refreshQuietly`, `settlePage`; #63) changes what is read and leaves the reader where they
+  were: no busy button, no reading dot on the shown repo's tab, no fade and no counting. The selected family stays
+  while it is in the tree, even when it no longer belongs to the list shown (`pickRoots(true)`), so finishing a
+  family does not close an issue being read. The list keeps the first row in sight at its height, except at the
+  top, where it stays at the top; the detail keeps its scroll. Focus moves only when what held it was drawn again. An open
+  version menu and an open search keep their place. The refresh button pressed meanwhile takes over
+  (`endQuietRead`), and a switch of repo drops the read's answer. A failure shows the banner the button's does.
+- **The settings page** (#63; the maintainer picked variant A of three) covers the tree, which stays in place
+  with `visibility:hidden`, so its scroll, folds and open issue are there on the way back. It is opened by the
+  Settings button and closed by it, by "← Back to the tree" and by Escape; a search result or a changed address
+  closes it too. The next read's time is its largest line. Its parts are updated in place, a refused
+  removal and an unreadable list each on a line of its own, and the repo rows are
+  drawn again only when their markup changed, so a tick of the watch takes neither focus nor typed text. While a
+  change to the list is on its way no poll runs and an earlier poll's answer is dropped (`beginListChange`), so
+  an old list never undoes a change on the page. Changes to the settings go one after another
+  (`lineUpSettings`), so the last choice is the one kept.
+- **The theme** (#63) is `data-theme` on `<html>`, written into the page by the server (`routes::page`), so a page
+  opened dark is never drawn light first. The palette is one set of `light-dark()` values that follow
+  `color-scheme`, and the two `data-theme` rules hold only under `forced-colors:none`, so forced colours follow the
+  system whatever the theme.
 - **Default port 7420**, a free pick (worker's judgement, 2026-11-19); `--port 0` takes a free one and
   the printed address says which.
 - **The page** (`src/serve/page/`): hand-written HTML (`index.html`), CSS (`style.css`) and JS
   (`script/`, one file per view: `list.js` the root list and its head, `detail.js` the detail pane
   and the zoom, `relations.js` the relation rows the detail pane and the issue view share, `tree.js`
-  the tree rows and folds, `issue.js` the issue view, `search.js`, `tabs.js` the repo tabs and
-  `boot`, `reads.js` the reads and the whole-page paint, `focus.js` the redraw focus rule,
+  the tree rows and folds, `issue.js` the issue view, `search.js`, `tabs.js` the repo tabs, which
+  repo is shown and `boot`, `reads.js` the reads, the whole-page paint and the quiet one, `watch.js` the
+  watch on the list and automatic refresh, `settings.js` the settings page, `focus.js` the redraw focus rule,
   `common.js` the shared helpers, the finished rule among them, `state.js` the page state, and
   `main.js` the event wiring), each embedded at compile time (`include_str!`) and put together once
   into `PAGE` (`src/serve/routes.rs`): the scripts joined in the order `SCRIPT` lists them,
@@ -165,8 +233,8 @@ reasons below.
   sets (maintainer, 2026-11-19). "None" and "Nothing left to do" (or "Nothing in this view", below) are what an empty list and its detail
   say.
 - **The page state** (#52, #55). What the page keeps between acts is the fields of one object, `page`
-  (#52: the bugs of #30, #31, #37 and #42 came from 28 globals and hand-made redraws meeting); two states
-  stay in the DOM, the refresh button's `busy` class and the results' `hidden`. Every script reads
+  (#52: the bugs of #30, #31, #37 and #42 came from 28 globals and hand-made redraws meeting); three states
+  stay in the DOM, the refresh button's `busy` class, the results' `hidden` and the settings page's `hidden`. Every script reads
   `page`, and only `state.js` writes to it, so a redraw bug is traced to a function there (maintainer,
   2026-12-22, over one reducer, functions per concern and state split by view). An act of the reader is one
   function: choosing a family (`chooseRoot`), going to an item (`goToItem`), choosing a search
@@ -180,7 +248,7 @@ reasons below.
     selected family keeps the old scroll and puts focus on another family's row; before `redrawList` reads
     the selection, "Finished" leaves the old family's detail drawn (headless Edge, 2026-12-22).
   - **A repo switch drops what `droppedOnSwitch` lists and nothing else**, and a new field that belongs to
-    one repo goes there. `repos`, `tabTimer`, `axes`, `showDone` and `flashTimer` stay, and `generation`,
+    one repo goes there. What belongs to the page or the list stays (`listing`, `repos`, `settings`, `watchTimer`, `axes`, `showDone`, `flashTimer` among them), and `generation`,
     `treeRequest` and `itemRequest` only count up: back at 0, `itemRequest` lets a late `/api/item` answer
     of the repo before be drawn, and without `flashTimer` the flash of the repo before ends the busy state of
     this one's refresh (headless Edge, 2026-12-22).
@@ -228,7 +296,7 @@ reasons below.
   issue's Decided design). A closed root's row shows `closed` and its date in the browser's locale, as
   prototype D did (`closedOnHtml`). Each group follows the WAI-ARIA radio group pattern: one Tab stop, the
   checked radio (`tabIndex` 0, the rest -1); the arrow keys move and choose, wrapping, and Home and End
-  go to the ends (`onRadioKey`); a click or Space chooses (`chooseAxisValue`). The checked radio is `--ink` on
+  go to the ends (`onRadioKey`, which the settings page's radios share, with `markRadio`); a click or Space chooses (`chooseAxisValue`). The checked radio is `--ink` on
   `--surface`, so it reads in both themes, and `Highlight` under forced colours (below). An empty view
   says "None" in the list, and the detail
   "Nothing left to do" under To do · All and "Nothing in this view" otherwise. A go-to into a root
@@ -392,8 +460,8 @@ reasons below.
   read failed, its `title` naming why. The chosen tab has `aria-current="page"` and shows today's page
   for that repo unchanged: every API call carries `?repo=` (`repoQuery`). With none registered (`page.repos`
   empty) the row stays hidden and no call carries `repo`. The page asks `/api/repos` first (`boot`),
-  again every 1.5 s while any repo is read (`refreshTabs`, one timer), and again when the shown repo's read
-  ends (`takeFamilies`), or a refresh of it fails with an error status (`request`), so its tab shows the failure; the buttons are made once and updated in place (`updateTab`), compared by name as strings
+  again every 1.5 s while any repo is read and every 3 s otherwise (`watchList`, one timer), and again when the shown repo's read
+  ends (`takeFamilies`), or a refresh of it fails with an error status (`request`), so its tab shows the failure; the buttons are made again only when the list changed (`drawTabs`) and updated in place otherwise (`updateTab`), compared by name as strings
   and never put into a selector, so a tab with focus keeps it through an update. The chosen tab is
   the address after `#`, the name through `encodeURIComponent`: a click sets `location.hash` and the
   `hashchange` that follows switches (`showRepo`), so the back button goes to the tab before and a reload
@@ -506,7 +574,8 @@ reasons below.
   `moveHighlight`), below its version's stuck header where it has one (#64: coming from above it stopped at the
   list's edge, with 36.5 of its 84px under the header, and 46 once the header grew), whenever the list is
   drawn or the selection moves: a refresh draws the list again at its top, and a change of state or kind can leave the selected row outside the part shown; a row that keeps focus
-  through a refresh is brought into view after it (*Focus survives a redraw*, below). A change in the
+  through a refresh is brought into view after it (*Focus survives a redraw*, below). An automatic refresh
+  keeps the list where it is instead (*A quiet refresh*, above). A change in the
   list's own size moves the highlight only (`listResize`, a `ResizeObserver` on `.list`, observed again
   by each `paintPage`), so it does not take the list away from where the reader scrolled it: a window
   resize, and the scrollbar going when a crossfade's ghost leaves, which reflows rows that wrap by width
@@ -514,7 +583,7 @@ reasons below.
   kept that height; measured in headless Edge, 2026-12-16). A row reached by
   Tab is brought into view by the browser's own focus scrolling. Only desktop full-screen windows were
   judged; narrow windows are out of scope (maintainer, 2026-11-23). The page declares
-  `color-scheme: light dark`, so under a dark system theme the two scrollbars and other native controls
+  `color-scheme: light dark` unless a theme is chosen, so under a dark system theme the two scrollbars and other native controls
   are dark too. The highlight and the list's crossfade ghost are positioned against `.list`, their
   containing block, so they scroll with the rows. The detail's ghost is positioned against the split,
   which does not scroll; it is the old `.detail` itself, a scroll container of its own, and keeps the
@@ -648,7 +717,7 @@ reasons below.
     with a NUL character, which the HTML parser turns into U+FFFD, so its header never matched its key.
 - **What each act draws** (maintainer, 2026-11-19: selecting a family must not stutter; a detail
   drawn a second time when the walk's tree arrives plays its entrance and ring again). The first read
-  and a refresh draw the whole page (`paintPage`): the hero counts up, and the list and the detail fade in.
+  and a refresh by the button draw the whole page (`paintPage`; an automatic one, *A quiet refresh*, above): the hero counts up, and the list and the detail fade in.
   A change of state or kind (`redrawList`) sets the radios' state, their counts and the order words in
   place (`updateListHead`), so a radio operated by keyboard keeps focus; the "Show done items" switch
   sits in the top bar, which no act draws again.
@@ -666,8 +735,8 @@ reasons below.
   items, so a selection there takes this path (read-only run, 2026-11-20). Clicking the
   selected family again reads `/api/tree/N` again and puts it in place through `drawDetail`, with no fade
   (worker's judgement, 2026-11-19).
-- **Focus survives a redraw** (issue #37, 2026-11-24). The two acts that rebuild what may hold
-  focus, `paintPage` (the first read and a refresh) and `drawDetail` (a walked tree, an unfold, the "Show done
+- **Focus survives a redraw** (issue #37, 2026-11-24). The three acts that rebuild what may hold
+  focus, `paintPage` (the first read and a refresh), `settlePage` (an automatic refresh) and `drawDetail` (a walked tree, an unfold, the "Show done
   items" switch), note before they redraw whether focus is inside what they replace (`holdFocus`), and
   afterwards focus its counterpart in what was drawn (`focusTarget`), by a key that survives the redraw: a
   family row by its number (`data-s`; where a root is in two version groups, also by the group its row sits in, `data-sg`), a sub-family row by its item number (`data-x`), a tree row by
@@ -752,21 +821,23 @@ reasons below.
 ## Code
 - `src/serve/mod.rs — JSON_VERSION, DEFAULT_PORT`
 - `src/core/versions.rs — Group, parts, by_number, order, groups, to_json`; `src/core/tree.rs — is_finished`
-- `src/serve/repo.rs — Open, Configure, Repo, Repo::named, Repo::of_clone, Kept, Kept::new, Done, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
-- `src/serve/app.rs — App, App::new, App::registered, App::start, App::repos_json, App::repo, App::ours`
-- `src/serve/routes.rs — INDEX, STYLE_MARK, SCRIPT_MARK, holds, PAGE, SCRIPT, ReadOne, App::handle`
+- `src/serve/keeper.rs — Keeper`
+- `src/serve/repo.rs — Open, Configure, Repo, Repo::at, Repo::started, Kept, Kept::new, Done, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::read_at, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
+- `src/serve/app.rs — App, Shown, App::of_clone, App::of_snapshot, App::of_registered, App::start, App::sync, App::read_first, App::repos_json, App::repo, App::register, App::unregister, App::settings_json, App::change_settings, App::ours`
+- `src/serve/routes.rs — INDEX, STYLE_MARK, SCRIPT_MARK, THEME_MARK, holds, PAGE, page, SCRIPT, ReadOne, App::handle`
 - `src/serve/http.rs — Request, Head, Status, Response, bind, serve, answer, parse_head, write`
-- `src/serve/tests/` — the server's answers through `App::handle`: `requests.rs` (refusals, methods, the page), `reads.rs` (full reads, walks, item reads), `registered.rs` (registered repos and their configs); `page_state.rs` reads the page's scripts: none but `state.js` writes to the page state (The page state); `page.rs` reads `style.css` itself: no chosen control is drawn with an outline, and no outline but the page's focus rule replaces a focus ring (Chosen controls and marks under forced colours; The focus ring)
+- `src/serve/tests/` — the server's answers through `App::handle`: `requests.rs` (refusals, methods, the page), `reads.rs` (full reads, walks, item reads), `registered.rs` (registered repos and their configs), `changes.rs` (the list and the settings changed while serving, over the in-memory `FakeKeeper`); `page_state.rs` reads the page's scripts: none but `state.js` writes to the page state (The page state); `page.rs` reads `style.css` itself: no chosen control is drawn with an outline, and no outline but the page's focus rule replaces a focus ring (Chosen controls and marks under forced colours; The focus ring)
 - `src/core/item.rs — Item::desc_html, Comment::body_html` (never written to a snapshot or `show --json`)
 - `src/tracker/mod.rs — Tracker::item_rendered` (a source that renders nothing answers `item_with_comments`)
-- `src/adapters/repos.rs — Repo, RepoList, RepoList::file_in, RepoList::load, RepoList::add, RepoList::remove, RepoList::save, name_error, clone_at, default_name`
+- `src/adapters/repos.rs — Repo, RepoList, RepoList::file_in, RepoList::load, RepoList::add, RepoList::remove, RepoList::change, Wanted, register, name_error, clone_at, default_name`
+- `src/adapters/settings.rs — Settings, Settings::file_in, Settings::load, Settings::with, Settings::change, Change, Theme, REFRESH_MINUTES`; `src/adapters/lock.rs — read, change, locked, no_locks_here`
 - `src/adapters/snapshot.rs — SnapshotFile::open` (the check before the address, a directory refused)
 - `src/adapters/config.rs — Badge` (serialised as it is into `/api/families`' `badges`)
 - `src/tracker/fake.rs — FakeTracker::fail_all_items` (the unit test that a walk reads no full tracker)
-- `src/serve/page/index.html`, `src/serve/page/style.css`, `src/serve/page/script/` (`state.js`, `common.js`, `focus.js`, `list.js`, `tree.js`, `relations.js`, `detail.js`, `issue.js`, `search.js`, `tabs.js`, `reads.js`, `main.js`)
+- `src/serve/page/index.html`, `src/serve/page/style.css`, `src/serve/page/script/` (`state.js`, `common.js`, `focus.js`, `list.js`, `tree.js`, `relations.js`, `detail.js`, `issue.js`, `search.js`, `tabs.js`, `reads.js`, `settings.js`, `watch.js`, `main.js`)
 - `src/cli/commands.rs — Command::Serve, ServeList`
-- `src/cli/serve.rs — serve_command, serve_clone, serve_registered, listen, print_address`
-- `src/cli/sources.rs — repo_list, registered_clone, registered_config, registered_tracker, source, server, server_in`
+- `src/cli/serve.rs — serve_command, HomeKeeper, serve_alone, serve_registered, listen, print_address`
+- `src/cli/sources.rs — repo_list_file, settings_file, registered_clone, registered_config, registered_tracker, source, server, server_in`
 - `tests/cli/serve.rs — serve_in, read_families, serve_that_stops, the serve_* tests, in_home, stand_in, read_repos`; `tests/cli/support.rs — gltree, gltree_cmd, at_home`: `gltree` and `gltree_cmd` give every command they start a temporary home (`HOME` and `USERPROFILE`), and every test that runs `serve` or a `serve` subcommand starts it through them; the few tests that start the binary by hand run `tree`, `check`, `new`, `move` and `sync`, which never read `~/.gltree`; `serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one_named` serves three registered clones, two backed by local stand-ins that answer every GraphQL request with one page of work items and count the requests, and one whose folder is deleted, then rewrites one clone's `.gltree.toml` and breaks it, refreshing after each; `serve_prints_its_address_while_the_first_read_still_waits_on_the_server` holds the first read behind a local listener that never answers, since a snapshot's read ends too fast to show the order
 
 ## Reference behaviour
@@ -784,6 +855,20 @@ reasons below.
 - [reading-the-server](reading-the-server.md) — a refresh costs a full read; selecting a family costs a walk.
 
 ## Known holes / open
+- #63's page was checked in headless Chrome over CDP against the real binary, a temporary home folder and
+  made-up clones over a local stand-in, the page's clock moved on by script (2026-12-22): a quiet refresh keeping
+  the selection, the rows' place on screen, the detail's scroll, folds, unfolded items, focus in the tree, on a
+  list row, in the version menu and on a search result, and an open issue whose family finished; the button
+  untouched and nothing animated; one read per interval, none for the other repo, a hidden page or with the switch
+  off, and one at once on return, on opening a stale repo and on a shorter interval; a failure tried once per
+  interval; the button and a repo switch during a quiet read. With two windows, for a clone and for a registered
+  repo: a refresh in one shown in the other with no read of its own and its next read time moved, a return from
+  hidden, 3 reads for both together in 24 s at an interval set to 6 s, and nothing taken with the switch off. A version
+  axis gone while its menu was open and scrolled. Each new condition of the page left out or changed failed a check. On the settings page: adding, both refusals, removal
+  with its question, a command-line add and remove, the clone and the empty page after the last repo, each theme
+  under a light and a dark system with and without forced colours (the palette equal to the one before), the
+  snapshot note, both files broken, and widths of 390, 700 and 900. At 390 the tree is cut off at the right,
+  as its two columns already were. The harness is not committed, and no test in the repository runs the page's scripts.
 - #58's page was checked in headless Edge 158/159 over CDP at 1440×900 against the real binary serving
   `--snapshot` from two clones, one whose `.gltree.toml` makes `target::` the version axis with
   `released = ["0.11", "0.12"]` and one with the badge and no axis, over 17 made-up items: a family half done,

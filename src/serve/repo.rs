@@ -3,21 +3,19 @@ use crate::adapters::config::RepoConfig;
 use crate::core::{tree, versions};
 use crate::tracker::{Error, Tracker};
 use serde_json::{Value, json};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Opens the tracker for one read; called once per read after the first, which reads the tracker
-/// handed to `App::start`.
+/// Opens the tracker for one read; called once per read, but for a first read of the tracker handed
+/// to `App::start`.
 pub type Open = Box<dyn Fn() -> Result<Box<dyn Tracker + Send>, Error> + Send + Sync>;
 
-/// Reads a registered repo's config for one full read; a read that succeeds keeps the config it
-/// read for the badges and the walks until the next one succeeds.
-pub type Configure = Box<dyn Fn() -> Result<RepoConfig, Error> + Send + Sync>;
+pub(super) type Configure = Box<dyn Fn() -> Result<RepoConfig, Error> + Send + Sync>;
 
-/// One tracker the server shows: how to open it, how to read its repo config, and its last full
-/// read with the config that read used.
-pub struct Repo {
+pub(super) struct Repo {
     pub(super) name: Option<String>,
+    pub(super) path: Option<PathBuf>,
     open: Open,
     configure: Option<Configure>,
     walk: bool,
@@ -51,21 +49,26 @@ struct Done {
 }
 
 impl Repo {
-    /// A registered repo, shown under `name`, with nothing read yet; each full read reads its
-    /// config through `configure` with its tracker.
-    pub fn named(name: String, open: Open, configure: Configure, walk: bool) -> Repo {
+    pub(super) fn at(
+        name: Option<String>,
+        path: PathBuf,
+        open: Open,
+        configure: Configure,
+    ) -> Repo {
         Repo {
-            name: Some(name),
+            name,
+            path: Some(path),
             open,
             configure: Some(configure),
-            walk,
+            walk: true,
             kept: Mutex::new(Kept::new(RepoConfig::defaults())),
         }
     }
 
-    pub(super) fn of_clone(open: Open, walk: bool, config: RepoConfig) -> Repo {
+    pub(super) fn started(open: Open, walk: bool, config: RepoConfig) -> Repo {
         Repo {
             name: None,
+            path: None,
             open,
             configure: None,
             walk,
@@ -85,10 +88,7 @@ impl Repo {
         !std::mem::replace(&mut kept.reading, true)
     }
 
-    pub(super) fn finish(
-        &self,
-        first: Option<Result<Box<dyn Tracker + Send>, Error>>,
-    ) -> Result<usize, Error> {
+    pub(super) fn finish(&self, first: Option<Box<dyn Tracker + Send>>) -> Result<usize, Error> {
         let read = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.read_all(first)))
             .unwrap_or_else(|panic| {
                 let why = panic
@@ -132,10 +132,10 @@ impl Repo {
 
     fn read_all(
         &self,
-        first: Option<Result<Box<dyn Tracker + Send>, Error>>,
+        first: Option<Box<dyn Tracker + Send>>,
     ) -> Result<(Value, Value, RepoConfig), Error> {
         let tracker = match first {
-            Some(t) => t?,
+            Some(t) => t,
             None => (self.open)()?,
         };
         let config = match &self.configure {
@@ -180,11 +180,16 @@ impl Repo {
         })
     }
 
+    pub(super) fn read_at(&self) -> Option<String> {
+        self.kept().read.as_ref().map(|r| r.at.clone())
+    }
+
     pub(super) fn summary(&self) -> Value {
         let kept = self.kept();
         let state = Repo::state(&kept);
         json!({
             "name": self.name,
+            "path": self.path,
             "state": state,
             "error": if state == "failed" { json!(kept.failed) } else { Value::Null },
             "read_at": kept.read.as_ref().map(|r| &r.at),

@@ -3,11 +3,11 @@ use super::*;
 #[test]
 fn families_carry_every_family_the_read_time_and_the_badges() {
     let a = app(Arc::new(Mutex::new(items())));
-    a.repos[0].refresh().unwrap();
+    refreshed(&a);
     let r = a.handle(&get("GET", "/api/families"));
     assert_eq!((r.status.code(), r.content_type), (200, "application/json"));
     let v = body(&r);
-    assert_eq!((&v["version"], &v["state"]), (&json!(6), &json!("ready")));
+    assert_eq!((&v["version"], &v["state"]), (&json!(7), &json!("ready")));
     assert_eq!(v["tree"]["version"], 5);
     assert_eq!(numbers(&v), [1, 3]);
     assert_eq!(
@@ -29,7 +29,7 @@ fn families_carry_every_family_the_read_time_and_the_badges() {
 fn families_are_the_last_read_until_a_refresh_reads_again() {
     let held = Arc::new(Mutex::new(items()));
     let a = app(Arc::clone(&held));
-    a.repos[0].refresh().unwrap();
+    refreshed(&a);
     held.lock()
         .unwrap()
         .push(Item::new(9, State::Open, "new", ""));
@@ -80,7 +80,7 @@ fn an_item_is_read_fresh_with_its_html_and_comments_and_an_unknown_number_is_404
     assert_eq!(
         body(&r),
         json!({
-            "version": 6, "number": 2, "title": "child", "state": "closed",
+            "version": 7, "number": 2, "title": "child", "state": "closed",
             "labels": ["bug"], "url": "https://gitlab.example.com/team/app/-/issues/2",
             "body": "+++\nparent = 1\n+++\n", "body_html": "<p>child body</p>",
             "comments": [
@@ -144,9 +144,29 @@ fn a_tree_is_read_fresh_and_an_unknown_number_is_404() {
 }
 
 #[test]
+fn with_no_repo_registered_the_list_says_when_the_tracker_shown_was_last_read() {
+    let listed = |a: &App| body(&a.handle(&get("GET", "/api/repos")))["read_at"].clone();
+    for a in [
+        clone_app(holding(items)),
+        app(Arc::new(Mutex::new(items()))),
+    ] {
+        assert_eq!(listed(&a), Value::Null);
+        let read_at = refreshed(&a)["read_at"].clone();
+        assert!(read_at.is_string());
+        assert_eq!(listed(&a), read_at);
+    }
+    let (a, _, _) = two_repos();
+    let r = a.handle(&asking("POST", "/api/refresh", "repo=app"));
+    assert_eq!(r.status, Status::Ok);
+    let v = body(&a.handle(&get("GET", "/api/repos")));
+    assert!(v["repos"][0]["read_at"].is_string(), "{v}");
+    assert_eq!(v.get("read_at"), Some(&Value::Null), "{v}");
+}
+
+#[test]
 fn a_failed_read_is_a_502_with_the_reason() {
     let open: Open = Box::new(|| Err(Error::unreadable("the glab login", "no login for host")));
-    let a = App::new(open, true, RepoConfig::defaults(), 7420);
+    let a = clone_app(open);
     for (method, path) in [
         ("POST", "/api/refresh"),
         ("GET", "/api/tree/1"),
@@ -171,32 +191,18 @@ fn against_the_server_a_tree_walks_from_its_root_instead_of_reading_every_item()
             fake.fail_all_items.set(true);
             Ok(Box::new(fake) as Box<dyn Tracker + Send>)
         });
-        App::new(open, walk, RepoConfig::defaults(), 7420).handle(&get("GET", "/api/tree/1"))
+        let made = if walk {
+            App::of_clone
+        } else {
+            App::of_snapshot
+        };
+        let keeper = Arc::new(FakeKeeper::default());
+        made(open, RepoConfig::defaults(), keeper, 7420).handle(&get("GET", "/api/tree/1"))
     };
     let walked = at(true);
     assert_eq!(walked.status, Status::Ok);
     assert_eq!(body(&walked)["roots"][0]["children"][0]["number"], 2);
     assert_eq!(at(false).status, Status::BadGateway);
-}
-
-#[derive(Default)]
-struct Gate {
-    open: Mutex<bool>,
-    moved: std::sync::Condvar,
-}
-
-impl Gate {
-    fn set(&self, open: bool) {
-        *self.open.lock().unwrap() = open;
-        self.moved.notify_all();
-    }
-
-    fn pass(&self) {
-        let mut open = self.open.lock().unwrap();
-        while !*open {
-            open = self.moved.wait(open).unwrap();
-        }
-    }
 }
 
 struct Held {
@@ -246,6 +252,7 @@ impl Tracker for Held {
 
 struct Staged {
     app: Arc<App>,
+    keeper: Arc<FakeKeeper>,
     gate: Arc<Gate>,
     reads: Arc<std::sync::atomic::AtomicU32>,
     fail: Arc<std::sync::atomic::AtomicBool>,
@@ -266,8 +273,11 @@ impl Staged {
                 fail: Arc::clone(&f),
             }) as Box<dyn Tracker + Send>)
         });
+        let keeper = Arc::new(FakeKeeper::default());
+        let config = RepoConfig::defaults();
         Staged {
-            app: Arc::new(App::new(open, true, RepoConfig::defaults(), 7420)),
+            app: Arc::new(App::of_clone(open, config, Arc::clone(&keeper) as _, 7420)),
+            keeper,
             gate,
             reads,
             fail,
@@ -283,19 +293,18 @@ impl Staged {
         })
     }
 
+    fn said(&self) -> Vec<String> {
+        self.keeper.said.lock().unwrap().clone()
+    }
+
     fn reads(&self) -> u32 {
         self.reads.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn wait_for_reads(&self, n: u32) {
-        let start = std::time::Instant::now();
-        while self.reads() < n {
-            assert!(
-                start.elapsed() < Duration::from_secs(10),
-                "no read reached the tracker"
-            );
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        until("a read at the tracker", || {
+            (self.reads() >= n).then_some(())
+        });
     }
 
     fn families(&self) -> Value {
@@ -321,15 +330,12 @@ impl Staged {
 #[test]
 fn the_first_read_runs_behind_the_server_and_families_answer_reading_until_it_ends() {
     let s = Staged::new(false, false);
-    let (tx, rx) = std::sync::mpsc::channel();
     let (started, ran) = std::sync::mpsc::channel();
     {
         let app = Arc::clone(&s.app);
         let first = s.held();
         std::thread::spawn(move || {
-            let _ = started.send(app.start(0, Ok(first), move |r| {
-                tx.send(r.map_err(|e| e.to_string())).unwrap()
-            }));
+            let _ = started.send(app.start(first).unwrap());
         });
     }
     let first = ran
@@ -345,7 +351,7 @@ fn the_first_read_runs_behind_the_server_and_families_answer_reading_until_it_en
             &v["error"]
         ),
         (
-            &json!(6),
+            &json!(7),
             &json!("reading"),
             &Value::Null,
             &Value::Null,
@@ -363,10 +369,14 @@ fn the_first_read_runs_behind_the_server_and_families_answer_reading_until_it_en
         1,
         "a refresh during the first read started another"
     );
-    assert!(rx.try_recv().is_err());
+    assert_eq!(s.said(), ["reading the whole tracker"]);
     s.gate.set(true);
     first.join().unwrap();
-    assert_eq!(rx.recv().unwrap(), Ok(2));
+    assert!(
+        s.said()[1].starts_with("read 2 families in "),
+        "{:?}",
+        s.said()
+    );
     let v = s.families();
     assert_eq!((&v["state"], &v["error"]), (&json!("ready"), &Value::Null));
     assert_eq!(numbers(&v), [1, 3]);
@@ -377,19 +387,16 @@ fn the_first_read_runs_behind_the_server_and_families_answer_reading_until_it_en
 #[test]
 fn a_failed_first_read_answers_failed_with_the_reason_and_a_refresh_reads_again() {
     let s = Staged::new(true, true);
-    let (tx, rx) = std::sync::mpsc::channel();
-    s.app
-        .start(0, Ok(s.held()), move |r| {
-            tx.send(r.map_err(|e| e.to_string())).unwrap()
-        })
-        .join()
-        .unwrap();
-    let reported = rx.recv().unwrap().unwrap_err();
-    assert!(reported.contains("the network is down"), "{reported}");
+    s.app.start(s.held()).unwrap().join().unwrap();
+    let reported = s.said()[1].clone();
+    assert!(
+        reported.starts_with("the first read failed: ") && reported.contains("the network is down"),
+        "{reported}"
+    );
     let v = s.families();
     assert_eq!(
         (&v["version"], &v["state"], &v["tree"]),
-        (&json!(6), &json!("failed"), &Value::Null)
+        (&json!(7), &json!("failed"), &Value::Null)
     );
     assert!(
         v["error"].as_str().unwrap().contains("the network is down"),
@@ -421,14 +428,11 @@ fn a_failed_first_read_answers_failed_with_the_reason_and_a_refresh_reads_again(
 #[test]
 fn the_first_read_reads_the_tracker_it_is_given_and_opens_none() {
     let open: Open = Box::new(|| panic!("the first read opened the tracker again"));
-    let a = Arc::new(App::new(open, true, RepoConfig::defaults(), 7420));
-    let (tx, rx) = std::sync::mpsc::channel();
-    a.start(0, Ok(Box::new(FakeTracker::new(items()))), move |r| {
-        tx.send(r.map_err(|e| e.to_string())).unwrap()
-    })
-    .join()
-    .unwrap();
-    assert_eq!(rx.recv().unwrap(), Ok(2));
+    let a = clone_app(open);
+    a.start(Box::new(FakeTracker::new(items())))
+        .unwrap()
+        .join()
+        .unwrap();
     let v = body(&a.handle(&get("GET", "/api/families")));
     assert_eq!((&v["state"], numbers(&v)), (&json!("ready"), vec![1, 3]));
 }
@@ -443,7 +447,7 @@ fn a_read_that_panics_answers_failed_and_a_refresh_reads_again() {
         }
         Ok(Box::new(FakeTracker::new(items())) as Box<dyn Tracker + Send>)
     });
-    let a = App::new(open, true, RepoConfig::defaults(), 7420);
+    let a = clone_app(open);
     let r = a.handle(&get("POST", "/api/refresh"));
     assert_eq!(r.status, Status::BadGateway);
     assert!(
@@ -471,12 +475,12 @@ fn a_read_that_panics_answers_failed_and_a_refresh_reads_again() {
 #[test]
 fn a_refresh_that_fails_keeps_the_last_read_and_families_say_it_failed() {
     let s = Staged::new(true, false);
-    s.app.repos[0].refresh().unwrap();
+    refreshed(&s.app);
     let at = s.families()["read_at"].clone();
     s.fail(true);
     let r = s.app.handle(&get("POST", "/api/refresh"));
     assert_eq!(r.status, Status::BadGateway);
-    assert_eq!(body(&r)["version"], 6);
+    assert_eq!(body(&r)["version"], 7);
     assert!(
         body(&r)["error"]
             .as_str()
@@ -495,15 +499,13 @@ fn a_refresh_that_fails_keeps_the_last_read_and_families_say_it_failed() {
 #[test]
 fn during_a_later_refresh_families_keep_the_last_read_and_say_reading() {
     let s = Staged::new(true, false);
-    s.app.repos[0].refresh().unwrap();
+    refreshed(&s.app);
     s.gate.set(false);
     let later = {
         let app = Arc::clone(&s.app);
         std::thread::spawn(move || {
-            app.repos[0]
-                .refresh()
-                .map(|v| v["state"].clone())
-                .map_err(|e| e.to_string())
+            let r = app.handle(&get("POST", "/api/refresh"));
+            (r.status, body(&r)["state"].clone())
         })
     };
     s.wait_for_reads(2);
@@ -518,6 +520,6 @@ fn during_a_later_refresh_families_keep_the_last_read_and_say_reading() {
     assert_eq!(numbers(&r), [1, 3]);
     assert_eq!(s.reads(), 2);
     s.gate.set(true);
-    assert_eq!(later.join().unwrap(), Ok(json!("ready")));
+    assert_eq!(later.join().unwrap(), (Status::Ok, json!("ready")));
     assert_eq!(s.families()["state"], "ready");
 }

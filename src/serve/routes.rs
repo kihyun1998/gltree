@@ -1,6 +1,7 @@
 use super::app::App;
 use super::http::{Request, Response, Status, error, method_not_allowed, ok};
 use super::repo::Repo;
+use crate::adapters::settings::Theme;
 use crate::tracker::Error;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -8,10 +9,11 @@ use std::sync::LazyLock;
 const INDEX: &str = include_str!("page/index.html");
 const STYLE_MARK: &str = "/* style.css */";
 const SCRIPT_MARK: &str = "// script.js";
+const THEME_MARK: &str = "<html lang=\"en\"";
 
 const _: () = assert!(
-    holds(INDEX, STYLE_MARK) && holds(INDEX, SCRIPT_MARK),
-    "page/index.html must keep its /* style.css */ and // script.js comments"
+    holds(INDEX, STYLE_MARK) && holds(INDEX, SCRIPT_MARK) && holds(INDEX, THEME_MARK),
+    "page/index.html must keep its /* style.css */ and // script.js comments and its <html lang=\"en\""
 );
 
 const fn holds(text: &str, mark: &str) -> bool {
@@ -36,6 +38,20 @@ static PAGE: LazyLock<String> = LazyLock::new(|| {
         .replacen(SCRIPT_MARK, SCRIPT, 1)
 });
 
+fn page(theme: Theme) -> Response {
+    let html = match theme {
+        Theme::System => PAGE.clone(),
+        Theme::Light => PAGE.replacen(THEME_MARK, "<html lang=\"en\" data-theme=\"light\"", 1),
+        Theme::Dark => PAGE.replacen(THEME_MARK, "<html lang=\"en\" data-theme=\"dark\"", 1),
+    };
+    Response {
+        status: Status::Ok,
+        content_type: "text/html; charset=utf-8",
+        body: html.into_bytes(),
+        allow: None,
+    }
+}
+
 const SCRIPT: &str = concat!(
     include_str!("page/script/state.js"),
     include_str!("page/script/common.js"),
@@ -48,6 +64,8 @@ const SCRIPT: &str = concat!(
     include_str!("page/script/search.js"),
     include_str!("page/script/tabs.js"),
     include_str!("page/script/reads.js"),
+    include_str!("page/script/settings.js"),
+    include_str!("page/script/watch.js"),
     include_str!("page/script/main.js"),
 );
 
@@ -74,29 +92,32 @@ impl App {
         }
         let get = req.method == "GET" || req.method == "HEAD";
         let post = req.method == "POST";
+        if req.path.starts_with("/api/") && !get && !from_us {
+            return error(
+                Status::Forbidden,
+                "a refresh or a change is taken only from this server's own page",
+            );
+        }
         const READ: &str = "GET, HEAD";
         let on = |answer: &dyn Fn(&Repo) -> Response| match self.repo(req.query) {
-            Ok(repo) => answer(repo),
+            Ok(repo) => answer(&repo),
             Err(refused) => refused,
         };
         match req.path {
-            "/" if get => Response {
-                status: Status::Ok,
-                content_type: "text/html; charset=utf-8",
-                body: PAGE.as_bytes().to_vec(),
-                allow: None,
-            },
+            "/" if get => page(self.theme()),
             "/api/repos" if get => ok(&self.repos_json()),
+            "/api/repos" if post => self.register(req.body),
+            "/api/repos" if req.method == "DELETE" => self.unregister(req.query),
+            "/api/settings" if get => ok(&self.settings_json()),
+            "/api/settings" if post => self.change_settings(req.body),
             "/api/families" if get => on(&|r| ok(&r.families())),
-            "/api/refresh" if post && !from_us => error(
-                Status::Forbidden,
-                "a refresh is taken only from this server's own page",
-            ),
             "/api/refresh" if post => on(&|r| match r.refresh() {
                 Ok(v) => ok(&v),
                 Err(e) => error(Status::BadGateway, &e.to_string()),
             }),
-            "/" | "/api/repos" | "/api/families" => method_not_allowed(READ),
+            "/" | "/api/families" => method_not_allowed(READ),
+            "/api/repos" => method_not_allowed("GET, HEAD, POST, DELETE"),
+            "/api/settings" => method_not_allowed("GET, HEAD, POST"),
             "/api/refresh" => method_not_allowed("POST"),
             path => {
                 let (n, read): (&str, ReadOne) = if let Some(n) = path.strip_prefix("/api/tree/") {

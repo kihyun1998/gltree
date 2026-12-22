@@ -384,8 +384,21 @@ plain text. "← Back to the tree" returns to the family as it was left. Choosin
 search result or another tab closes the view; a refresh leaves it open.
 
 The refresh button reads the whole tracker again, which takes as long as `gltree tree` does without a number. The page fetches nothing from the internet, follows the system's light or dark
-mode, and turns its motion off when the system asks for less. It writes nothing to the tracker, and
+mode unless a theme is chosen, and turns its motion off when the system asks for less. It writes nothing to the tracker, and
 the token stays in the server process.
+
+The Settings button at the end of the top bar opens a page of its own, and each change there applies at once:
+
+- **Automatic refresh** reads the repo shown again every hour, counted from its last read, while the page is
+  visible in the browser. It can be turned off, or set to 15 or 30 minutes, 1, 3 or 12 hours. It keeps the family
+  selected, the scroll, the folds and an open issue as they are. A repo opened after its time has passed
+  is read then. Another window on the same repo shows the new read without reading again.
+- **Repos** adds a clone by its full path, with the refusals of `gltree serve add` below, and takes one off the
+  list after asking again. When the first one is added, the clone `serve` runs in can be registered with it.
+- **Theme** is the system's, light or dark.
+
+The settings are kept in `~/.gltree/settings.toml` (`auto_refresh`, `refresh_minutes`, `theme`), so they hold
+after a restart and on another port.
 
 `gltree serve` shows one tracker, the clone it runs in, until repos are registered. `gltree serve add
 PATH` registers the clone at PATH in `~/.gltree/repos.toml` (`~` being your home folder,
@@ -394,7 +407,7 @@ another; a name is 1 to 64 letters, digits, `.`, `_` or `-`. It refuses a path t
 clone, a clone whose `origin` gives no host and project path, and a name already taken, and does not
 need a `.gltree.toml`. It does not ask the host whether it is GitLab: a repo whose host is not shows
 why in its tab when `serve` reads it. `gltree serve list` prints `NAME  PATH` per repo in the order they were registered,
-and `gltree serve remove NAME` takes one off. With at least one repo registered, `gltree serve` shows
+and `gltree serve remove NAME` takes one off. A running `gltree serve` shows either change within seconds. With at least one repo registered, `gltree serve` shows
 every one of them wherever it runs, and reads each clone's `origin`, `.gltree.toml` and glab login
 as it would inside it: a row of tabs above the page names each repo with its open items (`app 78
 left`), a dot marking one still being read or one whose read failed (its tooltip says why), and the
@@ -403,16 +416,28 @@ Every registered repo is read at start, all at once; the refresh button reads th
 `.gltree.toml` included, so a config changed while `serve` runs shows on the next refresh. A
 registered clone that is gone, or whose `origin`, login or `.gltree.toml` fails, fails its own tab
 and leaves the others running; a refresh that fails keeps the repo's last read on the page.
-`--snapshot` shows that file alone and leaves the list out. No other command reads the list: each
+When the last repo is taken off while `serve` runs, it shows the clone it was started in, or, outside one, a page
+that says no repo is registered. `--snapshot` shows that file alone and leaves the list out. No other command reads the list: each
 keeps taking its tracker from the clone it runs in.
 
 The page reads a small JSON API:
 
-- `GET /api/repos`: `{"version": 6, "repos": [{"name", "state", "error", "read_at", "families",
-  "open"}]}`, the registered repos in the order they were registered; `families` and `open` count
-  the families and open items of the last full read that succeeded, `null` until one has. With no
-  repo registered, or with `--snapshot`, `repos` is empty.
-- `GET /api/families`: `{"version": 6, "repo", "state", "error", "read_at", "badges", "versions",
+- `GET /api/repos`: `{"version": 7, "showing", "clone", "read_at", "error", "repos": [{"name", "path", "state",
+  "error", "read_at", "families", "open"}]}`, the registered repos in the order they were registered;
+  `families` and `open` count
+  the families and open items of the last full read that succeeded, `null` until one has. `showing` is
+  `registered`, or, with `repos` empty, `clone` (the clone `serve` runs in), `snapshot`, or `nothing` (none
+  registered and no clone). `clone` is the clone `serve` was started in, `{"name", "path"}`, `null` outside one and
+  with `--snapshot`. `read_at` is the time of the last read of the clone or snapshot shown, `null`
+  with repos registered. `error` says why the list file cannot be read; `repos` is then as last read.
+- `POST /api/repos` with `{"path", "name", "clone_too"}`: registers the clone at the absolute `path`; `name`
+  and `clone_too` (`true` registers the clone `serve` was started in as well) can be left out. `DELETE
+  /api/repos?repo=NAME` takes one off. Both answer what `GET` does, and 409 with the reason for a refusal.
+- `GET /api/settings`: `{"version": 7, "auto_refresh", "refresh_minutes", "refresh_choices", "theme",
+  "error"}`; `error` says why the settings file cannot be read, with the defaults in the other fields. `POST
+  /api/settings` with any of `auto_refresh`, `refresh_minutes` (one of `refresh_choices`) and `theme` (`system`,
+  `light` or `dark`) changes those and answers the same shape, or 409 with the reason.
+- `GET /api/families`: `{"version": 7, "repo", "state", "error", "read_at", "badges", "versions",
   "tree"}`. `repo`
   is the repo's name, `null` with no repo registered. `state` is
   `reading` while a full read runs, `ready` when the last one succeeded and `failed` when it failed,
@@ -428,7 +453,7 @@ The page reads a small JSON API:
   answers that shape at once, `state` `reading`, and starts nothing.
 - `GET /api/tree/N`: N's tree as `gltree tree N --json` gives it, read fresh; 404 for a number the
   tracker does not hold.
-- `GET /api/item/N`: item N read fresh, `{"version": 6, "number", "title", "state", "labels", "url",
+- `GET /api/item/N`: item N read fresh, `{"version": 7, "number", "title", "state", "labels", "url",
   "body", "body_html", "comments": [{"author", "created_at", "internal", "body", "body_html"}]}`.
   `body` and each comment's `body` are the Markdown; `body_html` is the HTML GitLab renders for it,
   `null` from a snapshot. `comments` is `null` when a snapshot did not record them. 404 for a number
@@ -436,13 +461,13 @@ The page reads a small JSON API:
 
 With repos registered, `/api/families`, `/api/refresh`, `/api/tree/N` and `/api/item/N` name one with
 `?repo=NAME`, compared as sent: without it they answer 400, and 404 for a name not registered. With
-none registered they take no `repo` and answer 404 to one.
+none registered they take no `repo` and answer 404 to one; with `showing` `nothing` they answer 404 either way.
 
-An error answers `{"version": 6, "error"}`: 404 for an unknown path or number, 405 (with
+An error answers `{"version": 7, "error"}`: 404 for an unknown path or number, 405 (with
 `Allow`) for a known path asked with another method, 400 and 413 for a request it cannot read or a
-body it does not take, 502 when the tracker could not be read. The server answers only requests
+body it does not take, 409 for a change it refuses, 502 when the tracker could not be read. The server answers only requests
 addressed to `127.0.0.1` or `localhost` at its port (403 otherwise), and the API only its own page:
-a refresh from another site's page, or any API call a browser marks as coming from another site, is
+a refresh or a change from another site's page, or any API call a browser marks as coming from another site, is
 refused before anything is read.
 
 ## Repo config

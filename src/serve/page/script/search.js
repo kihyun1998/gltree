@@ -109,6 +109,7 @@ function chooseResult(k) {
   const entry = page.results[k];
   if (!entry) return;
   closeResultsBox();
+  closeSettings(false);
   goTo(entry.node.number, goToResult);
 }
 

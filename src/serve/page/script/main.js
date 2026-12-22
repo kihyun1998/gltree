@@ -1,4 +1,5 @@
 function onPageClick(e) {
+  if (e.target.closest('#to-set')) return openSettings();
   const radio = e.target.closest('.seg [role=radio]');
   if (radio) return chooseAxisValue(radio);
   if (e.target.closest('#vall')) return showAllVersions();
@@ -74,8 +75,12 @@ query('#sd').onkeydown = e => {
   }
 };
 query('#rf').onclick = refresh;
+query('#gear').onclick = () => settingsShown() ? closeSettings() : openSettings();
+query('#set').onclick = onSettingsClick;
+query('#set').onkeydown = onSettingsKey;
+query('#set-add').onsubmit = addRepo;
 query('#m').onkeydown = e => {
-  onRadioKey(e);
+  onRadioKey(e, chooseAxisValue);
   onVersionMenuKey(e);
 };
 query('#m').addEventListener('mousedown', e => {

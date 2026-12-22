@@ -58,7 +58,7 @@ fn read_families(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/families"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(6)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(7)), "{v}");
         if v["state"] != "reading" {
             return v;
         }
@@ -120,10 +120,15 @@ fn serve_answers_the_page_every_family_with_the_badges_and_one_tree() {
     let (status, e) = json_of("GET", &format!("{}/api/tree/42", s.base));
     assert_eq!(status, 404);
     assert!(e["error"].as_str().unwrap().contains("#42"), "{e}");
-    assert_eq!(
-        json_of("GET", &format!("{}/api/repos", s.base)),
-        (200, serde_json::json!({"version": 6, "repos": []}))
-    );
+    lists_no_repo_over_a_snapshot(&s.base);
+}
+
+fn lists_no_repo_over_a_snapshot(base: &str) {
+    let (status, mut v) = json_of("GET", &format!("{base}/api/repos"));
+    let read_at = v.as_object_mut().unwrap().remove("read_at");
+    assert!(read_at.is_some(), "{v}");
+    let nothing = serde_json::json!({"version": 7, "showing": "snapshot", "clone": null, "error": null, "repos": []});
+    assert_eq!((status, v), (200, nothing));
 }
 
 #[test]
@@ -397,28 +402,15 @@ fn serve_prints_its_address_while_the_first_read_still_waits_on_the_server() {
         drop(held);
     });
     let dir = clone_with_origin("serve-address-first");
-    let glab = dir.join("glab");
-    std::fs::create_dir_all(&glab).unwrap();
-    std::fs::write(
-        glab.join("config.yml"),
-        format!(
-            "hosts:\n    gitlab.example.invalid:\n        api_host: 127.0.0.1:{port}\n        api_protocol: http\n        token: a-token\n"
-        ),
-    )
-    .unwrap();
-    let s = serve_from(
-        gltree_cmd(&dir, &["serve", "--port", "0"])
-            .env("GLAB_CONFIG_DIR", &glab)
-            .env_remove("GITLAB_TOKEN")
-            .stderr(std::process::Stdio::null()),
-    );
+    glab_for(&dir, &[("gitlab.example.invalid", port)]);
+    let s = serve_the_list(&dir, &dir);
     let base = &s.base;
     let (status, v) = json_of("GET", &format!("{base}/api/families"));
     assert_eq!(
         (status, &v["version"], &v["state"], &v["tree"]),
         (
             200,
-            &serde_json::json!(6),
+            &serde_json::json!(7),
             &serde_json::json!("reading"),
             &serde_json::Value::Null
         ),
@@ -633,7 +625,7 @@ fn read_repos(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/repos"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(6)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(7)), "{v}");
         if v["repos"]
             .as_array()
             .unwrap()
@@ -672,21 +664,8 @@ fn serve_reads_an_item_with_the_html_gitlab_renders_for_the_repo_named() {
             .code(),
         Some(0)
     );
-    let glab = home.join("glab");
-    std::fs::create_dir_all(&glab).unwrap();
-    std::fs::write(
-        glab.join("config.yml"),
-        format!(
-            "hosts:\n    app.example.invalid:\n        api_host: 127.0.0.1:{port}\n        api_protocol: http\n        token: a-token\n"
-        ),
-    )
-    .unwrap();
-    let s = serve_from(
-        at_home(&mut gltree_cmd(&home, &["serve", "--port", "0"]), &home)
-            .env("GLAB_CONFIG_DIR", &glab)
-            .env_remove("GITLAB_TOKEN")
-            .stderr(std::process::Stdio::null()),
-    );
+    glab_for(&home, &[("app.example.invalid", port)]);
+    let s = serve_the_list(&home, &home);
     read_repos(&s.base);
     let before = asked.lock().unwrap().len();
     let (status, v) = json_of("GET", &format!("{}/api/item/1?repo=app", s.base));
@@ -694,7 +673,7 @@ fn serve_reads_an_item_with_the_html_gitlab_renders_for_the_repo_named() {
     assert_eq!(
         (&v["version"], &v["number"], &v["title"], &v["body_html"]),
         (
-            &serde_json::json!(6),
+            &serde_json::json!(7),
             &serde_json::json!(1),
             &serde_json::json!("app root"),
             &serde_json::json!("<p>body</p>")
@@ -764,21 +743,14 @@ fn serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one
         assert_eq!(in_home(&home, &args).status.code(), Some(0), "{args:?}");
     }
     std::fs::remove_dir_all(&gone).unwrap();
-    let glab = home.join("glab");
-    std::fs::create_dir_all(&glab).unwrap();
-    std::fs::write(
-        glab.join("config.yml"),
-        format!(
-            "hosts:\n    app.example.invalid:\n        api_host: 127.0.0.1:{app_port}\n        api_protocol: http\n        token: a-token\n    web.example.invalid:\n        api_host: 127.0.0.1:{web_port}\n        api_protocol: http\n        token: a-token\n"
-        ),
-    )
-    .unwrap();
-    let s = serve_from(
-        at_home(&mut gltree_cmd(&home, &["serve", "--port", "0"]), &home)
-            .env("GLAB_CONFIG_DIR", &glab)
-            .env_remove("GITLAB_TOKEN")
-            .stderr(std::process::Stdio::null()),
+    glab_for(
+        &home,
+        &[
+            ("app.example.invalid", app_port),
+            ("web.example.invalid", web_port),
+        ],
     );
+    let s = serve_the_list(&home, &home);
     let v = read_repos(&s.base);
     let repos = v["repos"].as_array().unwrap();
     let field = |k: &str| repos.iter().map(|r| r[k].clone()).collect::<Vec<_>>();
@@ -869,11 +841,278 @@ fn serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one
     );
     drop(s);
     let s = serve_in_home(&home, &["--snapshot", &fixture_path()]);
-    assert_eq!(
-        json_of("GET", &format!("{}/api/repos", s.base)),
-        (200, serde_json::json!({"version": 6, "repos": []}))
-    );
+    lists_no_repo_over_a_snapshot(&s.base);
     assert_eq!(read_families(&s.base)["repo"], serde_json::Value::Null);
+}
+
+fn glab_for(home: &Path, hosts: &[(&str, u16)]) {
+    let glab = home.join("glab");
+    std::fs::create_dir_all(&glab).unwrap();
+    let hosts: String = hosts
+        .iter()
+        .map(|(host, port)| {
+            format!(
+                "    {host}:\n        api_host: 127.0.0.1:{port}\n        api_protocol: http\n        token: a-token\n"
+            )
+        })
+        .collect();
+    std::fs::write(glab.join("config.yml"), format!("hosts:\n{hosts}")).unwrap();
+}
+
+fn serve_the_list(dir: &Path, home: &Path) -> Served {
+    serve_from(
+        at_home(&mut gltree_cmd(dir, &["serve", "--port", "0"]), home)
+            .env("GLAB_CONFIG_DIR", home.join("glab"))
+            .env_remove("GITLAB_TOKEN")
+            .stderr(std::process::Stdio::null()),
+    )
+}
+
+fn asked(method: &str, url: &str, sent: serde_json::Value) -> (u16, serde_json::Value) {
+    let (status, body) = http_sending(method, url, &sent.to_string());
+    (status, serde_json::from_str(&body).unwrap())
+}
+
+fn repo_names(v: &serde_json::Value) -> Vec<&str> {
+    v["repos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["name"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_change_from_the_command_line_and_one_from_the_page_are_both_kept_while_serving() {
+    let home = outside_a_clone("serve-both-home");
+    let (port, _) = stand_in(vec![node(1, "OPEN", "a root", "", &[])]);
+    glab_for(&home, &[("app.example.invalid", port)]);
+    let clones: Vec<String> = ["app", "web", "docs"]
+        .iter()
+        .map(|name| {
+            let origin = format!("https://app.example.invalid/team/{name}.git");
+            clone_of(&format!("serve-both-{name}"), &origin)
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let on_the_command_line = |args: &[&str]| {
+        let out = in_home(&home, args);
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {}", stderr_of(&out));
+    };
+    on_the_command_line(&["serve", "add", &clones[0]]);
+    let s = serve_the_list(&home, &home);
+    let repos = format!("{}/api/repos", s.base);
+    assert_eq!(repo_names(&read_repos(&s.base)), ["app"]);
+    on_the_command_line(&["serve", "add", &clones[1]]);
+    let (status, v) = asked("POST", &repos, serde_json::json!({"path": clones[2]}));
+    assert_eq!((status, repo_names(&v)), (200, vec!["app", "web", "docs"]));
+    let v = read_repos(&s.base);
+    let states: Vec<_> = v["repos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| &r["state"])
+        .collect();
+    assert_eq!(states, ["ready"; 3], "{v}");
+    on_the_command_line(&["serve", "remove", "app"]);
+    let (status, v) = json_of("DELETE", &format!("{repos}?repo=web"));
+    assert_eq!((status, repo_names(&v)), (200, vec!["docs"]));
+    let listed = text_of(&in_home(&home, &["serve", "list"])).1;
+    assert_eq!(
+        listed,
+        format!("docs  {}\n", toplevel(Path::new(&clones[2])))
+    );
+
+    let (status, v) = asked(
+        "POST",
+        &repos,
+        serde_json::json!({"path": clones[0], "name": "docs"}),
+    );
+    let why = v["error"].as_str().unwrap();
+    assert_eq!(status, 409, "{v}");
+    assert!(
+        why.contains("already registered as `docs`") && !why.contains("--name"),
+        "{why}"
+    );
+    let plain = home.to_string_lossy().into_owned();
+    let (status, v) = asked("POST", &repos, serde_json::json!({"path": plain}));
+    assert_eq!(status, 409);
+    assert!(
+        v["error"].as_str().unwrap().contains("is not a git clone"),
+        "{v}"
+    );
+
+    let file = home.join(".gltree").join("repos.toml");
+    std::fs::write(&file, "not toml").unwrap();
+    let (status, v) = json_of("GET", &repos);
+    assert_eq!((status, repo_names(&v)), (200, vec!["docs"]));
+    assert!(v["error"].as_str().unwrap().contains("repos.toml"), "{v}");
+    let (status, _) = asked("POST", &repos, serde_json::json!({"path": clones[0]}));
+    assert_eq!(status, 409);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "not toml");
+}
+
+#[test]
+fn repos_added_by_commands_run_at_once_are_all_on_the_list() {
+    let home = outside_a_clone("serve-at-once-home");
+    let clone = clone_of(
+        "serve-at-once-app",
+        "https://app.example.invalid/team/app.git",
+    );
+    let path = clone.to_string_lossy().into_owned();
+    let clones: Vec<String> = (0..8).map(|n| format!("r{n}")).collect();
+    let running: Vec<_> = clones
+        .iter()
+        .enumerate()
+        .map(|(n, name)| {
+            let inside = clone_of(
+                &format!("serve-at-once-{n}"),
+                "https://app.example.invalid/team/app.git",
+            );
+            let inside = inside.to_string_lossy().into_owned();
+            let mut cmd = gltree_cmd(&home, &["serve", "add", &inside, "--name", name]);
+            at_home(&mut cmd, &home)
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    for mut child in running {
+        assert!(child.wait().unwrap().success());
+    }
+    let out = in_home(&home, &["serve", "add", &path, "--name", "last"]);
+    assert_eq!(out.status.code(), Some(0));
+    let listed = text_of(&in_home(&home, &["serve", "list"])).1;
+    assert_eq!(listed.lines().count(), 9, "{listed}");
+}
+
+#[test]
+fn a_clone_joins_the_first_repo_registered_and_is_shown_again_when_the_last_one_goes() {
+    let home = outside_a_clone("serve-last-home");
+    let (port, _) = stand_in(vec![node(1, "OPEN", "a root", "", &[])]);
+    glab_for(&home, &[("app.example.invalid", port)]);
+    let here = clone_of(
+        "serve-last-here",
+        "https://app.example.invalid/team/here.git",
+    );
+    let web = clone_of("serve-last-web", "https://app.example.invalid/team/web.git");
+    let s = serve_the_list(&here, &home);
+    let repos = format!("{}/api/repos", s.base);
+    let v = json_of("GET", &repos).1;
+    assert_eq!(
+        (&v["showing"], &v["clone"]),
+        (
+            &serde_json::json!("clone"),
+            &serde_json::json!({"name": "here", "path": toplevel(&here)})
+        )
+    );
+    let first = serde_json::json!({"path": web, "clone_too": true});
+    let (status, v) = asked("POST", &repos, first);
+    assert_eq!((status, repo_names(&v)), (200, vec!["here", "web"]));
+    for (name, showing) in [("here", "registered"), ("web", "clone")] {
+        let (status, v) = json_of("DELETE", &format!("{repos}?repo={name}"));
+        assert_eq!((status, &v["showing"]), (200, &serde_json::json!(showing)));
+    }
+    let v = read_families(&s.base);
+    assert_eq!(
+        (&v["state"], family_numbers(&v)),
+        (&serde_json::json!("ready"), vec![1])
+    );
+    let itself = serde_json::json!({"path": here, "clone_too": true});
+    let (status, v) = asked("POST", &repos, itself);
+    assert_eq!((status, repo_names(&v)), (200, vec!["here"]));
+}
+
+#[test]
+fn serve_started_outside_a_clone_says_nothing_is_registered_once_the_last_repo_goes() {
+    let home = outside_a_clone("serve-nothing-home");
+    let (port, _) = stand_in(vec![node(1, "OPEN", "a root", "", &[])]);
+    glab_for(&home, &[("app.example.invalid", port)]);
+    let app = clone_of(
+        "serve-nothing-app",
+        "https://app.example.invalid/team/app.git",
+    );
+    let path = app.to_string_lossy().into_owned();
+    assert_eq!(
+        in_home(&home, &["serve", "add", &path]).status.code(),
+        Some(0)
+    );
+    let s = serve_the_list(&home, &home);
+    assert_eq!(repo_names(&read_repos(&s.base)), ["app"]);
+    assert_eq!(
+        in_home(&home, &["serve", "remove", "app"]).status.code(),
+        Some(0)
+    );
+    let v = json_of("GET", &format!("{}/api/repos", s.base)).1;
+    assert_eq!(
+        v,
+        serde_json::json!({"version": 7, "showing": "nothing", "clone": null, "read_at": null,
+            "error": null, "repos": []})
+    );
+    assert_eq!(json_of("GET", &format!("{}/api/families", s.base)).0, 404);
+}
+
+#[test]
+fn the_clone_registered_with_the_first_repo_and_named_like_it_is_said_to_be_the_reason() {
+    let home = outside_a_clone("serve-same-name-home");
+    let (port, _) = stand_in(vec![node(1, "OPEN", "a root", "", &[])]);
+    glab_for(&home, &[("app.example.invalid", port)]);
+    let here = clone_of(
+        "serve-same-name-here",
+        "https://app.example.invalid/team/app.git",
+    );
+    let other = clone_of(
+        "serve-same-name-other",
+        "https://app.example.invalid/other/app.git",
+    );
+    let s = serve_the_list(&here, &home);
+    let repos = format!("{}/api/repos", s.base);
+    let both = serde_json::json!({"path": other, "clone_too": true});
+    let (status, v) = asked("POST", &repos, both);
+    assert_eq!(
+        (status, &v["error"]),
+        (
+            409,
+            &serde_json::json!("this clone would be registered as 'app' too; give another name")
+        )
+    );
+    assert!(repo_names(&json_of("GET", &repos).1).is_empty());
+    let named = serde_json::json!({"path": other, "name": "other", "clone_too": true});
+    let (status, v) = asked("POST", &repos, named);
+    assert_eq!((status, repo_names(&v)), (200, vec!["app", "other"]));
+}
+
+#[test]
+fn the_settings_survive_a_restart_on_another_port() {
+    let home = outside_a_clone("serve-settings-home");
+    let mut ports = vec![];
+    for sent in [
+        Some(serde_json::json!({"theme": "dark", "refresh_minutes": 180})),
+        Some(serde_json::json!({"auto_refresh": false})),
+        None,
+    ] {
+        let s = serve_in_home(&home, &["--snapshot", &fixture_path()]);
+        let url = format!("{}/api/settings", s.base);
+        if let Some(sent) = sent {
+            assert_eq!(asked("POST", &url, sent).0, 200);
+        } else {
+            let v = json_of("GET", &url).1;
+            assert_eq!(
+                (&v["auto_refresh"], &v["refresh_minutes"], &v["theme"]),
+                (
+                    &serde_json::json!(false),
+                    &serde_json::json!(180),
+                    &serde_json::json!("dark")
+                )
+            );
+        }
+        let page = http("GET", &format!("{}/", s.base)).1;
+        assert!(page.contains("data-theme=\"dark\""));
+        ports.push(s.base.clone());
+    }
+    ports.dedup();
+    assert!(ports.len() > 1, "{ports:?}");
 }
 
 fn serve_in_home(home: &Path, args: &[&str]) -> Served {

@@ -60,13 +60,14 @@ behind one port (`Tracker`, `src/tracker/`), with three adapters: the GitLab ser
 remote and macOS TLS (`src/adapters/gitlab/`: `query.rs` builds the queries, `answer.rs` reads the
 answers, `read.rs` follows the pages, `mod.rs` makes the calls), a snapshot file
 (`src/adapters/snapshot.rs`), and an in-memory fake for tests (`src/tracker/fake.rs`). The repo
-config and the repo list are read beside them, in `src/adapters/`. `src/main.rs` hands the command
+config, the repo list and the serve page's settings are read beside them, in `src/adapters/`. `src/main.rs` hands the command
 line to `src/cli/`: `commands.rs` defines each command with its help, `dispatch.rs` runs it, reading
 the repo config once, `sources.rs` opens its tracker; `serve` reads the config of each repo it shows
 (`src/cli/serve.rs`), and `update` reads GitHub's latest release and replaces the running binary
 (`src/update.rs`). `src/serve/` serves a local page and a JSON API over the same core, for the clone
 it runs in or for every repo registered in `~/.gltree/repos.toml` (`src/adapters/repos.rs`): `http.rs`
-reads requests and writes answers, `app.rs` and `repo.rs` hold what it serves, `routes.rs` answers
+reads requests and writes answers, `app.rs` and `repo.rs` hold what it serves, `keeper.rs` is what it needs
+of the home folder and the clones, `routes.rs` answers
 each path, and `page/` is the page in markup, styles and a script by view. The CLI tests sit in
 `tests/cli/`, one file per command area, with the stand-ins they share in `support.rs`. `tests/layers.rs`
 holds the layers: nothing in `src/core/` or `src/tracker/` names an adapter. The largest gap:

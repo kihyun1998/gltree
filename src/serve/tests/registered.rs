@@ -37,9 +37,9 @@ fn registered_repos_are_listed_in_order_and_a_refresh_reads_the_named_one_only()
     let v = body(&a.handle(&get("GET", "/api/repos")));
     assert_eq!(
         v,
-        json!({"version": 6, "repos": [
-            {"name": "app", "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
-            {"name": "web", "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
+        json!({"version": 7, "showing": "registered", "clone": null, "read_at": null, "error": null, "repos": [
+            {"name": "app", "path": clone_path("app"), "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
+            {"name": "web", "path": clone_path("web"), "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
         ]})
     );
     let r = a.handle(&asking("POST", "/api/refresh", "repo=web"));
@@ -47,7 +47,7 @@ fn registered_repos_are_listed_in_order_and_a_refresh_reads_the_named_one_only()
     let v = body(&r);
     assert_eq!(
         (&v["version"], &v["repo"], &v["state"]),
-        (&json!(6), &json!("web"), &json!("ready"))
+        (&json!(7), &json!("web"), &json!("ready"))
     );
     assert_eq!(numbers(&v), [5, 7]);
     assert_eq!((opened(&app_opens), opened(&web_opens)), (0, 1));
@@ -147,10 +147,10 @@ fn a_registered_server_refuses_a_call_naming_no_repo_an_unknown_one_or_two() {
 
 #[test]
 fn the_clone_it_runs_in_lists_no_repos_and_refuses_a_repo_it_is_asked_for() {
-    let a = app(Arc::new(Mutex::new(items())));
+    let a = clone_app(holding(items));
     assert_eq!(
         body(&a.handle(&get("GET", "/api/repos"))),
-        json!({"version": 6, "repos": []})
+        json!({"version": 7, "showing": "clone", "clone": null, "read_at": null, "error": null, "repos": []})
     );
     for (method, path) in [
         ("GET", "/api/families"),
@@ -169,19 +169,14 @@ fn the_clone_it_runs_in_lists_no_repos_and_refuses_a_repo_it_is_asked_for() {
 
 #[test]
 fn a_repo_whose_tracker_did_not_open_fails_alone() {
-    let (a, _, _) = two_repos();
-    let a = Arc::new(a);
-    a.start(
-        0,
-        Err(Error::unreadable("the clone /gone", "it is not there")),
-        |_| {},
-    )
-    .join()
-    .unwrap();
-    a.start(1, Ok(Box::new(FakeTracker::new(web_items()))), |_| {})
-        .join()
-        .unwrap();
-    let v = body(&a.handle(&get("GET", "/api/repos")));
+    let keeper = keeping(&[("web", web_items)]);
+    keeper
+        .listed
+        .lock()
+        .unwrap()
+        .insert(0, listed_as("app", Path::new("/gone")));
+    let a = App::of_registered(keeper, 7420);
+    let v = read_repos(&a);
     assert_eq!(
         (&v["repos"][0]["state"], &v["repos"][1]["state"]),
         (&json!("failed"), &json!("ready"))
@@ -211,16 +206,17 @@ fn badged(name: &str) -> RepoConfig {
 }
 
 fn configured(held: &Arc<Mutex<Result<RepoConfig, String>>>) -> App {
-    let open: Open =
-        Box::new(|| Ok(Box::new(FakeTracker::new(items())) as Box<dyn Tracker + Send>));
     let read = Arc::clone(held);
     let configure: Configure =
         Box::new(move || read.lock().unwrap().clone().map_err(Error::Refused));
     let (web, _) = counted("web", web_items);
-    App::registered(
-        vec![Repo::named("app".into(), open, configure, false), web],
-        7420,
-    )
+    let app = Repo::at(
+        Some("app".into()),
+        clone_path("app"),
+        holding(items),
+        configure,
+    );
+    registered_app(vec![app, web])
 }
 
 fn version_axis(released: &[&str]) -> RepoConfig {
@@ -319,12 +315,11 @@ fn a_config_broken_while_serving_fails_that_repo_alone_and_keeps_its_last_read()
 }
 
 #[test]
-fn a_config_refused_at_start_takes_effect_on_the_refresh_after_the_fix() {
+fn a_config_refused_at_the_first_read_takes_effect_on_the_refresh_after_the_fix() {
     let held = Arc::new(Mutex::new(Err("/clones/app/.gltree.toml: refused".into())));
-    let a = Arc::new(configured(&held));
-    a.start(0, Ok(Box::new(FakeTracker::new(items()))), |_| {})
-        .join()
-        .unwrap();
+    let a = configured(&held);
+    let r = a.handle(&asking("POST", "/api/refresh", "repo=app"));
+    assert_eq!(r.status, Status::BadGateway);
     let f = body(&a.handle(&asking("GET", "/api/families", "repo=app")));
     assert_eq!(
         (&f["state"], &f["tree"], &f["badges"]),

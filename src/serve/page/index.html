@@ -9,7 +9,46 @@
  <span class="switch" id="sd" role="switch" aria-checked="false" tabindex="0"><i></i>Show done items</span>
  <button class="refresh" id="rf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span>Refresh</span></button>
  <span class="stamp" id="at"></span>
+ <button class="gear" id="gear" aria-expanded="false" aria-controls="set"><span aria-hidden="true">⚙</span> Settings</button>
 </div></div>
+<div class="stage" id="stage">
 <main><nav class="tabs" id="tabs" aria-label="Repos" hidden></nav><p class="banner" id="err" hidden></p><div id="m"><div class="empty">Reading…</div></div></main>
+<section class="set" id="set" aria-labelledby="set-h" hidden><div class="set-in">
+ <button class="back" id="set-back">← Back to the tree</button>
+ <h2 id="set-h">Settings</h2><p class="hint">Changes apply at once.</p>
+ <p class="wrong" id="set-err" role="alert"></p>
+ <section class="part" aria-labelledby="set-auto-h">
+  <div><h3 id="set-auto-h">Automatic refresh</h3><p class="hint">Reads the repo shown, while this page is visible.</p></div>
+  <div><p class="next" id="set-next"></p><div class="line">
+   <button class="switch" id="set-auto" role="switch" aria-checked="false" aria-labelledby="set-auto-h"><i></i><span>Off</span></button>
+   <div class="seg" id="set-every" role="radiogroup" aria-label="Read again every"></div>
+  </div></div>
+ </section>
+ <section class="part" aria-labelledby="set-repos-h">
+  <div><h3 id="set-repos-h">Repos</h3><p class="hint">Each is a clone on this computer, shown as a tab.</p></div>
+  <div><p class="note" id="set-snap" hidden>Not used now: this server was started with --snapshot and shows that file only.</p>
+   <div id="set-repos">
+    <p class="wrong" id="set-list-err" role="alert"></p>
+    <form id="set-add">
+     <div class="note" id="set-first" hidden><span></span><label id="set-too-row"><input type="checkbox" id="set-too" checked><span></span></label></div>
+     <div class="fields">
+      <div><label for="set-path">Path of a clone</label><input id="set-path" autocomplete="off" spellcheck="false" placeholder="the full path of its folder" aria-describedby="set-add-err"></div>
+      <div><label for="set-name">Name (optional)</label><input id="set-name" autocomplete="off" spellcheck="false" placeholder="from the project"></div>
+      <button class="btn main" id="set-go">Add</button>
+     </div>
+     <p class="wrong" id="set-add-err" role="alert"></p>
+    </form>
+    <p class="hint" id="set-said" role="status"></p>
+    <p class="wrong" id="set-gone-err" role="alert"></p>
+    <ul class="repos" id="set-rows" aria-labelledby="set-repos-h"></ul>
+   </div>
+  </div>
+ </section>
+ <section class="part" aria-labelledby="set-theme-h">
+  <div><h3 id="set-theme-h">Theme</h3></div>
+  <div><div class="seg" id="set-theme" role="radiogroup" aria-labelledby="set-theme-h"></div></div>
+ </section>
+</div></section>
+</div>
 <script>
 // script.js</script></body></html>

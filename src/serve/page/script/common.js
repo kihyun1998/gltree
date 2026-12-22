@@ -21,6 +21,9 @@ const reducedMotion = () =>
 const formatClock = t =>
   new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
+const formatMinute = t =>
+  new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
 const formatDay = t =>
   new Date(t).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
 
@@ -32,8 +35,12 @@ function formatWhen(t) {
   });
 }
 
-async function callApi(method, path) {
-  const response = await fetch(path, { method });
+async function callApi(method, path, sent) {
+  const response = await fetch(path, sent === undefined ? { method } : {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(sent),
+  });
   let value = null;
   try {
     value = await response.json();
@@ -53,6 +60,9 @@ const percentDone = node =>
   node.total ? Math.round(node.closed / node.total * 100) : (node.state === 'closed' ? 100 : 0);
 
 const itemsLeft = node => node.total ? node.total - node.closed : node.state === 'open' ? 1 : 0;
+
+const openCountHtml = (open, name) => '<span class="' + name + (open ? '' : ' none') + '">'
+  + escapeHtml(open) + ' left</span>';
 
 function flatten(node, depth = 0, out = []) {
   out.push({ node, depth });

@@ -145,12 +145,17 @@ pub(crate) fn golden(name: &str) -> String {
 }
 
 pub(crate) fn http(method: &str, url: &str) -> (u16, String) {
+    http_sending(method, url, "")
+}
+
+pub(crate) fn http_sending(method: &str, url: &str, body: &str) -> (u16, String) {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .build()
         .into();
     let mut res = match method {
-        "POST" => agent.post(url).send_empty(),
+        "POST" => agent.post(url).send(body),
+        "DELETE" => agent.delete(url).call(),
         _ => agent.get(url).call(),
     }
     .unwrap();

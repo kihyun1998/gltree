@@ -1,10 +1,9 @@
 //! The repos `gltree serve` shows: `~/.gltree/repos.toml`, each a name and the path of a clone.
 
 use crate::adapters::gitlab::remote::Remote;
-use crate::adapters::snapshot::replace_file;
+use crate::adapters::lock;
 use crate::tracker::Error;
 use serde::{Deserialize, Serialize};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// One registered repo: the name its tab and `?repo=` use, and the absolute path of its clone.
@@ -23,9 +22,8 @@ struct File {
 }
 
 /// The list as kept in its file, in the order the repos were registered.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct RepoList {
-    file: PathBuf,
     pub repos: Vec<Repo>,
 }
 
@@ -36,33 +34,15 @@ impl RepoList {
     }
 
     /// The list `file` holds; empty when there is no file.
-    pub fn load(file: PathBuf) -> Result<RepoList, Error> {
-        let what = format!("the repo list {}", file.display());
-        let text = match std::fs::read_to_string(&file) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(RepoList {
-                    file,
-                    repos: vec![],
-                });
-            }
-            Err(e) => return Err(Error::unreadable(what, e.to_string())),
-        };
-        let read: File =
-            toml::from_str(&text).map_err(|e| Error::malformed(&what, e.to_string()))?;
-        let mut list = RepoList {
-            file,
-            repos: Vec::with_capacity(read.repos.len()),
-        };
+    pub fn load(file: &Path) -> Result<RepoList, Error> {
+        let what = named(file);
+        let read: File = lock::read(file, &what)?;
+        let mut list = RepoList::default();
         for repo in read.repos {
             list.add(&repo.name, repo.path)
                 .map_err(|e| Error::malformed(&what, e.to_string()))?;
         }
         Ok(list)
-    }
-
-    pub fn file(&self) -> &Path {
-        &self.file
     }
 
     /// Adds `name` for the clone at `path`; refuses a name taken or not made of letters, digits,
@@ -71,10 +51,8 @@ impl RepoList {
         if let Some(why) = name_error(name) {
             return Err(Error::Refused(why));
         }
-        if self.repos.iter().any(|r| r.name == name) {
-            return Err(Error::Refused(format!(
-                "a repo is already registered as `{name}`; give another with --name"
-            )));
+        if let Some(why) = self.taken(name) {
+            return Err(Error::Refused(why));
         }
         if !path.is_absolute() {
             return Err(Error::Refused(format!(
@@ -87,6 +65,13 @@ impl RepoList {
             path,
         });
         Ok(())
+    }
+
+    fn taken(&self, name: &str) -> Option<String> {
+        self.repos
+            .iter()
+            .any(|r| r.name == name)
+            .then(|| format!("a repo is already registered as `{name}`"))
     }
 
     /// Takes `name` off the list and returns it.
@@ -107,20 +92,64 @@ impl RepoList {
         }
     }
 
-    /// Writes the list to its file, making its folder when there is none; the file is replaced only
-    /// once the new one is written.
-    pub fn save(&self) -> Result<(), Error> {
-        let what = || format!("the repo list {}", self.file.display());
-        let text = toml::to_string(&File {
-            repos: self.repos.clone(),
+    /// Makes `change` to the list as `file` holds it now and writes it back, while no other gltree
+    /// changes it; the file is left as it was when `change` or the write fails.
+    pub fn change<T>(
+        file: &Path,
+        change: impl FnOnce(&mut RepoList) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        lock::change(file, &named(file), || {
+            let mut list = RepoList::load(file)?;
+            let out = change(&mut list)?;
+            Ok((File { repos: list.repos }, out))
         })
-        .map_err(|e| Error::malformed(what(), e.to_string()))?;
-        let unwritten = |e: std::io::Error| Error::Refused(format!("cannot write {}: {e}", what()));
-        if let Some(dir) = self.file.parent() {
-            std::fs::create_dir_all(dir).map_err(unwritten)?;
-        }
-        replace_file(&self.file, |f| f.write_all(text.as_bytes())).map_err(unwritten)
     }
+}
+
+fn named(file: &Path) -> String {
+    format!("the repo list {}", file.display())
+}
+
+/// A clone to register: a path inside it, and the name to give it, its project's when `None`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wanted {
+    pub path: PathBuf,
+    pub name: Option<String>,
+}
+
+/// Registers every clone of `wanted` in the list `file` holds now, or none of them, and returns them
+/// as registered. A clone wanted twice is registered once, under the later name. Refuses what
+/// `clone_at` and `RepoList::add` refuse, and two clones wanted under one name; `rename` ends the
+/// refusal of a name taken by saying how to give another.
+pub fn register(file: &Path, wanted: &[Wanted], rename: &str) -> Result<Vec<Repo>, Error> {
+    let mut found: Vec<Repo> = Vec::with_capacity(wanted.len());
+    for clone in wanted {
+        let (path, remote) = clone_at(&clone.path)?;
+        let name = clone
+            .name
+            .clone()
+            .unwrap_or_else(|| default_name(&remote).to_string());
+        if let Some(why) = name_error(&name) {
+            return Err(Error::Refused(why));
+        }
+        found.retain(|r| r.path != path);
+        if found.iter().any(|r| r.name == name) {
+            return Err(Error::Refused(format!(
+                "this clone would be registered as '{name}' too; {rename}"
+            )));
+        }
+        found.push(Repo { name, path });
+    }
+    RepoList::change(file, |list| {
+        for repo in &found {
+            if let Some(why) = list.taken(&repo.name) {
+                return Err(Error::Refused(format!("{why}; {rename}")));
+            }
+            list.add(&repo.name, repo.path.clone())?;
+        }
+        Ok(())
+    })?;
+    Ok(found)
 }
 
 /// Why `name` cannot name a repo, or `None` when it can.
@@ -167,9 +196,8 @@ mod tests {
     #[test]
     fn no_file_is_an_empty_list() {
         let dir = scratch("none");
-        let r = RepoList::load(RepoList::file_in(&dir)).unwrap();
+        let r = RepoList::load(&dir.join(".gltree").join("repos.toml")).unwrap();
         assert!(r.repos.is_empty());
-        assert_eq!(r.file(), dir.join(".gltree").join("repos.toml"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -177,11 +205,13 @@ mod tests {
     fn a_saved_list_reads_back_in_the_order_it_was_registered_and_makes_its_folder() {
         let dir = scratch("round");
         let file = RepoList::file_in(&dir);
-        let mut r = RepoList::load(file.clone()).unwrap();
-        r.add("web", dir.join("web")).unwrap();
-        r.add("app", dir.join("app")).unwrap();
-        r.save().unwrap();
-        let back = RepoList::load(file.clone()).unwrap();
+        assert_eq!(file, dir.join(".gltree").join("repos.toml"));
+        RepoList::change(&file, |r| {
+            r.add("web", dir.join("web"))?;
+            r.add("app", dir.join("app"))
+        })
+        .unwrap();
+        let back = RepoList::load(&file).unwrap();
         assert_eq!(
             back.repos,
             [
@@ -214,7 +244,7 @@ mod tests {
             ),
         )
         .unwrap();
-        let r = RepoList::load(file).unwrap();
+        let r = RepoList::load(&file).unwrap();
         assert_eq!(
             r.repos,
             [Repo {
@@ -228,7 +258,7 @@ mod tests {
     #[test]
     fn add_refuses_a_taken_name_a_bad_name_and_a_relative_path_and_keeps_the_list() {
         let dir = scratch("refuse");
-        let mut r = RepoList::load(RepoList::file_in(&dir)).unwrap();
+        let mut r = RepoList::load(&RepoList::file_in(&dir)).unwrap();
         r.add("app", dir.join("app")).unwrap();
         for (name, path, says) in [
             ("app", dir.join("other"), "already registered as `app`"),
@@ -251,7 +281,7 @@ mod tests {
     #[test]
     fn remove_takes_one_off_and_an_unknown_name_names_the_registered_ones() {
         let dir = scratch("remove");
-        let mut r = RepoList::load(RepoList::file_in(&dir)).unwrap();
+        let mut r = RepoList::load(&RepoList::file_in(&dir)).unwrap();
         let e = r.remove("app").unwrap_err().to_string();
         assert!(e.contains("none is registered"), "{e}");
         r.add("app", dir.join("app")).unwrap();
@@ -297,7 +327,7 @@ mod tests {
             ("not toml".to_string(), "repos.toml"),
         ] {
             std::fs::write(&file, &text).unwrap();
-            let e = RepoList::load(file.clone()).unwrap_err().to_string();
+            let e = RepoList::load(&file).unwrap_err().to_string();
             assert!(
                 e.contains("the repo list")
                     && e.contains("repos.toml")
@@ -310,12 +340,59 @@ mod tests {
     }
 
     #[test]
+    fn a_change_is_made_to_the_list_as_the_file_holds_it_then() {
+        let dir = scratch("stale");
+        let file = RepoList::file_in(&dir);
+        RepoList::change(&file, |r| r.add("app", dir.join("app"))).unwrap();
+        let stale = RepoList::load(&file).unwrap();
+        RepoList::change(&file, |r| r.add("web", dir.join("web"))).unwrap();
+        assert_eq!(stale.repos.len(), 1);
+        RepoList::change(&file, |r| r.remove("app")).unwrap();
+        let names = |r: RepoList| r.repos.into_iter().map(|r| r.name).collect::<Vec<_>>();
+        assert_eq!(names(RepoList::load(&file).unwrap()), ["web"]);
+        let refused = RepoList::change(&file, |r| {
+            r.add("docs", dir.join("docs"))?;
+            r.add("web", dir.join("web"))
+        });
+        assert!(refused.is_err());
+        assert_eq!(names(RepoList::load(&file).unwrap()), ["web"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn changes_made_at_once_are_all_kept() {
+        let dir = scratch("at-once");
+        let file = RepoList::file_in(&dir);
+        RepoList::change(&file, |r| r.add("first", dir.join("first"))).unwrap();
+        std::thread::scope(|threads| {
+            for _ in 0..4 {
+                threads.spawn(|| {
+                    for _ in 0..200 {
+                        assert!(!RepoList::load(&file).unwrap().repos.is_empty());
+                    }
+                });
+            }
+            for writer in 0..8 {
+                let (file, dir) = (&file, &dir);
+                threads.spawn(move || {
+                    for n in 0..5 {
+                        let name = format!("r{writer}-{n}");
+                        RepoList::change(file, |r| r.add(&name, dir.join(&name))).unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(RepoList::load(&file).unwrap().repos.len(), 41);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_list_that_cannot_be_written_says_it_could_not_write_it() {
         let dir = scratch("unwritable");
-        let mut r = RepoList::load(RepoList::file_in(&dir)).unwrap();
-        r.add("app", dir.join("app")).unwrap();
         std::fs::write(dir.join(".gltree"), "a file where the folder goes").unwrap();
-        let e = r.save().unwrap_err().to_string();
+        let e = RepoList::change(&RepoList::file_in(&dir), |r| r.add("app", dir.join("app")))
+            .unwrap_err()
+            .to_string();
         assert!(
             e.starts_with("cannot write the repo list ") && e.contains("repos.toml"),
             "{e}"

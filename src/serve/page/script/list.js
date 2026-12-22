@@ -55,7 +55,7 @@ function foldKeys() {
   return groups.map(groupKey).concat(groups.some(group => group.released) ? [RELEASED] : []);
 }
 
-function pickRoots() {
+function pickRoots(stay = false) {
   const every = page.data.tree.roots, groups = page.data.versions;
   const { state, kind } = page.axes;
   const byNumber = new Map(every.map(root => [root.number, root]));
@@ -68,7 +68,9 @@ function pickRoots() {
     : (narrowed ? [narrowed] : groups)
       .map(group => ({ group, roots: inView(group.roots.map(n => byNumber.get(n))) }));
   const listed = [...new Set(sections.flatMap(section => section.roots))];
-  if (!listed.find(root => root.number === page.selected)) {
+  const kept = listed.find(root => root.number === page.selected)
+    || stay && page.selected !== null && keptRoot(page.selected);
+  if (!kept) {
     const shown = sections.find(section => section.roots.length && !(groups && !narrowed && isFolded(section.group)));
     selectFamily(shown ? shown.roots[0].number : listed.length ? listed[0].number : null);
   }
@@ -230,14 +232,18 @@ const listHeadHtml = () => '<div class="lhead" id="lh">'
   + '<button class="fold-all" id="fa" hidden></button>'
   + '<span class="order" id="order" aria-live="polite"></span></div>';
 
+function markRadio(button, on) {
+  button.setAttribute('aria-checked', String(on));
+  button.tabIndex = on ? 0 : -1;
+}
+
 function updateListHead() {
   const head = query('#lh');
   if (!head || !page.data) return;
   const every = page.data.tree.roots;
   head.querySelectorAll('[role=radio]').forEach(button => {
-    const axis = axisOf(button), value = button.dataset[axis], on = value === page.axes[axis];
-    button.setAttribute('aria-checked', String(on));
-    button.tabIndex = on ? 0 : -1;
+    const axis = axisOf(button), value = button.dataset[axis];
+    markRadio(button, value === page.axes[axis]);
     button.querySelector('b').textContent = every.filter(root => COUNTED[axis](root, value)).length;
   });
   const undated = every.filter(root => matchesState(root, 'done')
@@ -267,14 +273,13 @@ function stepTo(from, key, steps) {
     : null;
 }
 
-function onRadioKey(e) {
+function onRadioKey(e, choose) {
   const button = e.target.closest('.seg [role=radio]');
-  if (!button) return;
-  const to = stepTo(button, e.key, ARROW_STEPS);
+  const to = button && stepTo(button, e.key, ARROW_STEPS);
   if (!to) return;
   e.preventDefault();
   to.focus();
-  chooseAxisValue(to);
+  choose(to);
 }
 
 const subFamilies = root => flatten(root).filter(({ node, depth }) =>

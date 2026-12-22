@@ -42,6 +42,80 @@ function paintPage() {
   if (!query('#hits').hidden) runSearch();
 }
 
+function rowsInSight(list) {
+  return [...list.querySelectorAll('#rows [data-s],#rows [data-x]')]
+    .filter(row => row.offsetTop + row.offsetHeight > list.scrollTop)
+    .map(row => {
+      const key = 's' in row.dataset ? 's' : 'x';
+      return { key, value: row.dataset[key], group: row.dataset.sg, from: row.offsetTop - list.scrollTop };
+    });
+}
+
+function holdListScroll(list) {
+  const top = list.scrollTop, rows = top ? rowsInSight(list) : [];
+  return () => {
+    for (const { key, value, group, from } of rows) {
+      const row = byKey(key, value, group);
+      if (row) {
+        list.scrollTop = row.offsetTop - from;
+        return;
+      }
+    }
+    list.scrollTop = top;
+  };
+}
+
+function settleHero(every) {
+  const template = document.createElement('template');
+  template.innerHTML = heroHtml(every);
+  const fresh = template.content.firstElementChild, hero = query('.hero');
+  fresh.querySelectorAll('[data-roll]').forEach(e => { e.textContent = e.dataset.roll; });
+  if (fresh.innerHTML === hero.innerHTML) return;
+  const top = query('#vpop')?.scrollTop;
+  hero.replaceChildren(...fresh.childNodes);
+  const menu = query('#vpop');
+  if (menu && top) menu.scrollTop = top;
+}
+
+function settleHighlight() {
+  const highlight = query('#lst .hl');
+  highlight.style.transition = 'none';
+  moveHighlight(true);
+  highlight.getBoundingClientRect();
+  highlight.style.transition = '';
+}
+
+function settleSearch() {
+  const box = query('#hits');
+  if (box.hidden) return;
+  const pointed = page.results[page.resultAt]?.node.number, top = box.scrollTop;
+  runSearch();
+  const at = page.results.findIndex(entry => entry.node.number === pointed);
+  if (at > 0) highlightResult(at);
+  box.scrollTop = top;
+}
+
+function settlePage() {
+  const active = document.activeElement, was = page.selected, top = query('#det').scrollTop;
+  const restoreFocus = holdFocus(query('#m')), restoreScroll = holdListScroll(query('#lst'));
+  const { every, html } = pickRoots(true);
+  settleHero(every);
+  if (html !== page.listedRows) {
+    keepListedRows(html);
+    query('#rows').innerHTML = html;
+  }
+  updateListHead();
+  enterFamily();
+  drawDetail(page.selected === null ? null : keptRoot(page.selected), null);
+  if (!active.isConnected) restoreFocus();
+  settleHighlight();
+  restoreScroll();
+  query('#det').scrollTop = page.selected === was ? top : 0;
+  updateStamp();
+  settleSearch();
+  if (page.selected !== null) walkFamily(page.selected);
+}
+
 async function walkFamily(number) {
   const ticket = takeTreeTicket();
   let root;
@@ -82,6 +156,7 @@ function stopReading(message) {
   setRefreshButton(false, 'Refresh');
   if (!page.data) query('#m').innerHTML = '';
   showBanner(message);
+  drawNextRead();
 }
 
 function takeFamilies(value) {
@@ -95,9 +170,11 @@ function takeFamilies(value) {
     }, 1000);
     return;
   }
-  refreshTabs();
-  if (value.state === 'failed') {
-    keepFirstRead(value);
+  watchList();
+  const failed = value.state === 'failed';
+  if (failed) keepFirstRead(value);
+  if (wasBusy || failed && !page.data) keepTry();
+  if (failed) {
     stopReading((page.data ? 'The refresh failed: ' : 'The read failed: ') + value.error);
     return;
   }
@@ -106,6 +183,7 @@ function takeFamilies(value) {
   query('#err').hidden = true;
   paintPage();
   if (wasBusy) keepFlashTimer(setTimeout(() => setRefreshButton(false, 'Refresh'), 1400));
+  drawNextRead();
 }
 
 async function request(method, path, lead) {
@@ -115,8 +193,9 @@ async function request(method, path, lead) {
     value = await callApi(method, path);
   } catch (e) {
     if (generation === page.generation) {
+      keepTry();
       stopReading(lead + e.message);
-      refreshTabs();
+      watchList();
     }
     return;
   }
@@ -129,6 +208,8 @@ function loadFamilies() {
 
 function refresh() {
   if (refreshBusy()) return;
+  endQuietRead();
   setRefreshButton(true, 'Reading…');
+  drawNextRead();
   request('POST', '/api/refresh' + repoQuery(), 'The refresh failed: ');
 }
