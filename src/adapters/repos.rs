@@ -135,7 +135,7 @@ pub fn register(file: &Path, wanted: &[Wanted], rename: &str) -> Result<Vec<Repo
         found.retain(|r| r.path != path);
         if found.iter().any(|r| r.name == name) {
             return Err(Error::Refused(format!(
-                "this clone would be registered as '{name}' too; {rename}"
+                "this clone would be registered as `{name}` too; {rename}"
             )));
         }
         found.push(Repo { name, path });

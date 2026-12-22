@@ -1074,7 +1074,7 @@ fn the_clone_registered_with_the_first_repo_and_named_like_it_is_said_to_be_the_
         (status, &v["error"]),
         (
             409,
-            &serde_json::json!("this clone would be registered as 'app' too; give another name")
+            &serde_json::json!("this clone would be registered as `app` too; give another name")
         )
     );
     assert!(repo_names(&json_of("GET", &repos).1).is_empty());
