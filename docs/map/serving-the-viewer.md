@@ -671,9 +671,12 @@ reasons below.
     (measured in headless Edge 159, 2026-12-21; under reduced motion, with no animation, it did not).
   - **The list**, grouped, draws a header per group that has roots in the view (`groupHeadHtml`, a
     button with `aria-expanded`): the version, a bar and `d of t done` (all its roots, every state);
-    "No version" with how many of its roots the view lists; then "Released · N" with the released values
-    and how many of their roots are still open, holding a header per released version, its open count
-    first (`releasedHeadHtml`). Under To do, a version whose roots are all finished shows as one line, not
+    "No version" with how many of its roots the view lists; then "Released · N" with how many roots
+    the released versions hold, or, where some are still open, how many are (`releasedHeadHtml`), and under it a
+    header per released version, its open count first. It does not list the versions, which unfolding shows (maintainer,
+    2026-12-22, over a wrapped list of them: eight of them beside it had left "Released · 8" one letter a line). A
+    header's name takes what it needs, up to 70% of the room, before its right side does, so `v2026.12.22` keeps
+    one line beside a bar and a count. Under To do, a version whose roots are all finished shows as one line, not
     a button (`allDoneHtml`), as the prototype did. A row carries `also in <values>` when its root is in
     other groups (`alsoInHtml`). Narrowed, the list is that group's rows with no header, and "Nothing
     left in X" or "Nothing finished in X" when it is empty. Headers are sticky inside
@@ -706,7 +709,10 @@ reasons below.
     head after the kind buttons, hidden with no axis or while narrowed) folds every key when none is
     folded and unfolds every key otherwise, its words saying which (`foldAll`, `foldKeys`). A fold
     redraws `#rows` in place with no fade (`redrawList(true)`), as a tree unfold does, and holds focus
-    by the header's key; a narrowing crossfades the rows as a change of state or kind does. The selection
+    by the header's key. With no row listed for the selection the highlight is `hidden`: transparent in its old place
+    it still counted in the list's scroll height, and folding every group with a row far down selected left the
+    list scrolled past its cards, all blank (measured in headless Chrome 159, 2026-12-22: 4718px to scroll over
+    1063px of cards). A narrowing crossfades the rows as a change of state or kind does. The selection
     stays while its root is listed, folded or not; otherwise it moves to the first root of the first
     unfolded group. A go-to into another family (`goToItem`) calls `revealRoot`: it drops a narrowing
     that does not hold the root and, when every group holding it is folded, unfolds the first, and

@@ -125,7 +125,7 @@ button.rel:hover,.more:hover{background:var(--hair)}.more{color:var(--sub);font-
 .list:has(#rows>.g){background:none;border:0;border-radius:0;padding:0}
 .g+.g{margin-top:8px}.g.open+.g{margin-top:16px}.g.under{margin-left:14px}
 .g.open,.gh{border:1px solid color-mix(in srgb,var(--ink) 33%,var(--surface));border-radius:var(--r)}.g.open{background:var(--surface);padding:0 5px 5px}
-.gh{position:relative;z-index:2;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;padding:10px 16px;background:var(--surface);font-size:12px}
+.gh{position:relative;z-index:2;display:grid;grid-template-columns:14px fit-content(70%) minmax(0,1fr);gap:8px;align-items:center;width:100%;text-align:left;padding:10px 16px;background:var(--surface);font-size:12px}
 .g.open>.gh{position:sticky;top:0;width:calc(100% + 12px);margin:-1px -6px 4px;border-radius:var(--r) var(--r) 0 0;box-shadow:0 0 0 6px var(--bg);clip-path:inset(0)}
 .gh:hover{background:color-mix(in srgb,var(--hair) 60%,var(--surface))}.gh.all:hover{background:var(--surface)}
 .gh .v{font-weight:700;font-size:16px;overflow-wrap:anywhere}.gh .c{color:var(--sub);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center}

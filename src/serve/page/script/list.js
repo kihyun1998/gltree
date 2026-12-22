@@ -338,8 +338,7 @@ function releasedHeadHtml(groups) {
   return '<button class="gh none" data-vg="' + RELEASED + '" aria-expanded="'
     + !page.folded.has(RELEASED) + '"><span class="tw" aria-hidden="true">▾</span><span class="v">'
     + 'Released · ' + groups.length + '</span><span class="c">'
-    + escapeHtml(groups.map(groupName).join(', '))
-    + (open ? ' · <span class="dup">' + open + ' still open</span>' : ' · ' + roots + ' roots')
+    + (open ? '<span class="dup">' + open + ' still open</span>' : roots + ' roots')
     + '</span></button>';
 }
 
@@ -407,12 +406,9 @@ function moveHighlight(stay) {
   list.querySelectorAll('[aria-current]').forEach(e => {
     if (e !== row) e.removeAttribute('aria-current');
   });
-  if (!row) {
-    highlight.style.opacity = 0;
-    return;
-  }
+  highlight.hidden = !row;
+  if (!row) return;
   row.setAttribute('aria-current', 'true');
-  highlight.style.opacity = 1;
   highlight.style.top = row.offsetTop + 'px';
   highlight.style.left = row.offsetLeft + 'px';
   highlight.style.height = row.offsetHeight + 'px';
