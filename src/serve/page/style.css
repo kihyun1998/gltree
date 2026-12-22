@@ -38,7 +38,7 @@ main{flex:1;min-height:0;width:100%;max-width:1080px;margin:0 auto;padding:36px 
 .split{flex:1;min-height:0;position:relative;display:grid;grid-template-columns:320px 1fr;grid-template-rows:minmax(0,1fr);gap:28px}
 .split>div:first-child{display:flex;flex-direction:column;min-height:0}
 .list{flex:1;min-height:0;overflow:auto;position:relative;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r);padding:6px}
-.list .hl{position:absolute;left:6px;right:6px;border-radius:10px;background:var(--hair);transition:top .22s var(--ease),height .22s var(--ease)}
+.list .hl{position:absolute;right:6px;border-radius:10px;background:var(--hair);transition:top .22s var(--ease),height .22s var(--ease),left .22s var(--ease)}
 .li{position:relative;z-index:1;display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 12px;border-radius:10px;width:100%;text-align:left}
 .li .st{margin-top:2px}
 .li:focus-visible,.gh:focus-visible{outline-offset:-2px}
@@ -119,11 +119,15 @@ button.rel:hover,.more:hover{background:var(--hair)}.more{color:var(--sub);font-
 .kpi .pop span{font-size:13px;color:var(--ink)}.kpi .pop .c{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;text-align:right}.kpi .pop .pg{margin-top:0}
 .kpi .pop button[aria-checked=true] span{color:inherit}
 .fold-all{padding:3px 10px;border:1px solid var(--hair);border-radius:999px;background:var(--surface);font-size:12px;color:var(--sub)}.fold-all:hover{background:var(--hair)}
-.gh{position:sticky;top:-6px;z-index:2;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;padding:9px 12px 7px;margin-top:4px;background:var(--surface);border-bottom:1px solid var(--hair);font-size:12px}
-.gh:first-child{margin-top:0}.gh.sub{padding-left:26px}.gh:hover{background:color-mix(in srgb,var(--hair) 60%,var(--surface))}.gh.all:hover{background:var(--surface)}
-.gh .v{font-weight:650;font-size:13px;overflow-wrap:anywhere}.gh .c{color:var(--faint);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center}
+.list:has(#rows>.g){background:none;border:0;border-radius:0;padding:0}
+.g+.g{margin-top:8px}.g.open+.g{margin-top:16px}.g.under{margin-left:14px}
+.g.open,.gh{border:1px solid color-mix(in srgb,var(--ink) 33%,var(--surface));border-radius:var(--r)}.g.open{background:var(--surface);padding:0 5px 5px}
+.gh{position:relative;z-index:2;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;padding:10px 16px;background:var(--surface);font-size:12px}
+.g.open>.gh{position:sticky;top:0;width:calc(100% + 12px);margin:-1px -6px 4px;border-radius:var(--r) var(--r) 0 0;box-shadow:0 0 0 6px var(--bg);clip-path:inset(0)}
+.gh:hover{background:color-mix(in srgb,var(--hair) 60%,var(--surface))}.gh.all:hover{background:var(--surface)}
+.gh .v{font-weight:700;font-size:16px;overflow-wrap:anywhere}.gh .c{color:var(--sub);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center}
 .gh .tw{color:var(--faint)}.gh[aria-expanded=false] .tw{display:inline-block;transform:rotate(-90deg)}
-.gh.none .v{color:var(--sub);font-weight:500}.gh.all .v{color:var(--done)}
+.gh.none .v{color:var(--sub);font-weight:600;font-size:14px}.gh.all .v{color:var(--done)}
 .dup{font-size:11px;color:var(--warn)}.empty.none-here{padding:10px 0}
 @media (forced-colors:active){
 :focus-visible{outline-color:Highlight}
@@ -134,5 +138,5 @@ button.rel:hover,.more:hover{background:var(--hair)}.more{color:var(--sub);font-
 .dot.reading{border:1px solid}.tab.on .dot.reading{background:none}.dot.failed{background:CanvasText}
 .kpi button[aria-pressed=true],.kpi .pop button[aria-checked=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;box-shadow:none;border:1px solid CanvasText;padding:1px 7px}.kpi .pop button[aria-checked=true]{padding:5px 7px}
 .kpi button[aria-pressed=true] span{color:HighlightText}.kpi button[aria-pressed=true] .pg i,.kpi .pop button[aria-checked=true] .pg i{background:HighlightText}
-.gh{border-bottom:1px solid CanvasText}
+.g.open,.gh{border-color:CanvasText}.g.open,.g.open>.gh{border-top-left-radius:0;border-top-right-radius:0}
 }

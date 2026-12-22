@@ -420,10 +420,12 @@ reasons below.
   6.3:1, dark 5.2 to 6.6:1, light forced 15.1:1 (`#37006e` on white), dark forced 14.4:1 (`#1aebff` on
   black). On a side where the ring runs beside a neighbour it is lower there: an unchosen radio's ring
   beside the chosen radio, and a version menu entry right under the checked one (3.0:1 light, 2.7:1 dark,
-  1:1 under forced colours, both `Highlight`), and the
-  top side of a stuck header or of the first row under a header beside the list's border or the header's
-  line (1.4:1 and 1.5:1 under light and dark forced colours); its other sides keep the ratios above. A real
-  Windows high-contrast theme was not measured.
+  1:1 under forced colours, both `Highlight`); its other sides keep the ratios above. Until #64 the top side
+  of a stuck header and of the first row under a header were lower too, beside the list's border and the
+  header's line; a header's ring now covers its card's line and a row starts 4px below it (#64, measured in
+  the four palettes in headless Chrome 159, 2026-12-22: no side under 4.6:1). At rest
+  a row would keep a ring drawn outside it; scrolled against its stuck header, or to the list's bottom edge,
+  it would not, so the ring stays on its edge (#64). A real Windows high-contrast theme was not measured.
 - **Chosen controls and marks under forced colours** (#53 and its follow-up). Forced colours
   (`forced-colors: active`, Windows high-contrast themes) replace every colour the page sets that is not a
   system colour, borders and backplates included, so a state shown by colour alone vanishes. One
@@ -443,8 +445,9 @@ reasons below.
   ring stays apart from the pressed state (a follow-up of #58: an outline hid it in every palette);
   the checked version menu entry (#59) as the pressed number, `Highlight` with `HighlightText`, its
   bar's fill too, and a `CanvasText` border with its padding shrunk;
-  a version group header a `CanvasText` bottom border, which its focus ring, drawn on the header's edge
-  since #60, covers while it has focus; the chosen search result a
+  a version's card and its header a `CanvasText` border, the line under the header one of its sides, which
+  its focus ring, drawn on the header's edge since #60, covers while it has focus, and an open card's top
+  corners square (#64, *The list* below); the chosen search result a
   `Highlight` outline drawn inside it (it never takes focus: focus stays in the search box); the go-to
   target (`.hit`) a `Highlight` outline 2px outside it, only while it is not `:focus-visible`, since the
   target is the element `markAim` focuses and an outline would hide its focus ring, which marks it then;
@@ -500,8 +503,9 @@ reasons below.
   (`paintPage`; the maintainer, 2026-11-23, at #38's review: a refresh used to keep the page's scroll). A
   refresh that selects another family starts it at its top.
   The selected row is brought into view inside the list, nearest edge and with no motion (`scrollIntoList`, from
-  `moveHighlight`), whenever the list is drawn or the selection moves: a refresh draws the list again at its
-  top, and a change of state or kind can leave the selected row outside the part shown; a row that keeps focus
+  `moveHighlight`), below its version's stuck header where it has one (#64: coming from above it stopped at the
+  list's edge, with 36.5 of its 84px under the header, and 46 once the header grew), whenever the list is
+  drawn or the selection moves: a refresh draws the list again at its top, and a change of state or kind can leave the selected row outside the part shown; a row that keeps focus
   through a refresh is brought into view after it (*Focus survives a redraw*, below). A change in the
   list's own size moves the highlight only (`listResize`, a `ResizeObserver` on `.list`, observed again
   by each `paintPage`), so it does not take the list away from where the reader scrolled it: a window
@@ -603,11 +607,30 @@ reasons below.
     first (`releasedHeadHtml`). Under To do, a version whose roots are all finished shows as one line, not
     a button (`allDoneHtml`), as the prototype did. A row carries `also in <values>` when its root is in
     other groups (`alsoInHtml`). Narrowed, the list is that group's rows with no header, and "Nothing
-    left in X" or "Nothing finished in X" when it is empty. Headers are sticky inside `.list`. A root in two
-    groups has a row, and its sub-family rows, in each, told apart by `data-sg`, the group's key; the
+    left in X" or "Nothing finished in X" when it is empty. Headers are sticky inside
+    `.list`, each within its own card. A root in two groups has a row, and its sub-family rows, in each, told apart by `data-sg`, the group's key; the
     row clicked sets `page.selectedGroup`, and the highlight, `aria-current` and focus kept through a
     redraw go to the row in that group (`byKey`'s third argument), the first row where none matches
     (check-it finding on #58: they went to the first row, scrolling the list away from the row clicked).
+  - **A card per version** (#64: the maintainer picked variant B of three on a throwaway prototype,
+    2026-12-22, over a filled band behind each header and the version beside its rows; before it a header
+    was smaller than a row's title, on the rows' background, over a 1.2:1 line). Each header and its rows
+    are one card (`versionCardHtml`, `.g`, `open` where it lists rows): the version at 16px, "No version" and
+    "Released" at 14px, over a line; 16px after an open card and 8px after a folded one, which is its header
+    alone; "Released" is a header alone too, and the versions under it are cards set in by 14px (`under`).
+    While the list holds a card it draws no box of its own (`.list:has(#rows>.g)`); with no axis, narrowed
+    to one version, or empty, it is the one box it was. The rows' indent, 6px from the card's outer edge, is
+    the box's. The card's line is 33% ink over the surface, for at least 2:1 against the card and the page
+    in both palettes (measured 2.2 and 2.1:1 light, 2.8 and 3.0:1 dark; the prototype's 20% gave under 2:1).
+    A card takes no `position`: the highlight and `scrollIntoList` read a row's `offsetTop` and `offsetLeft`
+    from `.list`, and a positioned card would become the row's offset parent. The highlight takes its left
+    from its row, since a released version's rows start 14px further in. Every header, a folded one too, is
+    drawn above the highlight, which passes under it on its way to another version's row (#64's lens review:
+    with only the stuck headers positioned, it covered a folded card's name for part of its 0.22 s). A stuck
+    header lies over its card's side lines and the rows passing under it, so the area outside its rounded
+    corners is filled with the page's colour: a 6px spread shadow clipped to the header's box, since a pseudo-element reaching outside
+    it gave the list a sideways scrollbar. Forced colours drop shadows, so an open card's top corners are
+    square there.
   - **Folds** are `page.folded`, a set of group keys plus `released`; "No version" and "Released"
     start folded (`foldedAtFirst`); a refresh keeps the set and a tab switch starts it again (`showRepo`).
     A header click toggles its key; "Fold all" / "Unfold all" (`#fa`, in the list
@@ -846,6 +869,20 @@ reasons below.
   highlight met under forced colours. Zoomed screenshots of the chosen radio, the pressed number, the
   checked entry and the selected row with focus, dark and forced, were looked at. The harness is not
   committed.
+- #64's cards were checked in headless Chrome 159 over CDP at 1440×900 with a stubbed `fetch` over made-up
+  roots (8 unreleased versions, one of them all done, "No version", two released), in the four palettes
+  (2026-12-22): the highlight fitting a root row, a sub-family row and a released version's row; the gaps, the
+  folded cards and the set-in ones; no sideways scroll; the line's contrast; a stuck header's corners, a
+  released one's too; the focus ring's four sides on a header at rest, stuck, folded and set in, and on the
+  first row; a refresh keeping focus on a row far down and in view; Enter folding a group whose header is
+  stuck, focus on the header and in view; a row selected or focused from above clearing its header and from
+  below whole at the list's edge, in a version, in a released one, with no axis and narrowed; focus on a stuck
+  header not moving the list; and the highlight stepped 5 ms at a time past a folded card, under its header.
+  The groups, their order, folds and text were the same as on 1798b38 at first, after "Fold all", "Unfold
+  all", Finished and Family; and with no axis, and narrowed, the page's screenshots in light, dark and forced
+  dark matched its, but for up to three pixels in the detail one level apart, which two loads of 1798b38
+  also gave. Thirteen mutations each failed the checks named for them. The real binary serving
+  `--snapshot` with a version axis drew the cards. The harness is not committed.
 - #45's page was checked in headless Edge over CDP at 1440×900 against the real binary, three
   registered clones and two local stand-in GraphQL servers, one holding its first answer 3 s
   (2026-11-24): the tabs in order with `app` chosen and written after `#`; the reading dot, then

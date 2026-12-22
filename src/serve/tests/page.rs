@@ -9,7 +9,7 @@ const RING_INSIDE: &[(&str, &str)] = &[
     ),
     (
         ".li:focus-visible",
-        "a row right under a group header loses the ring's top side under that header, which is sticky, opaque and drawn above the rows",
+        "a row scrolled against its stuck group header, or brought to the list's bottom edge, loses the ring's side there to the header or the scroll edge",
     ),
 ];
 

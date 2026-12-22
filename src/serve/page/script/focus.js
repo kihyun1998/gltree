@@ -18,7 +18,7 @@ function focusTarget(target) {
     target.focus({ preventScroll: true });
   }
   const list = query('#lst');
-  if (list && target.parentNode === query('#rows')) scrollIntoList(list, target);
+  if (list && target.closest('#rows')) scrollIntoList(list, target);
   return document.activeElement === target;
 }
 

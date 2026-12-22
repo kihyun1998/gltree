@@ -322,7 +322,7 @@ function groupCountHtml(group, inView) {
 }
 
 const groupHeadHtml = (group, inView) => '<button class="gh'
-  + (group.value === null ? ' none' : '') + (group.released ? ' sub' : '') + '" data-vg="'
+  + (group.value === null ? ' none' : '') + '" data-vg="'
   + escapeHtml(groupKey(group)) + '" aria-expanded="' + !page.folded.has(groupKey(group))
   + '"><span class="tw" aria-hidden="true">▾</span><span class="v">' + escapeHtml(groupName(group))
   + '</span><span class="c">' + groupCountHtml(group, inView) + '</span></button>';
@@ -342,6 +342,9 @@ const allDoneHtml = group => '<div class="gh all"><span></span><span class="v">'
   + escapeHtml(groupName(group)) + '</span><span class="c">all ' + group.roots.length
   + ' done</span></div>';
 
+const versionCardHtml = (head, rows = '', under = false) => '<div class="g' + (rows ? ' open' : '')
+  + (under ? ' under' : '') + '">' + head + rows + '</div>';
+
 function sectionsHtml(sections, groups, narrowed) {
   const holding = new Map();
   (groups || []).forEach(group => group.roots.forEach(n =>
@@ -350,6 +353,10 @@ function sectionsHtml(sections, groups, narrowed) {
     (holding.get(root.number) || []).filter(group => group !== section.group),
     section.group)).join('');
   const todo = page.axes.state === 'todo';
+  const cardOf = section => versionCardHtml(groupHeadHtml(section.group, section.roots.length),
+    isFolded(section.group) ? '' : rowsOf(section)
+      || '<div class="empty none-here">' + (todo ? 'Nothing left' : 'None') + '</div>',
+    section.group.released);
   if (!groups) return rowsOf(sections[0]) || '<div class="empty">None</div>';
   if (narrowed) {
     return rowsOf(sections[0]) || '<div class="empty">' + (todo ? 'Nothing left in ' : 'Nothing finished in ')
@@ -359,26 +366,25 @@ function sectionsHtml(sections, groups, narrowed) {
   sections.filter(section => !section.group.released).forEach(section => {
     const group = section.group;
     if (section.roots.length) {
-      html += groupHeadHtml(group, section.roots.length) + (isFolded(group) ? '' : rowsOf(section));
+      html += cardOf(section);
     } else if (todo && group.value !== null && group.roots.length && !group.open) {
-      html += allDoneHtml(group);
+      html += versionCardHtml(allDoneHtml(group));
     }
   });
   const released = sections.filter(section => section.group.released);
   if (released.length) {
-    html += releasedHeadHtml(released.map(section => section.group));
+    html += versionCardHtml(releasedHeadHtml(released.map(section => section.group)));
     if (!page.folded.has(RELEASED)) {
-      released.forEach(section => {
-        html += groupHeadHtml(section.group, section.roots.length) + (isFolded(section.group) ? ''
-          : rowsOf(section) || '<div class="empty none-here">' + (todo ? 'Nothing left' : 'None') + '</div>');
-      });
+      html += released.map(cardOf).join('');
     }
   }
   return html || '<div class="empty">None</div>';
 }
 
 function scrollIntoList(list, row) {
-  const top = row.offsetTop, bottom = top + row.offsetHeight;
+  const head = row.closest('.g')?.querySelector('.gh');
+  const covered = head && head !== row ? head.offsetHeight : 0;
+  const top = row.offsetTop - covered, bottom = row.offsetTop + row.offsetHeight;
   if (top < list.scrollTop) list.scrollTop = top;
   else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
 }
@@ -403,6 +409,7 @@ function moveHighlight(stay) {
   row.setAttribute('aria-current', 'true');
   highlight.style.opacity = 1;
   highlight.style.top = row.offsetTop + 'px';
+  highlight.style.left = row.offsetLeft + 'px';
   highlight.style.height = row.offsetHeight + 'px';
   if (!stay) scrollIntoList(list, row);
 }
