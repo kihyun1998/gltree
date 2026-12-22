@@ -68,6 +68,7 @@ the repo config once, `sources.rs` opens its tracker; `serve` reads the config o
 it runs in or for every repo registered in `~/.gltree/repos.toml` (`src/adapters/repos.rs`): `http.rs`
 reads requests and writes answers, `app.rs` and `repo.rs` hold what it serves, `routes.rs` answers
 each path, and `page/` is the page in markup, styles and a script by view. The CLI tests sit in
-`tests/cli/`, one file per command area, with the stand-ins they share in `support.rs`. The largest gap:
+`tests/cli/`, one file per command area, with the stand-ins they share in `support.rs`. `tests/layers.rs`
+holds the layers: nothing in `src/core/` or `src/tracker/` names an adapter. The largest gap:
 callers outside the repository read its JSON and flags, and nothing in the repository checks those
 fields against what they read.

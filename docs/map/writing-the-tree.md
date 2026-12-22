@@ -17,7 +17,7 @@ the links and the lists on the other ends in step, and a failure partway says ex
   ([reading-the-repo-config](reading-the-repo-config.md)). `new_item`, `move_item` and `edit_item` check
   `Rules::opted_in` again (`require_opt_in` in `src/core/write.rs`), so the library refuses such a write
   whoever calls it; that wording names no file, since nothing in `src/core` or `src/tracker` names
-  `crate::adapters` (maintainer's decision, 2026-12-22). `derived::sync_one`, `derived::sync_all` and
+  `crate::adapters` (maintainer's decision, 2026-12-22; `tests/layers.rs` refuses it). `derived::sync_one`, `derived::sync_all` and
   `migrate::apply` take no `Rules` and have no such check: only `run_in_clone` stops them.
 - **Refuse before any write.** Every command needs the repo config (above), reads its item strictly
   (`read`: a header out of form is refused, so a write never rewrites a block it cannot read whole), and
