@@ -44,12 +44,7 @@ const COUNTED = {
   kind: (root, value) => matchesState(root, page.axes.state) && matchesKind(root, value),
 };
 
-const groupKey = group => group.value === null ? NO_VERSION : 'v:' + group.value;
-
 const groupName = group => group.value === null ? 'No version' : group.value;
-
-const isFolded = group =>
-  page.folded.has(groupKey(group)) || group.released && page.folded.has(RELEASED);
 
 const groupBar = group => progressBar({ closed: group.done, total: group.roots.length });
 
@@ -68,27 +63,16 @@ function pickRoots() {
     .filter(root => root && matchesState(root, state) && matchesKind(root, kind))
     .sort(ORDERS[state][kind].compare);
   const narrowed = groups && groups.find(group => !group.released && groupKey(group) === page.version);
-  if (!narrowed) page.version = null;
+  if (!narrowed) narrowTo(null);
   const sections = !groups ? [{ roots: inView(every.slice()) }]
     : (narrowed ? [narrowed] : groups)
       .map(group => ({ group, roots: inView(group.roots.map(n => byNumber.get(n))) }));
   const listed = [...new Set(sections.flatMap(section => section.roots))];
   if (!listed.find(root => root.number === page.selected)) {
     const shown = sections.find(section => section.roots.length && !(groups && !narrowed && isFolded(section.group)));
-    page.selected = shown ? shown.roots[0].number : listed.length ? listed[0].number : null;  }
-  return { every, roots: listed, html: sectionsHtml(sections, groups, narrowed) };
-}
-
-function revealRoot(number) {
-  const groups = page.data.versions;
-  if (!groups) return;
-  const holding = groups.filter(group => group.roots.includes(number));
-  if (page.version !== null && !holding.some(group => groupKey(group) === page.version)) {
-    page.version = null;
+    selectFamily(shown ? shown.roots[0].number : listed.length ? listed[0].number : null);
   }
-  if (page.version !== null || !holding.length || holding.some(group => !isFolded(group))) return;
-  page.folded.delete(groupKey(holding[0]));
-  if (holding[0].released) page.folded.delete(RELEASED);
+  return { every, roots: listed, html: sectionsHtml(sections, groups, narrowed) };
 }
 
 const versionNumberHtml = (group, count, label, bar) => '<button data-vk="'
@@ -135,32 +119,31 @@ function updateHero() {
 }
 
 function chooseVersion(key) {
-  page.version = page.version === key ? null : key;
+  narrowTo(page.version === key ? null : key);
   redrawList();
 }
 
 function showAllVersions() {
   const was = page.version, back = document.activeElement === query('#vall');
-  page.version = null;
+  narrowTo(null);
   redrawList();
   if (back) focusTarget(byKey('vk', was));
 }
 
 function toggleVersionMenu() {
-  page.versionMenu = !page.versionMenu;
+  openVersionMenu(!page.versionMenu);
   updateHero();
   if (page.versionMenu) focusTarget(query('#vpop [data-vm]'));
 }
 
 function chooseFromMenu(key) {
-  page.versionMenu = false;
-  page.version = key;
+  narrowFromMenu(key);
   redrawList();
 }
 
 function closeVersionMenu() {
   if (!page.versionMenu) return;
-  page.versionMenu = false;
+  openVersionMenu(false);
   updateHero();
 }
 
@@ -175,7 +158,7 @@ function onVersionMenuKey(e) {
   const onButton = e.target.id === 'vmenu', item = e.target.closest('#vpop [data-vm]');
   if (onButton && MENU_STEPS[e.key]) {
     e.preventDefault();
-    page.versionMenu = true;
+    openVersionMenu(true);
     updateHero();
     const items = document.querySelectorAll('#vpop [data-vm]');
     items[MENU_STEPS[e.key] > 0 ? 0 : items.length - 1].focus();
@@ -196,13 +179,13 @@ function onVersionMenuKey(e) {
 }
 
 function toggleGroup(key) {
-  if (!page.folded.delete(key)) page.folded.add(key);
+  flipFold(key);
   redrawList(true);
 }
 
 function foldAll() {
   const keys = foldKeys(), open = keys.every(key => !page.folded.has(key));
-  keys.forEach(key => open ? page.folded.add(key) : page.folded.delete(key));
+  foldGroups(keys, open);
   redrawList(true);
 }
 
@@ -270,7 +253,7 @@ function updateListHead() {
 function chooseAxisValue(button) {
   const axis = axisOf(button), value = button.dataset[axis];
   if (value === page.axes[axis]) return;
-  page.axes[axis] = value;
+  setAxis(axis, value);
   redrawList();
 }
 
@@ -428,7 +411,7 @@ function redrawList(inPlace = false) {
   if (!page.data) return;
   const was = page.selected, { html } = pickRoots();
   if (html !== page.listedRows) {
-    page.listedRows = html;
+    keepListedRows(html);
     if (inPlace) {
       const restoreFocus = holdFocus(query('#rows'));
       query('#rows').innerHTML = html;

@@ -52,15 +52,13 @@ function counterpartOf(spot) {
 
 function standIn(container, spot) {
   if (!focusTarget(container)) return;
-  if (page.fallback?.container === container) {
-    page.fallback.spot = spot;
-    return;
-  }
+  const marked = page.fallback?.container === container;
+  keepFallback(container, spot);
+  if (marked) return;
   const done = new AbortController();
-  page.fallback = { container, spot };
   const drop = () => {
     done.abort();
-    page.fallback = null;
+    dropFallback();
   };
   container.addEventListener('blur', drop, { signal: done.signal });
   container.addEventListener('pointerdown', drop, { signal: done.signal });

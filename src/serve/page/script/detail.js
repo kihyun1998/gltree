@@ -1,5 +1,3 @@
-const keptRoot = number => page.data.tree.roots.find(root => root.number === number);
-
 const latestRoot = number => page.walks[number] ? page.walks[number].root : keptRoot(number);
 
 const zoomPath = root =>
@@ -88,22 +86,16 @@ function relationsBoxHtml(item) {
 }
 
 function showMoreRelations(kind) {
-  page.moreRelations.add(kind);
+  unfoldRelations(kind);
   redrawDetail();
   const group = [...query('#det').querySelectorAll('[data-k]')].find(e => e.dataset.k === kind);
   const first = group && group.querySelectorAll('[data-j]')[5];
   if (first) focusTarget(first);
 }
 
-function resetFolds(family) {
-  page.unfolded.clear();
-  page.moreRelations.clear();
-  page.foldsOf = family;
-}
-
-function keepZoom(root) {
+function dropLostZoom(root) {
   if (page.zoom && (!root || page.zoom.root !== root.number || !pathTo(root, page.zoom.item))) {
-    page.zoom = null;
+    clearZoom();
     moveHighlight(true);
   }
 }
@@ -115,7 +107,7 @@ function revealAim(root) {
   const path = pathTo(zoomed ? zoomed[zoomed.length - 1] : root, aim.number) || [];
   for (let i = 1; i < path.length; i++) {
     if (isFinished(path[i])) {
-      page.unfolded.add(path[i - 1].number);
+      unfoldParent(path[i - 1].number);
       break;
     }
   }
@@ -130,23 +122,21 @@ function markAim() {
   if (!target) return;
   target.classList.add('hit');
   clearTimeout(aim.timer);
-  aim.timer = setTimeout(() => target.classList.remove('hit'), 1600 - gone);
-  if (!aim.done) {
-    aim.done = true;
+  const first = !aim.done;
+  markAimDrawn(setTimeout(() => target.classList.remove('hit'), 1600 - gone));
+  if (first) {
     focusTarget(target);
     target.scrollIntoView({ block: 'nearest' });
   }
 }
 
 function chooseFamily() {
-  page.treeRequest++;
-  if (page.selected !== page.foldsOf) resetFolds(page.selected);
-  if (page.view && page.view.family !== page.selected) closeIssue();
+  enterFamily();
   const root = page.selected === null ? null : keptRoot(page.selected);
-  keepZoom(root);
+  dropLostZoom(root);
   revealAim(root);
-  page.last = { root, note: null };
-  page.shownDetail = detailHtml(root, null);
+  keepLast(root, null);
+  keepShownDetail(detailHtml(root, null));
   if (page.view) {
     crossfade(query('#det'), '<div class="detail" id="det">' + issueViewHtml() + '</div>');
   } else {
@@ -165,12 +155,12 @@ function fillDetail(detail, html) {
 
 function drawDetail(root, note) {
   revealAim(root);
-  page.last = { root, note };
-  keepZoom(root);
+  keepLast(root, note);
+  dropLostZoom(root);
   if (page.view) return;
   const html = detailHtml(root, note);
   if (html === page.shownDetail) return markAim();
-  page.shownDetail = html;
+  keepShownDetail(html);
   const detail = query('#det'), restoreFocus = holdFocus(detail);
   const oldRing = detail.querySelector('.ring .fg');
   const from = oldRing && getComputedStyle(oldRing).strokeDashoffset;
@@ -184,58 +174,35 @@ function drawDetail(root, note) {
 
 const redrawDetail = () => drawDetail(page.last.root, page.last.note);
 
-function insideZoom(target) {
-  const path = page.last.root && pathTo(page.last.root, page.zoom.item);
-  return !!(path && pathTo(path[path.length - 1], target));
-}
-
-function landOn(target, family) {
-  const away = family !== page.selected;
-  if (away) {
-    const root = keptRoot(family);
-    if (!root) return;
-    page.axes.state = isFinished(root) ? 'done' : 'todo';
-    if (!matchesKind(root, page.axes.kind)) page.axes.kind = 'all';
-    page.selected = family;
-    revealRoot(family);
-    resetFolds(family);
-  } else if (page.zoom && !insideZoom(target)) {
-    page.zoom = null;
-    moveHighlight(true);
-  }
-  clearTimeout(page.aim && page.aim.timer);
-  const drawnItem = page.zoom && page.zoom.root === family ? page.zoom.item : family;
-  page.aim = { number: target, family, heading: target === drawnItem, since: Date.now() };
-  if (away) {
+function landOn(target, family, move) {
+  const earlier = move(target, family);
+  if (!earlier) return;
+  clearTimeout(earlier.aim && earlier.aim.timer);
+  if (family !== earlier.family) {
     redrawList();
     chooseFamily();
-  } else {
-    redrawDetail();
+    return;
   }
+  if (page.zoom !== earlier.zoom) moveHighlight(true);
+  redrawDetail();
 }
 
-function goTo(target) {
+function goTo(target, move = goToItem) {
   const root = page.last.root;
   const found = root && pathTo(root, target) ? null : locate(target);
   if (!found && !root) return;
-  closeIssue();
-  landOn(target, found ? found.root.number : root.number);
+  landOn(target, found ? found.root.number : root.number, move);
 }
 
-function zoomTo(family, item, inDetail) {
-  const closed = closeIssue(), zoom = item === family ? null : { root: family, item };
-  page.aim = null;
-  if (family !== page.selected) {
-    if (!keptRoot(family)) return;
-    page.selected = family;
-    page.zoom = zoom;
+function zoomTo(family, item, inDetail, group) {
+  const earlier = zoomOn(family, item, group);
+  if (!earlier) return;
+  if (family !== earlier.family) {
     redrawList();
     chooseFamily();
     moveHighlight();
     return;
   }
-  page.zoom = zoom;
-  if (closed) page.shownDetail = null;
   moveHighlight(inDetail);
   redrawDetail();
   const detail = query('#det');

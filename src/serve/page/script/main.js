@@ -11,8 +11,8 @@ function onPageClick(e) {
   if (group) return toggleGroup(group.dataset.vg);
   if (e.target.closest('#fa')) return foldAll();
   if (e.target.closest('#vb')) return leaveIssue();
-  const viewIssue = e.target.closest('[data-v]');
-  if (viewIssue) return openIssue(+viewIssue.dataset.v, 'head');
+  const viewButton = e.target.closest('[data-v]');
+  if (viewButton) return openIssue(+viewButton.dataset.v, 'head');
   const treeRow = e.target.closest('#det .tree [data-n]');
   if (treeRow) {
     if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -28,8 +28,7 @@ function onPageClick(e) {
   const subRow = e.target.closest('[data-x]');
   if (subRow) {
     const item = +subRow.dataset.x, found = locate(item);
-    page.selectedGroup = subRow.dataset.sg ?? null;
-    if (found) zoomTo(found.root.number, item, false);
+    if (found) zoomTo(found.root.number, item, false, subRow.dataset.sg ?? null);
     return;
   }
   const ownRelation = e.target.closest('[data-iv]');
@@ -51,14 +50,11 @@ function onPageClick(e) {
 }
 
 function chooseRootRow(number, group) {
-  page.aim = null;
-  page.selectedGroup = group;
-  const closed = closeIssue(), zoom = page.zoom;
-  page.zoom = null;
-  if (number === page.selected) {
-    if (closed) {
-      restoreTree(closed, false);
-    } else if (zoom) {
+  const earlier = chooseRoot(number, group);
+  if (number === earlier.family) {
+    if (earlier.view) {
+      restoreTree(earlier.view, false);
+    } else if (earlier.zoom) {
       redrawDetail();
       query('#det').scrollTop = 0;
     }
@@ -66,7 +62,6 @@ function chooseRootRow(number, group) {
     walkFamily(number);
     return;
   }
-  page.selected = number;
   moveHighlight();
   chooseFamily();
 }

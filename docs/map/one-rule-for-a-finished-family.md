@@ -15,7 +15,7 @@ to one leaves the page and `tree` disagreeing about which families are done, wit
 ## Territories it holds in
 - [drawing-a-tree](drawing-a-tree.md) — `is_finished`, through `with_open_work`, called by `Command::Tree` without a number.
 - [serving-the-viewer](serving-the-viewer.md) — `is_finished` counts each version group's `done` in `/api/families` (`versions::groups`, #58), which the page shows beside the state buttons that read `isFinished`.
-- [serving-the-viewer](serving-the-viewer.md) — `isFinished` in the page, read by `matchesState` for the state buttons and their counts (a state button counts every root of every kind), by `landOn` to switch a go-to's state, by `subFamilies` to list a sub-family in its root's state (a finished one under a root with work left in no view), and by `branchRows` to fold a parent's done children.
+- [serving-the-viewer](serving-the-viewer.md) — `isFinished` in the page, read by `matchesState` for the state buttons and their counts (a state button counts every root of every kind), by `goToItem` to switch a go-to's state, by `subFamilies` to list a sub-family in its root's state (a finished one under a root with work left in no view), and by `branchRows` to fold a parent's done children.
 
 ## What a violation looks like
 A family `gltree tree` prints shows up as finished on the page, or the page's default view lists a

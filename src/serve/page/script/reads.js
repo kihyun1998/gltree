@@ -16,7 +16,7 @@ function syncSwitch() {
 }
 
 function toggleShowDone() {
-  page.showDone = !page.showDone;
+  flipShowDone();
   syncSwitch();
   if (page.data) redrawDetail();
 }
@@ -25,7 +25,7 @@ function paintPage() {
   if (!page.data) return;
   const was = page.selected, detail = query('#det'), top = detail ? detail.scrollTop : 0;
   const restoreFocus = holdFocus(query('#m')), { every, html } = pickRoots();
-  page.listedRows = html;
+  keepListedRows(html);
   query('#m').innerHTML = heroHtml(every) + '<div class="split enter"><div>' + listHeadHtml()
     + '<div class="list" id="lst"><span class="hl"></span><div id="rows">' + page.listedRows
     + '</div></div></div><div id="det"></div></div>';
@@ -43,7 +43,7 @@ function paintPage() {
 }
 
 async function walkFamily(number) {
-  const ticket = ++page.treeRequest;
+  const ticket = takeTreeTicket();
   let root;
   try {
     root = (await callApi('GET', '/api/tree/' + number + repoQuery())).roots[0];
@@ -57,7 +57,7 @@ async function walkFamily(number) {
     return;
   }
   if (ticket !== page.treeRequest || !root) return;
-  page.walks[number] = { root, at: Date.now() };
+  keepWalk(number, root);
   drawDetail(root);
 }
 
@@ -73,7 +73,7 @@ function setRefreshButton(busy, label, ok = false) {
 
 function keepFirstRead(value) {
   if (!page.data && value.tree) {
-    page.data = value;
+    keepRead(value);
     paintPage();
   }
 }
@@ -102,11 +102,10 @@ function takeFamilies(value) {
     return;
   }
   setRefreshButton(false, wasBusy ? 'Up to date' : 'Refresh', wasBusy);
-  page.data = value;
-  page.walks = {};
+  keepRead(value);
   query('#err').hidden = true;
   paintPage();
-  if (wasBusy) page.flashTimer = setTimeout(() => setRefreshButton(false, 'Refresh'), 1400);
+  if (wasBusy) keepFlashTimer(setTimeout(() => setRefreshButton(false, 'Refresh'), 1400));
 }
 
 async function request(method, path, lead) {

@@ -218,42 +218,23 @@ function openIssue(number, from, top) {
   if (!root) return;
   const path = pathTo(root, number);
   if (!path) return;
-  const ticket = ++page.itemRequest;
-  page.view = {
-    number,
-    family: page.selected,
-    top: top ?? query('#det').scrollTop,
-    from,
-    node: path[path.length - 1],
-    above: path.slice(0, -1).map(node => node.number),
-    got: null,
-    error: null,
-  };
+  const ticket = viewIssue(number, from, top ?? query('#det').scrollTop, path);
   drawIssueView(true);
   const current = () => page.view && ticket === page.itemRequest;
   callApi('GET', '/api/item/' + number + repoQuery()).then(value => {
     if (!current()) return;
-    page.view.got = value;
+    keepIssue(value);
     drawIssueView(false);
   }, e => {
     if (!current()) return;
-    page.view.error = e.message;
+    keepIssueError(e.message);
     drawIssueView(false);
   });
 }
 
-function closeIssue() {
-  if (!page.view) return null;
-  const view = page.view;
-  page.view = null;
-  page.itemRequest++;
-  page.shownDetail = null;
-  return view;
-}
-
 function restoreTree(view, focus) {
   const detail = query('#det');
-  page.shownDetail = detailHtml(page.last.root, page.last.note);
+  keepShownDetail(detailHtml(page.last.root, page.last.note));
   fillDetail(detail, page.shownDetail);
   const ring = detail.querySelector('.ring .fg');
   if (ring) ring.style.strokeDashoffset = ring.dataset.off;

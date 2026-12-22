@@ -47,6 +47,6 @@ function branchRows(parent, depth, out, all) {
 }
 
 function unfold(button) {
-  page.unfolded.add(+button.dataset.u);
+  unfoldParent(+button.dataset.u);
   redrawDetail();
 }

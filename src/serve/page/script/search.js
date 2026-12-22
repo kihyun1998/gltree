@@ -64,11 +64,11 @@ function runSearch() {
     return;
   }
   if (!page.data) {
-    page.results = [];
+    keepResults([]);
     box.innerHTML = '<div class="none">Waiting for the full read…</div>';
   } else {
     const { hits, words } = searchItems(text);
-    page.results = hits;
+    keepResults(hits);
     box.innerHTML = hits.length
       ? hits.map((entry, k) => resultRowHtml(entry, k, words)).join('')
       : '<div class="none">No item matches</div>';
@@ -79,7 +79,7 @@ function runSearch() {
 }
 
 function highlightResult(k) {
-  page.resultAt = k;
+  pointAtResult(k);
   const input = query('#find');
   [...query('#hits').children].forEach((row, j) => {
     if (row.dataset.k == null) return;
@@ -93,24 +93,23 @@ function highlightResult(k) {
   if (k < 0) input.removeAttribute('aria-activedescendant');
 }
 
-function hideResults() {
+function closeResultsBox() {
   const input = query('#find');
   query('#hits').hidden = true;
   input.setAttribute('aria-expanded', 'false');
   input.removeAttribute('aria-activedescendant');
-  page.results = [];
-  page.resultAt = -1;
+}
+
+function hideResults() {
+  closeResultsBox();
+  keepResults([]);
 }
 
 function chooseResult(k) {
   const entry = page.results[k];
   if (!entry) return;
-  hideResults();
-  if (page.zoom) {
-    page.zoom = null;
-    moveHighlight(true);
-  }
-  goTo(entry.node.number);
+  closeResultsBox();
+  goTo(entry.node.number, goToResult);
 }
 
 function onSearchKey(e) {

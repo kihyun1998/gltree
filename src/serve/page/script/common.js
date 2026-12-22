@@ -70,22 +70,21 @@ function pathTo(node, target, path = []) {
 }
 
 function itemIndex() {
-  const index = page.index;
-  if (index.tree !== page.data.tree) {
-    index.tree = page.data.tree;
-    index.byNumber = new Map();
-    index.entries = [];
+  const tree = page.data.tree;
+  if (page.index.tree !== tree) {
+    const byNumber = new Map(), entries = [];
     const walk = (node, root, above) => {
-      if (!index.byNumber.has(node.number)) {
+      if (!byNumber.has(node.number)) {
         const entry = { node, root, above };
-        index.byNumber.set(node.number, entry);
-        index.entries.push(entry);
+        byNumber.set(node.number, entry);
+        entries.push(entry);
       }
       node.children.forEach(child => walk(child, root, above.concat(node.number)));
     };
-    page.data.tree.roots.forEach(root => walk(root, root, []));
+    tree.roots.forEach(root => walk(root, root, []));
+    keepIndex({ tree, byNumber, entries });
   }
-  return index.entries;
+  return page.index.entries;
 }
 
 function locate(number) {

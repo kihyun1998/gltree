@@ -32,7 +32,7 @@ async function refreshTabs() {
   value.repos.forEach(updateTab);
   clearTimeout(page.tabTimer);
   if (value.repos.some(repo => repo.state === 'reading')) {
-    page.tabTimer = setTimeout(refreshTabs, 1500);
+    keepTabTimer(setTimeout(refreshTabs, 1500));
   }
 }
 
@@ -45,23 +45,7 @@ function repoFromHash() {
 }
 
 function showRepo(name) {
-  page.repo = name;
-  page.generation++;
-  page.treeRequest++;
-  page.data = null;
-  page.selected = null;
-  page.selectedGroup = null;
-  page.zoom = null;
-  page.version = null;
-  page.versionMenu = false;
-  page.folded = foldedAtFirst();
-  page.walks = {};
-  resetFolds(null);
-  page.aim = null;
-  page.last = { root: null, note: null };
-  closeIssue();
-  page.shownDetail = null;
-  page.listedRows = null;
+  switchRepo(name);
   hideResults();
   query('#err').hidden = true;
   query('#m').innerHTML = '<div class="empty">Reading…</div>';
@@ -81,7 +65,7 @@ async function boot() {
     value = await callApi('GET', '/api/repos');
   } catch (e) {}
   const listed = value && Array.isArray(value.repos);
-  page.repos = listed ? value.repos.map(repo => String(repo.name)) : [];
+  listRepos(listed ? value.repos.map(repo => String(repo.name)) : []);
   if (!page.repos.length) {
     loadFamilies();
     return;
@@ -91,7 +75,7 @@ async function boot() {
   tabs.hidden = false;
   value.repos.forEach(updateTab);
   if (value.repos.some(repo => repo.state === 'reading')) {
-    page.tabTimer = setTimeout(refreshTabs, 1500);
+    keepTabTimer(setTimeout(refreshTabs, 1500));
   }
   tabs.onclick = e => {
     const tab = e.target.closest('[data-r]');
