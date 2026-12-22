@@ -44,6 +44,15 @@ pub(crate) fn stderr_of(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
+pub(crate) fn assert_refused_without_config(out: &Output) {
+    let err = stderr_of(out);
+    assert_eq!(out.status.code(), Some(2), "{err}");
+    assert!(
+        err.contains(".gltree.toml") && !err.contains("origin"),
+        "{err}"
+    );
+}
+
 pub(crate) fn text_of(out: &Output) -> (Option<i32>, String, String) {
     (
         out.status.code(),

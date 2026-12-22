@@ -148,15 +148,14 @@ pub fn split_labels(given: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Refuses a write in a repo that has not committed a repo config.
-pub fn require_opt_in(opted_in: bool) -> Result<(), Error> {
+fn require_opt_in(opted_in: bool) -> Result<(), Error> {
     if opted_in {
         return Ok(());
     }
-    Err(Error::Refused(format!(
-        "this repo has no {}; gltree writes only to a tracker whose repo commits one",
-        crate::adapters::config::FILE
-    )))
+    Err(Error::Refused(
+        "this repo has not committed a repo config; gltree writes only to a tracker whose repo commits one"
+            .into(),
+    ))
 }
 
 /// The references a new item starts with.

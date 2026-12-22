@@ -48,6 +48,12 @@ fn migrate_plans_from_a_snapshot_saves_the_result_and_the_result_checks_clean() 
 }
 
 #[test]
+fn migrate_apply_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
+    let dir = clone_without_config("migrate-no-config");
+    assert_refused_without_config(&gltree_in(&dir, &["migrate", "--apply"]));
+}
+
+#[test]
 fn migrate_out_keeps_the_comments_its_source_held() {
     let dir = outside_a_clone("migrate-comments");
     std::fs::write(dir.join("old.json"), COMMENTED).unwrap();

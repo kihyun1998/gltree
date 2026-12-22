@@ -2,6 +2,7 @@
 
 use crate::core::check::{EveryParent, RootsOnly, StatePolicy};
 use crate::core::scheme::{FrontMatter, RelationScheme};
+use crate::tracker;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -161,6 +162,16 @@ impl RepoConfig {
             "every-parent" => Box::new(EveryParent),
             _ => Box::new(RootsOnly),
         }
+    }
+
+    /// Refuses a write in a repo that has not committed a config file.
+    pub fn require_opt_in(&self) -> Result<(), tracker::Error> {
+        if self.present {
+            return Ok(());
+        }
+        Err(tracker::Error::Refused(format!(
+            "this repo has no {FILE}; gltree writes only to a tracker whose repo commits one"
+        )))
     }
 
     /// The config of the clone `dir` is in; the defaults outside a clone.

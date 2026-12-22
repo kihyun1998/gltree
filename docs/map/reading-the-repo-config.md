@@ -16,8 +16,11 @@ its own first-line words, and the badges `serve` shows.
   `check --snapshot tests/fixtures/tracker.json` there adds a `header` finding for #5's `[extra] marker`
   (proving run for #34, 2026-11-20).
 - **`present` is the opt-in.** `new`, `edit`, `move`, `migrate --apply` and `sync` without
-  `--dry-run` refuse without it (`write::require_opt_in`), before any login, since `run_in_clone` calls it
-  before `server()`. Reading never needs it.
+  `--dry-run` refuse without it (`RepoConfig::require_opt_in`), before any login, since `run_in_clone` calls
+  it before `server()`. Reading never needs it. That refusal names `.gltree.toml` and is a
+  `tracker::Error::Refused`, not a `config::Error`, whose `Display` would put the file name in front a
+  second time. The core has a check of its own that does not name the file
+  ([writing-the-tree](writing-the-tree.md)).
 - Every key is optional: `root_label` (default `SPEC`), `relation_scheme` (`front-matter` only),
   `state_policy` (`roots-only` or `every-parent`), `extra_keys` (bare TOML keys), `old_head_keys`,
   `badges`. Source: `RepoConfig::parse`, `SCHEMES`, `POLICIES`.
@@ -54,8 +57,7 @@ its own first-line words, and the badges `serve` shows.
   folder as the path it registers.
 
 ## Code
-- `src/adapters/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::of_clone, bare_key, toplevel`
-- `src/core/write.rs — require_opt_in`
+- `src/adapters/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::require_opt_in, RepoConfig::of_clone, bare_key, toplevel`
 - `src/cli/dispatch.rs — run_in_clone` (reads the config once, before the command); `src/cli/serve.rs — serve_clone`; `src/cli/sources.rs — registered_config`
 - `src/adapters/repos.rs — clone_at` (calls `toplevel`)
 

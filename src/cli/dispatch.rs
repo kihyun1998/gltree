@@ -125,7 +125,7 @@ fn run_in_clone(command: InClone) -> Result<ExitCode, Box<dyn std::error::Error>
             let text = String::from_utf8(bytes)
                 .map_err(|_| format!("{} is not UTF-8", body_file.display()))?;
             let labels = write::split_labels(&labels);
-            write::require_opt_in(config.present)?;
+            config.require_opt_in()?;
             let refs = write::Refs {
                 parent,
                 from,
@@ -173,7 +173,7 @@ fn run_in_clone(command: InClone) -> Result<ExitCode, Box<dyn std::error::Error>
                     "edit needs at least one --add-*, --remove-* or --set-extra flag".into(),
                 );
             }
-            write::require_opt_in(config.present)?;
+            config.require_opt_in()?;
             let e = write::edit_item(&server()?, &rules, item, &edits)?;
             if json {
                 writeln!(
@@ -203,7 +203,7 @@ fn run_in_clone(command: InClone) -> Result<ExitCode, Box<dyn std::error::Error>
             to_root: _,
             json,
         } => {
-            write::require_opt_in(config.present)?;
+            config.require_opt_in()?;
             let m = write::move_item(&server()?, &rules, item, to)?;
             if json {
                 writeln!(
@@ -275,7 +275,7 @@ fn run_in_clone(command: InClone) -> Result<ExitCode, Box<dyn std::error::Error>
             json,
         } => {
             if apply {
-                write::require_opt_in(config.present)?;
+                config.require_opt_in()?;
             }
             let mut words = migrate::Words::default();
             words.from.extend(from_word);
@@ -310,7 +310,7 @@ fn run_in_clone(command: InClone) -> Result<ExitCode, Box<dyn std::error::Error>
             json,
         } => {
             if !dry_run {
-                write::require_opt_in(config.present)?;
+                config.require_opt_in()?;
             }
             let tracker = server()?;
             let changes = match item {

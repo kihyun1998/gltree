@@ -13,11 +13,17 @@ the links and the lists on the other ends in step, and a failure partway says ex
   person writes the truth.
 
 ## Design model
-- **Refuse before any write.** Every command needs the repo config (`require_opt_in`, also called by
-  `run_in_clone` before any login), reads its item strictly (`read`: a header out of form is refused, so a write
-  never rewrites a block it cannot read whole), and checks every named item exists in one read
-  (`require_all`). `new` also refuses a body opening with `+++` and `--from` equal to `--parent`; `move`
-  a target that is the item's `from`, the item or below it (walked with `tree::subtree`, so an unlinked
+- **The opt-in is checked twice** (#54). The refusal the binary prints is the command line's
+  ([reading-the-repo-config](reading-the-repo-config.md)). `new_item`, `move_item` and `edit_item` check
+  `Rules::opted_in` again (`require_opt_in` in `src/core/write.rs`), so the library refuses such a write
+  whoever calls it; that wording names no file, since nothing in `src/core` or `src/tracker` names
+  `crate::adapters` (maintainer's decision, 2026-12-22). `derived::sync_one`, `derived::sync_all` and
+  `migrate::apply` take no `Rules` and have no such check: only `run_in_clone` stops them.
+- **Refuse before any write.** Every command needs the repo config (above), reads its item strictly
+  (`read`: a header out of form is refused, so a write never rewrites a block it cannot read whole), and
+  checks every named item exists in one read (`require_all`). `new` also refuses a body opening with
+  `+++` and `--from` equal to `--parent`; `move` a target that is the item's `from`, the item
+  or below it (walked with `tree::subtree`, so an unlinked
   descendant slips past — `check` reports those); `edit` the item itself, an undeclared `--set-extra`
   key, and a blocker the item already blocks at any depth (`blocked_through`, one `level` per step).
   `new` and `move` ask the state policy ([judging-an-items-state](judging-an-items-state.md)).
