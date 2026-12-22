@@ -92,6 +92,11 @@ fn run_in_clone(command: InClone) -> Result<ExitCode, Box<dyn std::error::Error>
                 policy.as_ref(),
                 &config.extra_keys,
                 &config.old_head_keys,
+                config
+                    .badges
+                    .iter()
+                    .find(|b| b.version)
+                    .map(|b| b.prefix.as_str()),
             );
             if json {
                 writeln!(

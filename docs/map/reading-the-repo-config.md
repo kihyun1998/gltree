@@ -73,6 +73,7 @@ its own first-line words, and the badges `serve` shows.
 - [holding-references-in-the-header](holding-references-in-the-header.md) — `extra_keys` decides which `[extra]` keys `parse` accepts.
 - [checking-the-tracker](checking-the-tracker.md) — `old_head_keys` widens `old-header`.
 - [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there, and the version axis groups its roots; a key renamed here is a page that shows nothing.
+- [checking-the-tracker](checking-the-tracker.md) — the version axis's prefix is what `no-version` looks for on every open root.
 
 ## Known holes / open
 - `root_label` is parsed and defaulted but nothing reads it (`git grep root_label -- src`: only `src/adapters/config.rs`) (commit 6be32e0, 2026-10-22, recorded it; still true at HEAD).

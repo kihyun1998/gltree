@@ -80,16 +80,18 @@ pub fn check(
     policy: &dyn StatePolicy,
     extra_keys: &[String],
 ) -> Vec<Finding> {
-    check_with(items, scheme, policy, extra_keys, &[])
+    check_with(items, scheme, policy, extra_keys, &[], None)
 }
 
-/// `check`, with the repo's own first-line words added to the ones `old-header` knows.
+/// `check`, with the repo's own first-line words added to the ones `old-header` knows, and the
+/// label prefix of its version axis, under which every open root carries a label.
 pub fn check_with(
     items: &[Item],
     scheme: &dyn RelationScheme,
     policy: &dyn StatePolicy,
     extra_keys: &[String],
     old_head_keys: &[String],
+    version_prefix: Option<&str>,
 ) -> Vec<Finding> {
     let by: HashMap<u64, &Item> = items.iter().map(|it| (it.iid, it)).collect();
     let mut sorted: Vec<&Item> = items.iter().collect();
@@ -234,6 +236,13 @@ pub fn check_with(
             children: &cs,
             descendants: &ds,
         };
+        if let Some(prefix) = version_prefix
+            && p.is_none()
+            && it.state == State::Open
+            && !it.labels.iter().any(|l| l.starts_with(prefix))
+        {
+            add("no-version", format!("open root with no `{prefix}` label"));
+        }
         if let Some((kind, detail)) = policy.judge(it, &family) {
             add(kind, detail.into());
         }
@@ -325,6 +334,43 @@ mod tests {
             .iter()
             .map(|f| (f.kind, f.iid))
             .collect()
+    }
+
+    fn versioned(items: &[Item]) -> Vec<(&'static str, u64)> {
+        check_with(
+            &complete(items),
+            &FrontMatter,
+            &RootsOnly,
+            &[],
+            &[],
+            Some("target::"),
+        )
+        .iter()
+        .map(|f| (f.kind, f.iid))
+        .collect()
+    }
+
+    fn labelled(mut it: Item, labels: &[&str]) -> Item {
+        it.labels = labels.iter().map(|l| l.to_string()).collect();
+        it
+    }
+
+    #[test]
+    fn a_version_axis_reports_an_open_root_with_no_label_under_its_prefix() {
+        let items = [
+            labelled(item(1, Open, "", &[2]), &["target::v1"]),
+            labelled(item(2, Open, &p(1), &[1]), &[]),
+            labelled(item(3, Open, "", &[]), &["bug", "target"]),
+            labelled(item(4, Closed, "", &[]), &[]),
+        ];
+        // #2 is a child and takes its root's version; #4 is closed, maybe as not done
+        assert_eq!(versioned(&items), [("no-version", 3)]);
+    }
+
+    #[test]
+    fn without_a_version_axis_a_root_needs_no_label() {
+        let items = [labelled(item(3, Open, "", &[]), &[])];
+        assert!(kinds(&items).is_empty());
     }
 
     #[test]
@@ -591,7 +637,14 @@ mod tests {
         assert_eq!(kinds(&items), [("old-header", 2), ("old-header", 3)]);
         let own = [item(5, Open, "Origin: #1\n\nbody", &[])];
         assert!(kinds(&own).is_empty());
-        let found = check_with(&own, &FrontMatter, &RootsOnly, &[], &["Origin".into()]);
+        let found = check_with(
+            &own,
+            &FrontMatter,
+            &RootsOnly,
+            &[],
+            &["Origin".into()],
+            None,
+        );
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].kind, "old-header");
     }

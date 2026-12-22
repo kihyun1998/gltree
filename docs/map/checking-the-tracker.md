@@ -15,7 +15,7 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 ## Design model
 - **Order.** Items by number; per item: `header`, `old-header`, `task`, `missing-parent`,
   `missing-reference`, `unlinked` (the parent's, then the others' in `refs_of` order: `from`, `related`,
-  `blocked_by`), `stray-link`, `derived`, `blocker-cycle`, `cycle`, then the state policy's finding.
+  `blocked_by`), `stray-link`, `derived`, `blocker-cycle`, `cycle`, `no-version`, then the state policy's finding.
   Text `{kind:<26} #N  detail`, then `N anomalies`. Source: `check_with`, `render`.
 - **`header`** is `header::parse`'s refusal, word for word, plus a reference key naming the item
   itself (`Header::naming`). The detail is the reason, so one finding names one fix. A header `check`
@@ -37,6 +37,11 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 - **`derived`** is [keeping-the-derived-lists](keeping-the-derived-lists.md)' `changes`, one finding
   per list, naming the `gltree sync N` that fixes it. `related` is judged as the union of both ends,
   so only a missing mirror is reported.
+- **`no-version`** (#65): where the repo config's version axis (the badge with `version = true`,
+  [reading-the-repo-config](reading-the-repo-config.md)) is set, an open root carrying no label that
+  starts with its prefix. A child takes its root's version, so it is not judged. A closed root is not
+  judged either: one closed as not done is left without a version on purpose, and the config does not
+  yet say which closed roots those are (#61). Source: `check_with`'s `version_prefix`.
 - **Cycles**: `blocker-cycle` when following `blocked_by` comes back to the item; `cycle` when
   following parents up does, so an item under a loop is reported with the loop's members.
 - **The full read** is paged GraphQL, 100 items a page, with type, labels and link ends; an item

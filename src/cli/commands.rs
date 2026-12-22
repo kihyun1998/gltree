@@ -395,7 +395,9 @@ out of form (header), a first-line head left from before headers
 or reference to an item that does not exist (missing-parent,
 missing-reference), a reference without its link (unlinked), a link no
 reference explains (stray-link), a list gltree keeps that is out of step
-(derived), a loop of blockers or parents (blocker-cycle, cycle), and a state
+(derived), a loop of blockers or parents (blocker-cycle, cycle), an open
+root with no label under the prefix of the repo's version axis, where its
+config sets one (no-version), and a state
 the repo's state policy does not allow (closed-parent-open-child,
 open-parent-all-closed); the state policy is the repo config's rule for when
 an item may be closed or open against its descendants.

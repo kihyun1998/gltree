@@ -133,7 +133,8 @@ Kinds: `header` (a block out of form, with the reason), `old-header` (a body sti
 first-line head such as `Blocked by: #4`), `task`, `missing-parent`, `missing-reference`,
 `unlinked`, `stray-link` (a link no reference on either end explains), `derived` (a list gltree
 keeps that the truth does not give; `gltree sync` rewrites it), `blocker-cycle`, `cycle`,
-`closed-parent-open-child`, `open-parent-all-closed`. Every number under `parent`, `from`,
+`no-version` (an open root with no label under the version axis's prefix, where `.gltree.toml`
+sets one), `closed-parent-open-child`, `open-parent-all-closed`. Every number under `parent`, `from`,
 `related` and `blocked_by` needs its `relates_to` link, and every link needs a reference.
 `--json` prints `{"version": 1, "findings": [{kind, item, detail}]}`.
 
