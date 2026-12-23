@@ -125,6 +125,19 @@ fn gitlab_token_is_withheld_from_a_host_the_user_did_not_name_to_glab() {
 }
 
 #[test]
+fn an_origin_on_another_port_is_read_at_that_port_with_that_ports_login() {
+    let port = local_server(|_| |_| ok(r#"{"errors":[{"message":"the stand-in answered"}]}"#));
+    let host = format!("127.0.0.1:{port}");
+    let dir = clone_of("origin-port", &format!("http://{host}/team/app.git"));
+    let (out, _) = live_tree_with_glab_config(&dir, None, |p| {
+        let entry = format!("    {host}:\n        api_protocol: http\n        token: a-token\n");
+        write_glab_config(p, format!("hosts:\n{entry}"));
+    });
+    let err = stderr_of(&out);
+    assert!(err.contains("the stand-in answered"), "{err}");
+}
+
+#[test]
 fn an_unknown_state_policy_in_the_repo_config_stops_every_command() {
     let dir = clone_without_config("bad-config");
     std::fs::write(dir.join(".gltree.toml"), "state_policy = \"leaf-only\"\n").unwrap();

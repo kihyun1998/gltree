@@ -6,19 +6,25 @@ use std::process::Command;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Remote {
+    /// `host`, or `host:port` where an https or http URL names a port. An ssh port is dropped: it is
+    /// not the one the API answers on.
     pub host: String,
     /// The project's full path, `group/sub/project`.
     pub path: String,
 }
 
 impl Remote {
-    /// Reads `https://host/…`, `ssh://user@host[:port]/…` and `user@host:…`, with or without `.git`.
+    /// Reads `https://[user@]host[:port]/…`, the same with `http://` or `ssh://`, and `user@host:…`,
+    /// with or without `.git`.
     pub fn parse(url: &str) -> Option<Remote> {
         let s = url.trim();
         let schemes = ["https://", "http://", "ssh://"];
         let (host, path) = if let Some(rest) = schemes.iter().find_map(|p| s.strip_prefix(p)) {
             let (authority, path) = rest.split_once('/')?;
-            let host = authority.rsplit('@').next()?.split(':').next()?;
+            let mut host = authority.rsplit('@').next()?;
+            if s.starts_with("ssh://") {
+                host = host.split(':').next()?;
+            }
             (host, path)
         } else {
             let (user_host, path) = s.split_once(':')?;
@@ -29,7 +35,7 @@ impl Remote {
         };
         let path = path.trim_end_matches('/');
         let path = path.strip_suffix(".git").unwrap_or(path).trim_matches('/');
-        if host.is_empty() || !path.contains('/') {
+        if host.is_empty() || host.starts_with(':') || !path.contains('/') {
             return None;
         }
         Some(Remote {
@@ -108,10 +114,14 @@ mod tests {
     }
 
     #[test]
-    fn https_with_a_user_and_a_port() {
+    fn https_and_http_keep_the_port_and_drop_the_user() {
         assert_eq!(
             Remote::parse("https://me@gitlab.example.com:8443/team/sub/app.git"),
-            r("gitlab.example.com", "team/sub/app")
+            r("gitlab.example.com:8443", "team/sub/app")
+        );
+        assert_eq!(
+            Remote::parse("http://me:secret@gitlab.example.com:8080/team/app"),
+            r("gitlab.example.com:8080", "team/app")
         );
     }
 
@@ -124,7 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn ssh_url_with_a_port() {
+    fn an_ssh_url_drops_its_port() {
         assert_eq!(
             Remote::parse("ssh://git@gitlab.example.com:2222/team/app.git"),
             r("gitlab.example.com", "team/app")
@@ -135,6 +145,7 @@ mod tests {
     fn not_a_remote() {
         assert_eq!(Remote::parse("team/app"), None);
         assert_eq!(Remote::parse("https://gitlab.example.com/"), None);
+        assert_eq!(Remote::parse("https://:8443/team/app.git"), None);
         assert_eq!(Remote::parse(""), None);
     }
 }

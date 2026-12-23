@@ -8,7 +8,8 @@ macro_rules! overrides_the_login {
   but only for a host glab's config lists or the default host: GITLAB_HOST,
   else GITLAB_URI, else GL_HOST, else `host` in glab's config, else
   gitlab.com. For any other host gltree stops without sending it; set
-  GITLAB_HOST to that host to allow it.
+  GITLAB_HOST to that host to allow it. The port an https or http origin names
+  is part of its host: GITLAB_HOST=gitlab.example.com:8443.
 "
     };
 }

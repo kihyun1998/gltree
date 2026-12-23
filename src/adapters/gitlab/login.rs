@@ -10,14 +10,14 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Login {
-    /// `https://host`, without a trailing slash.
+    /// `https://host[:port]`, without a trailing slash.
     pub api_base: String,
     pub token: String,
     pub ca_cert: Option<PathBuf>,
 }
 
 /// Overrides glab's token for a host the user named to glab: the default host, or a host the glab
-/// config lists. From any other host it is withheld, and the login fails.
+/// config lists, the port included. From any other host it is withheld, and the login fails.
 pub const TOKEN_ENV: &str = "GITLAB_TOKEN";
 const HOST_ENV: &str = "GITLAB_HOST";
 const DEFAULT_HOST: &str = "gitlab.com";
@@ -292,12 +292,9 @@ impl GlabConfig {
 
 fn bare_host(spelled: &str) -> String {
     let host = spelled.split_once("://").map_or(spelled, |(_, rest)| rest);
-    let host = host.split_once('/').map_or(host, |(host, _)| host);
-    match host.rsplit_once(':') {
-        Some((host, port)) if port.bytes().all(|b| b.is_ascii_digit()) => host,
-        _ => host,
-    }
-    .to_ascii_lowercase()
+    host.split_once('/')
+        .map_or(host, |(host, _)| host)
+        .to_ascii_lowercase()
 }
 
 fn non_empty(value: Option<String>) -> Option<String> {
@@ -305,7 +302,10 @@ fn non_empty(value: Option<String>) -> Option<String> {
 }
 
 /// The login for `host` from glab's config (`None` when there is no config), with the
-/// environment overrides applied.
+/// environment overrides applied. `host` is `host[:port]`, as [`Remote::host`] holds it and as
+/// glab writes a `hosts` key; the API address keeps the port unless `api_host` replaces it.
+///
+/// [`Remote::host`]: super::remote::Remote::host
 pub fn login(
     glab_yaml: Option<&[u8]>,
     host: &str,
@@ -485,12 +485,45 @@ hosts:
     }
 
     #[test]
-    fn hosts_compare_without_case_port_scheme_or_path() {
-        for spelled in [
-            "GitLab.Example.com",
-            "gitlab.example.com:8443",
-            "https://gitlab.example.com",
-            "http://GitLab.Example.com:8443/gitlab/",
+    fn a_host_on_another_port_has_its_own_entry_and_is_read_at_that_port() {
+        let yaml = "hosts:
+    gitlab.example.com:
+        token: default-port-token
+    gitlab.example.com:8443:
+        token: other-port-token
+        ca_cert: other-port.pem
+";
+        let read = |host: &str| login(Some(yaml.as_bytes()), host, &none);
+        for host in ["gitlab.example.com:8443", "GitLab.Example.com:8443"] {
+            assert_eq!(
+                read(host).unwrap(),
+                Login {
+                    api_base: format!("https://{host}"),
+                    token: "other-port-token".into(),
+                    ca_cert: Some("other-port.pem".into()),
+                }
+            );
+        }
+        let l = read("gitlab.example.com").unwrap();
+        assert_eq!(
+            (l.api_base.as_str(), l.token.as_str()),
+            ("https://gitlab.example.com", "default-port-token")
+        );
+        let e = read("gitlab.example.com:9443").unwrap_err().to_string();
+        assert!(e.contains("no token for gitlab.example.com:9443"), "{e}");
+        assert!(
+            e.ends_with("set GITLAB_TOKEN and GITLAB_HOST=gitlab.example.com:9443"),
+            "{e}"
+        );
+    }
+
+    #[test]
+    fn hosts_compare_with_the_port_and_without_case_scheme_or_path() {
+        for (spelled, port) in [
+            ("GitLab.Example.com", ""),
+            ("https://gitlab.example.com", ""),
+            ("gitlab.example.com:8443", ":8443"),
+            ("http://GitLab.Example.com:8443/gitlab/", ":8443"),
         ] {
             let listed = format!("hosts:\n    {spelled}:\n        user: someone\n");
             let default = format!("host: {spelled}\n");
@@ -501,7 +534,7 @@ hosts:
             ] {
                 for host in ["gitlab.example.com", "GITLAB.example.com"] {
                     let yaml = yaml.map(|y| y.as_bytes());
-                    let l = login(yaml, host, &token_and(vars))
+                    let l = login(yaml, &format!("{host}{port}"), &token_and(vars))
                         .unwrap_or_else(|e| panic!("{spelled}: {e}"));
                     assert_eq!(l.token, "env-token", "{spelled}");
                 }
@@ -511,7 +544,11 @@ hosts:
                     "evil-gitlab.example.com",
                     "http",
                 ] {
-                    withheld(yaml.map(String::as_str), host, vars);
+                    withheld(yaml.map(String::as_str), &format!("{host}{port}"), vars);
+                }
+                for other in ["", ":8443", ":9443"].into_iter().filter(|p| *p != port) {
+                    let host = format!("gitlab.example.com{other}");
+                    withheld(yaml.map(String::as_str), &host, vars);
                 }
             }
         }
@@ -550,10 +587,11 @@ hosts:
     }
 
     #[test]
-    fn an_ipv6_host_loses_its_port_and_no_part_of_its_address() {
+    fn an_ipv6_host_is_compared_with_its_port_and_its_whole_address() {
         let default = &[("GITLAB_HOST", "[::1]:8443")];
-        assert!(login(None, "[::1]", &token_and(default)).is_ok());
-        withheld(None, "[::2]", default);
+        assert!(login(None, "[::1]:8443", &token_and(default)).is_ok());
+        withheld(None, "[::1]", default);
+        withheld(None, "[::2]:8443", default);
     }
 
     #[test]

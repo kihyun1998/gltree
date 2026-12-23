@@ -87,6 +87,16 @@ gltree finds the project in `git remote get-url origin` and logs in with your gl
 host (its token and `ca_cert`). `GLTREE_CA_CERT` overrides the certificate. It reads only the tree
 asked for: one request per depth, along the links between parents and children.
 
+The port an https or http `origin` names is part of the host: a clone of
+`https://gitlab.example.com:8443/team/app.git` is read at port 8443, with the login glab's config
+lists under `gitlab.example.com:8443`. A port written out as `:443` counts too. An ssh `origin`'s port
+is SSH's own and is not used.
+
+An entry listed without the port is not used for that clone, even when its `api_host` names the port.
+List the host with the port and move the entry's `ca_cert` and `api_protocol` there, or run
+`glab auth login --hostname gitlab.example.com:8443`. gltree speaks https to the server unless the
+entry says `api_protocol: http`, an http `origin` included.
+
 `GITLAB_TOKEN` overrides the token, for these hosts only:
 
 - the default host: `GITLAB_HOST`, else `GITLAB_URI`, else `GL_HOST`, else `host` in glab's config,
@@ -97,8 +107,8 @@ With the variable set, gltree stops at any other host before it sends anything (
 tab alone where `serve` shows registered repos), so a server you do not know, named by a clone's
 `origin`, never receives the token. To use the variable with a self-hosted GitLab, set
 `GITLAB_HOST=<host>` beside it (`GITLAB_HOST: $CI_SERVER_FQDN` in a GitLab CI job), or run
-`glab auth login --hostname <host>` once. Whether the variable is sent does not depend on letter case
-or the port.
+`glab auth login --hostname <host>` once. Letter case does not matter; the port does, so for the clone
+above it is `GITLAB_HOST=gitlab.example.com:8443`.
 
 From a saved snapshot instead:
 

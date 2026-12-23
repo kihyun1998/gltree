@@ -26,7 +26,14 @@ the walk this adapter serves, not the adapter.
   (conductor, measured, 2026-11-25).
 - **Project and host** from `git remote get-url origin` of the clone gltree runs in, or, for `serve`
   with repos registered, of each registered clone (`server_in`, #45): `https://[user@]host[:port]/path[.git]`,
-  `ssh://user@host[:port]/path[.git]`, `user@host:path[.git]` (`Remote::parse`).
+  `ssh://user@host[:port]/path[.git]`, `user@host:path[.git]` (`Remote::parse`). The host is
+  `host[:port]` (`Remote::host`): an https or http port is kept, since the API answers on it, and an
+  ssh one is dropped, since it is SSH's own (#67, as glab 1.141.0 does, *Reference behaviour*). That one
+  value is the `hosts` key looked up, the host trust is compared by, and the API address
+  `<api_protocol>://host[:port]`, unless `api_host` replaces it. `api_protocol` is https where the entry
+  names none, for an http `origin` too. An `origin` that names a port, `:443` written out included,
+  finds only the entry listed with it: one listed without it is passed over even when its `api_host`
+  names that port, a config gltree read before #67 (both run 2026-12-23).
 - **Login** from glab's config, in glab's own search order: `GLAB_CONFIG_DIR/config.yml` alone when set,
   else `glab-cli/config.yml` under `~/.config`, then under `XDG_CONFIG_HOME` (else `~/.config`,
   `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS), then under each
@@ -41,8 +48,7 @@ the walk this adapter serves, not the adapter.
   (`GlabConfig::entry`), so a token sent because a host is listed goes to that entry's `api_host` with
   its `ca_cert`. glab 1.141.0 lowercases the remote's host (`NewWithHost`, `internal/glrepo/repo.go`,
   raw, read 2026-12-23) and matches the key exactly, so a key written in capitals is found here and not
-  there (the maintainer's call, 2026-12-23, #66). A key with a port is trusted and its entry not found
-  (#67).
+  there (the maintainer's call, 2026-12-23, #66).
   The first candidate that is there is read; one that is not there (`NotFound`) moves on to the next,
   and one that is there and cannot be read (a directory, no permission) fails naming its path, as
   `RepoConfig::of_clone` treats only `NotFound` as absent (#29). A system-wide candidate
@@ -64,8 +70,9 @@ the walk this adapter serves, not the adapter.
   it never falls back to a config token, since every `hosts` key is trusted. In `serve` that fails the
   repo's tab only. With no variable and no token, the message names `GITLAB_HOST` beside
   `GITLAB_TOKEN` where the host is not trusted.
-  Hosts compare in lower case, without a scheme, a path or a port (`bare_host`): `Remote::parse`
-  drops an https port (#67), so a port in `GITLAB_HOST` could never match.
+  Hosts compare in lower case, without a scheme or a path and with the port (`bare_host`), so a GitLab
+  on another port is named with it: `GITLAB_HOST=gitlab.example.com:8443` (the maintainer's call on #67,
+  2026-12-23, reversing #66's "without the port", which held only while `Remote::parse` dropped it).
   Not read: `GITLAB_REPO`, since gltree takes the project from `origin` only, and `CI_SERVER_FQDN`,
   which glab reads only under `GLAB_ENABLE_CI_AUTOLOGIN`; a CI job sets `GITLAB_HOST: $CI_SERVER_FQDN`.
   Not chosen: trusting the hosts of repos registered with `serve add`, since the list stores no host
@@ -154,11 +161,16 @@ the walk this adapter serves, not the adapter.
   *Known holes*.
 - Which hosts get the variable: `IsTrustedHost`, `trustedHostKey` and `envValueForHost` in
   `internal/config/config.go`, the variables' order in `internal/config/schema.go` (same tag, raw, read
-  2026-12-23, not run). glab compares the port and also trusts the host of `GITLAB_REPO`; gltree does
-  neither (*Design model*). glab 1.97.0 has no such check, but its remote resolver
+  2026-12-23, not run). glab also trusts the host of `GITLAB_REPO`; gltree does
+  not (*Design model*). glab 1.97.0 has no such check, but its remote resolver
   (`internal/cmdutils/remote_resolver.go`) refuses a remote on a host it does not know: with an empty
   config and a token set, `glab issue list` sent nothing to a local server `origin` named (run
   2026-12-23, #66).
+- How the port is kept: `git.ParseURL` (`internal/git/url.go`) cuts it from an ssh URL only;
+  `TrimSubfolder` (`internal/glrepo/repo.go`) looks the config up under `u.Host`, the port included;
+  `APIEndpoint` (`internal/glinstance/host.go`) puts the host, port included, into the address;
+  `trustedHostKey` compares `host[:port]`, and the remote resolver skips a remote whose `host:port` is
+  no `hosts` key (same tag, raw, read 2026-12-23, not run).
 - The permission rule: `ParseConfigFile` and `isSharedConfigDir` in the same file, `HasSecurePerms` and
   `HasSafeSharedPerms` in `internal/config/perms.go`, which let every file through on Windows (same
   tag, same reading).
@@ -210,6 +222,8 @@ the walk this adapter serves, not the adapter.
   several of them sends it to each, as glab 1.141.0 does (accepted, #66).
 - glab's `ssh_host` and SSH aliases are not read, so an `origin` on a host name that serves SSH only is
   taken as the API's host, and the messages advise `GITLAB_HOST` with that name (#66).
+- An ssh `origin` says nothing of the port the API answers on, so it is read at 443 unless the `hosts`
+  entry of the host without a port sets `api_host: <host>:<port>` (#67; the `api_host` route run 2026-12-23).
 - A candidate of the user's own that cannot be reached for a reason other than not existing: on Unix
   (`NotADirectory`, `PermissionDenied`) gltree fails naming it; on Windows a regular file in the path
   is `ERROR_PATH_NOT_FOUND`, read as `NotFound`, so gltree moves on. glab's search skips a candidate
