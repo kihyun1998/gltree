@@ -291,8 +291,8 @@ the top of a body, blank lines between them allowed: `Parent: #N`, `From: #N` (a
 line whose key is a declared extra key (`Marker:` for `extra_keys = ["marker"]`). Every `#N` in a
 reference line's value is a reference, except one inside a reason's parentheses:
 `Blocked by: #4 (split from #7), #5` gives `blocked_by = [4, 5]`. The key's note is the reason
-alone, without the numbers, the `,`, `;`, `/` or `·` between them, the parentheses around it or the
-full stop after it: `split from #7` here. Where several numbers have a reason, each follows its number:
+alone, without the numbers, the marks between them and before it (a mark joined to a word, as in
+`/api`, stays), or the parentheses around it: `split from #7` here. Where several numbers have a reason, each follows its number:
 `Blocked by: #4 (a), #5 (b)` gives `"#4: a; #5: b"`. A value with no reason gets no note. The head
 ends at the first line that is none of these — a key line whose value does not open with an issue
 number, such as `Blocked by: none`, stays in the body — and the body from there is kept byte for
