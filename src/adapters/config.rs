@@ -278,7 +278,6 @@ mod tests {
     #[test]
     fn every_parent_reaches_the_policy_itself() {
         let c = RepoConfig::parse(Some("state_policy = \"every-parent\"")).unwrap();
-        // a closed non-root over an open child is judged by every-parent, not by roots-only
         use crate::core::check::Family;
         use crate::core::item::{Item, State};
         let parent = Item::new(2, State::Closed, "t2", "+++\nparent = 1\n+++\n");

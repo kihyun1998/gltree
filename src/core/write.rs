@@ -474,7 +474,6 @@ pub fn edit_item(
         .copied()
         .filter(|x| !h.blocked_by.contains(x))
         .collect();
-    // a mirror removed on the other end alone would come back on the next sync
     let mirror_only: Vec<u64> = sorted(&edits.remove_related)
         .into_iter()
         .filter(|x| !h.related.contains(x))
@@ -686,7 +685,6 @@ mod tests {
     }
 
     fn tree3() -> FakeTracker {
-        // 1 ─ 2 ─ 3, and 4 a root related to 2; every reference linked, every derived list in step
         let mut items = vec![
             Item::new(1, State::Open, "t1", "+++\nchildren = [2]\n+++\n"),
             Item::new(
@@ -873,7 +871,6 @@ mod tests {
             .to_string();
         assert!(m.contains("#3 is closed") && m.contains("`from`"), "{m}");
         assert!(t.writes.borrow().is_empty());
-        // roots-only lets a closed slice take a child, but not when its root is closed too
         assert!(new_item(&t, &rules(true), &refs(Some(3), None), "x", "y", &[]).is_ok());
         closed(&t, 1);
         let m = new_item(&t, &rules(true), &refs(Some(3), None), "x", "y", &[])

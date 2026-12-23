@@ -79,7 +79,7 @@ implementation, which is why its output is what callers read; it does not decide
 - `src/cli/sources.rs — unreadable_dir, current_dir, server, server_in, source`
 - `src/cli/serve.rs — serve_command`
 - `src/cli/commands.rs — tests::every_command_explains_itself_with_examples_that_parse, tests::every_help_line_but_an_example_fits_80_columns, tests::the_usage_line_names_gltree_on_every_platform`
-- `tests/cli/` — one file per command area, named for it (`config.rs` holds the repo config and the glab login, `write.rs` new, edit, move and sync), and `support.rs`, the stand-ins they share: running the binary in a temporary home without glab's default-host variables (`command_of`), the fixture, the folders and clones (`Scratch`, from `src/adapters/scratch.rs`), the goldens and the one local listener
+- `tests/cli/` — one file per command area, named for it (`config.rs` holds the repo config and the glab login, `write.rs` new, edit, move and sync), and `support.rs`, the stand-ins they share: running the binary in a temporary home without glab's default-host variables (`command_of`), the fixture, the folders and clones (`Scratch`, from `src/adapters/scratch.rs`; `outside_a_clone` makes an empty folder outside any clone, so a command run there that takes its tracker from the clone fails if it reaches for the server), the goldens and the one local listener
 - `README.md` (the user-facing shapes)
 
 ## Reference behaviour

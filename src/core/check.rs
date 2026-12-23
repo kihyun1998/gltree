@@ -360,7 +360,6 @@ mod tests {
             labelled(item(3, Open, "", &[]), &["bug", "target"]),
             labelled(item(4, Closed, "", &[]), &[]),
         ];
-        // #2 is a child and takes its root's version; #4 is closed, maybe as not done
         assert_eq!(versioned(&items), [("no-version", 3)]);
     }
 
@@ -377,7 +376,6 @@ mod tests {
             item(2, Closed, &p(1), &[1, 3]),
             item(3, Open, &p(2), &[2]),
         ];
-        // #1 is open over its only child #2, which is closed: that is reported too
         assert_eq!(
             every(&items),
             [
@@ -399,7 +397,6 @@ mod tests {
 
     #[test]
     fn every_parent_judges_direct_children_only() {
-        // #1 is closed, its child #2 closed, its grandchild #3 open: only #2 is reported
         let items = [
             item(1, Closed, "", &[2]),
             item(2, Closed, &p(1), &[1, 3]),
@@ -646,7 +643,6 @@ mod tests {
 
     #[test]
     fn an_old_first_line_makes_no_parent() {
-        // reported as an unmigrated head, never as a child of #1 (no unlinked, no policy finding)
         assert_eq!(
             kinds(&[item(1, Open, "", &[]), item(2, Open, "Parent: #1", &[])]),
             [("old-header", 2)]

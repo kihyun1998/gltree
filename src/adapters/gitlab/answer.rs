@@ -507,7 +507,6 @@ mod tests {
         assert!(
             matches!(created(403, br#"{"message":"403 Forbidden"}"#), Err(Error::Server(m)) if m.starts_with("HTTP 403"))
         );
-        // a refusal is told by its status, whatever the body carries
         let refused_with_iid = br#"{"iid": 5, "message": "title is too long"}"#;
         assert!(
             matches!(created(400, refused_with_iid), Err(Error::Server(m)) if m.starts_with("HTTP 400"))

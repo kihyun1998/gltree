@@ -60,7 +60,6 @@ pub(crate) fn gltree_in(dir: &Path, args: &[&str]) -> Output {
     gltree_cmd(dir, args).output().unwrap()
 }
 
-/// An empty directory outside any clone, so a command that reached for the server would fail.
 pub(crate) fn outside_a_clone(name: &str) -> Scratch {
     scratch::scratch("cli", name)
 }

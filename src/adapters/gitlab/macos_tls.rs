@@ -280,8 +280,7 @@ mod tests {
         cert(&[HOST], (2025, 7, 18), (2035, 7, 16))
     }
 
-    fn now() -> UnixTime {
-        // 2026-10-22, inside the ten-year window.
+    fn inside_the_ten_year_window() -> UnixTime {
         UnixTime::since_unix_epoch(Duration::from_secs(1_792_800_000))
     }
 
@@ -297,13 +296,12 @@ mod tests {
             cas,
             algs: rustls::crypto::ring::default_provider().signature_verification_algorithms,
         };
-        v.verify_server_cert(leaf, &[], &name(), &[], now())
+        v.verify_server_cert(leaf, &[], &name(), &[], inside_the_ten_year_window())
             .map(|_| ())
     }
 
     #[test]
     fn a_pinned_ten_year_self_signed_sheet_is_accepted() {
-        // The measured case: Security.framework refused this for its span; the pinned verifier does not.
         let c = ten_year();
         assert!(verify(vec![c.clone()], &c).is_ok());
     }

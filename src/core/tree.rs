@@ -163,7 +163,6 @@ fn draw(
         .collect())
 }
 
-// `path` holds the items from the root down to this one, so a cycle ends where it meets itself.
 fn node(
     n: u64,
     by: &HashMap<u64, &Item>,
@@ -387,7 +386,6 @@ mod tests {
     }
 
     fn linked(mut items: Vec<Item>) -> Vec<Item> {
-        // every parent and child joined both ways, as the tracker convention requires
         let pairs: Vec<(u64, u64)> = items
             .iter()
             .filter_map(|it| FrontMatter.parent_of(it).map(|p| (it.iid, p)))
