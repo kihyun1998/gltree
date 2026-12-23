@@ -27,11 +27,7 @@ fn new_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
 fn new_refuses_a_body_file_that_is_not_utf8() {
     let dir = outside_a_clone("bad-body");
     std::fs::write(dir.join("body.md"), [0xff, 0xfe, 0x41]).unwrap();
-    let out = command_of(GLTREE)
-        .args(["new", "--title", "t", "--body-file", "body.md"])
-        .current_dir(&dir)
-        .output()
-        .unwrap();
+    let out = gltree_in(&dir, &["new", "--title", "t", "--body-file", "body.md"]);
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("UTF-8"));
 }

@@ -211,12 +211,7 @@ fn an_unknown_root_or_a_missing_snapshot_exits_2_with_a_message() {
 #[test]
 fn a_live_tree_outside_a_clone_says_where_to_run_it() {
     let dir = outside_a_clone("not-a-clone");
-    let out = command_of(GLTREE)
-        .args(["tree", "1"])
-        .current_dir(&dir)
-        .env("GIT_CEILING_DIRECTORIES", dir.parent().unwrap())
-        .output()
-        .unwrap();
+    let out = gltree_in(&dir, &["tree", "1"]);
     assert_eq!(out.status.code(), Some(2));
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(
