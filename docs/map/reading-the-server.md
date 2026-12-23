@@ -70,14 +70,14 @@ the walk this adapter serves, not the adapter.
   it never falls back to a config token, since every `hosts` key is trusted. In `serve` that fails the
   repo's tab only. With no variable and no token, the message names `GITLAB_HOST` beside
   `GITLAB_TOKEN` where the host is not trusted.
-  Hosts compare in lower case, without a scheme or a path and with the port (`bare_host`), so a GitLab
+  Hosts compare in lower case, without a scheme or a path and with the port (`trusted_host_key`), so a GitLab
   on another port is named with it: `GITLAB_HOST=gitlab.example.com:8443` (the maintainer's call on #67,
   2026-12-23, reversing #66's "without the port", which held only while `Remote::parse` dropped it).
   Not read: `GITLAB_REPO`, since gltree takes the project from `origin` only, and `CI_SERVER_FQDN`,
   which glab reads only under `GLAB_ENABLE_CI_AUTOLOGIN`; a CI job sets `GITLAB_HOST: $CI_SERVER_FQDN`.
   Not chosen: trusting the hosts of repos registered with `serve add`, since the list stores no host
   and `origin` is read again on every run.
-  Source: `GlabConfig::default_host`, `GlabConfig::trusts`, `GlabConfig::token`, `bare_host`.
+  Source: `GlabConfig::default_host`, `GlabConfig::trusts`, `GlabConfig::token`, `trusted_host_key`.
 - **The config's permissions**, off Windows, follow glab 1.141.0's rule (the maintainer's call on #33,
   2026-12-23, over glab 1.97.0's 600 for every file and over not checking): a file in the `glab-cli`
   directory of an `XDG_CONFIG_DIRS` entry or default must not be writable by group or others, and any
@@ -135,7 +135,7 @@ the walk this adapter serves, not the adapter.
 - `src/tracker/mod.rs — Tracker, Error, Linked, Created, level_of`
 - `src/tracker/fake.rs — FakeTracker`
 - `src/adapters/gitlab/remote.rs — Remote::parse, Remote::of_clone`
-- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, GlabConfig::default_host, GlabConfig::trusts, GlabConfig::entry, GlabConfig::token, bare_host, login`
+- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, GlabConfig::default_host, GlabConfig::trusts, GlabConfig::entry, GlabConfig::token, trusted_host_key, login`
 - `src/adapters/gitlab/mod.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, encode_path`
 - `src/adapters/gitlab/query.rs — level_query, page_query`
 - `src/adapters/gitlab/read.rs — read_items, read_level, read_item, read_items_with_comments`

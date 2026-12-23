@@ -250,9 +250,11 @@ impl GlabConfig {
     }
 
     fn trusts(&self, host: &str, default_host: &str) -> bool {
-        let host = bare_host(host);
+        let host = trusted_host_key(host);
         let listed = self.hosts.keys().map(String::as_str);
-        listed.chain([default_host]).any(|h| bare_host(h) == host)
+        listed
+            .chain([default_host])
+            .any(|h| trusted_host_key(h) == host)
     }
 
     fn entry(&self, host: &str) -> Option<&GlabHost> {
@@ -290,7 +292,7 @@ impl GlabConfig {
     }
 }
 
-fn bare_host(spelled: &str) -> String {
+fn trusted_host_key(spelled: &str) -> String {
     let host = spelled.split_once("://").map_or(spelled, |(_, rest)| rest);
     host.split_once('/')
         .map_or(host, |(host, _)| host)
