@@ -156,11 +156,8 @@ mod tests {
     #[test]
     fn a_snapshot_that_cannot_be_read_is_reported_as_the_snapshot_file() {
         use crate::tracker::Tracker;
-        let path = std::env::temp_dir().join(format!(
-            "gltree-{}-no-such-snapshot.json",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_file(&path);
+        let dir = scratch("snapshot", "unreadable");
+        let path = dir.join("no-such-snapshot.json");
         let m = SnapshotFile { path: path.clone() }
             .all_items()
             .unwrap_err()

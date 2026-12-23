@@ -124,15 +124,14 @@ pub(crate) fn clone_declaring_extra_marker(name: &str) -> Scratch {
 }
 
 pub(crate) fn clone_with_origin(name: &str) -> Scratch {
+    clone_of(name, "https://gitlab.example.invalid/team/app.git")
+}
+
+pub(crate) fn clone_of(name: &str, origin: &str) -> Scratch {
     let dir = clone_without_config(name);
     assert!(
         Command::new("git")
-            .args([
-                "remote",
-                "add",
-                "origin",
-                "https://gitlab.example.invalid/team/app.git"
-            ])
+            .args(["remote", "add", "origin", origin])
             .current_dir(&dir)
             .status()
             .unwrap()

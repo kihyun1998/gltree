@@ -437,19 +437,6 @@ fn toplevel(dir: &Path) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
-fn clone_of(name: &str, origin: &str) -> Scratch {
-    let dir = clone_without_config(name);
-    assert!(
-        Command::new("git")
-            .args(["remote", "add", "origin", origin])
-            .current_dir(&dir)
-            .status()
-            .unwrap()
-            .success()
-    );
-    dir
-}
-
 fn in_home(home: &Path, args: &[&str]) -> Output {
     let mut cmd = gltree_cmd(home, args);
     at_home(&mut cmd, home).output().unwrap()
