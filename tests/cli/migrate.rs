@@ -12,19 +12,13 @@ fn migrate_plans_from_a_snapshot_saves_the_result_and_the_result_checks_clean() 
             {"iid": 3, "title": "c", "state": "open", "desc": "", "links": []}]"#,
     )
     .unwrap();
-    let out = gltree(&[
+    let text = stdout_of_success(gltree(&[
         "migrate",
         "--snapshot",
         old.to_str().unwrap(),
         "--out",
         new.to_str().unwrap(),
-    ]);
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let text = String::from_utf8(out.stdout).unwrap();
+    ]));
     assert!(
         text.contains("  - Parent: #1") && text.contains("  + parent = 1"),
         "{text}"
@@ -56,16 +50,10 @@ fn migrate_lists_an_item_whose_from_names_two_numbers_and_leaves_its_description
     )
     .unwrap();
     let run = |more: &[&str]| {
-        let out = gltree_in(
+        stdout_of_success(gltree_in(
             &dir,
             &[&["migrate", "--snapshot", "old.json"], more].concat(),
-        );
-        assert!(
-            out.status.success(),
-            "{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        String::from_utf8(out.stdout).unwrap()
+        ))
     };
     let text = run(&["--out", "new.json"]);
     assert!(
@@ -98,15 +86,10 @@ fn migrate_apply_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_
 fn migrate_out_keeps_the_comments_its_source_held() {
     let dir = outside_a_clone("migrate-comments");
     std::fs::write(dir.join("old.json"), COMMENTED).unwrap();
-    let out = gltree_in(
+    stdout_of_success(gltree_in(
         &dir,
         &["migrate", "--snapshot", "old.json", "--out", "new.json"],
-    );
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    ));
     let new: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("new.json")).unwrap()).unwrap();
     let old: serde_json::Value = serde_json::from_str(COMMENTED).unwrap();

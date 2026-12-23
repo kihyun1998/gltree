@@ -768,7 +768,9 @@ for each extra key the repo config declares. migrate turns that head into a
 header and keeps the rest of the body byte for byte, brings every list
 gltree keeps in step across the whole tracker, and adds every link a
 reference lacks. In an item that already opens with a header, only the lists
-gltree keeps are brought in step. A second run plans nothing.
+gltree keeps are brought in step, unless that header holds children and
+blocks alone: an old head right under it is still read. A second run plans
+nothing.
 
 An item whose old head gives `Parent` or `From` two numbers is listed as
 needing a decision, and its description is left as it is: edit it to name

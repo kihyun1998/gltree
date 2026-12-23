@@ -193,7 +193,8 @@ pub fn old_head<'a>(body: &'a str, more_keys: &[String]) -> Option<&'a str> {
     }
     let digits = rest.chars().take_while(char::is_ascii_digit).count();
     let after = rest[digits..].trim_start();
-    let tail_ok = after.is_empty() || after.starts_with([',', '(', ';', '.', '—', '-', '#']);
+    let tail_ok =
+        after.is_empty() || after.starts_with([',', '/', '·', '(', ';', '.', '—', '-', '#']);
     (digits > 0 && tail_ok).then_some(line)
 }
 
@@ -473,6 +474,8 @@ mod tests {
             "From: #8 (found while reproducing)",
             "Related: #3, #4",
             "Depends on: #2495",
+            "From: #8·#9 code review",
+            "Parent: #1 / #2",
             "Origin: #649 (a find)",
         ] {
             assert_eq!(

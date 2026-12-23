@@ -5,13 +5,8 @@ fn show_prints_one_item_from_a_snapshot_without_the_server() {
     let dir = outside_a_clone("show-text");
     std::fs::write(dir.join("t.json"), COMMENTED).unwrap();
     let out = gltree_in(&dir, &["show", "#7", "--snapshot", "t.json"]);
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
     assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
+        stdout_of_success(out),
         "#7 [open] A drawer\n\
          labels: SPEC, bug\n\
          \n\

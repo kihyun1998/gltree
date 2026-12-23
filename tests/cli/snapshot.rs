@@ -50,15 +50,10 @@ fn a_snapshot_that_cannot_read_the_server_leaves_the_previous_file_byte_for_byte
 fn a_bare_file_name_as_the_target_works_and_leaves_nothing_beside_it() {
     let dir = outside_a_clone("migrate-bare-name");
     std::fs::write(dir.join("old.json"), COMMENTED).unwrap();
-    let out = gltree_in(
+    stdout_of_success(gltree_in(
         &dir,
         &["migrate", "--snapshot", "old.json", "--out", "new.json"],
-    );
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    ));
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())

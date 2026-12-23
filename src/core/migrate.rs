@@ -56,9 +56,19 @@ pub struct Plan {
     pub links: Vec<(u64, u64)>,
 }
 
+/// Whether a parenthesis `before` leaves open is closed in `after`.
+fn in_parentheses(before: &str, after: &str) -> bool {
+    let open = before.chars().fold(0usize, |depth, c| match c {
+        '(' => depth + 1,
+        ')' => depth.saturating_sub(1),
+        _ => depth,
+    });
+    open > 0 && after.contains(')')
+}
+
 /// The first `#N` in `text` that can name an issue of this tracker, as what stands before it, its
 /// digits and what follows. `group/app#7` is another project's issue; `#00ff00`, `&#39;` and `#0`
-/// are none.
+/// are none; one inside parentheses belongs to the reason they hold.
 fn next_number(text: &str) -> Option<(&str, &str, &str)> {
     let word = |c: char| c.is_ascii_alphanumeric();
     text.match_indices('#').find_map(|(at, _)| {
@@ -67,7 +77,8 @@ fn next_number(text: &str) -> Option<(&str, &str, &str)> {
         let (digits, rest) = after.split_at(d);
         let names_an_issue = digits.bytes().any(|b| b != b'0')
             && !before.ends_with(|c| c == '&' || word(c))
-            && !rest.starts_with(word);
+            && !rest.starts_with(word)
+            && !in_parentheses(before, rest);
         names_an_issue.then_some((before, digits, rest))
     })
 }
@@ -114,20 +125,34 @@ fn read_line(line: &str, words: &Words, extra_keys: &[String]) -> Option<Line> {
     Some(Line::Ref(name, ns, note))
 }
 
+/// An old head's lines, each with the header key it gives: a reference key, or `extra`.
+type Lines = Vec<(&'static str, String)>;
+
 /// What an old head gives.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OldHead<'a> {
     /// The header, the head's lines, and the body after them.
-    Moves(Header, Vec<String>, &'a str),
+    Moves(Header, Lines, &'a str),
     /// The lines that together name more than one number for a key that holds one.
     Undecided(Vec<String>),
 }
 
-/// The old head `desc` opens with; `None` for a description whose first line is not a head
-/// line — a header's opening `+++` included.
+/// The old head `desc` opens with, or holds right under a header of `children` and `blocks`
+/// alone, which stay in the header it gives; `None` where there is none, or where the header
+/// holds anything else or is out of form.
 pub fn read_head<'a>(desc: &'a str, words: &Words, extra_keys: &[String]) -> Option<OldHead<'a>> {
-    let (mut h, mut end, mut at) = (Header::default(), None, 0);
-    let mut lines: Vec<(&str, String)> = Vec::new();
+    let header::Split { header, body: desc } = header::parse(desc, extra_keys).ok()?;
+    let mut h = header.unwrap_or_default();
+    let derived_alone = Header {
+        children: h.children.clone(),
+        blocks: h.blocks.clone(),
+        ..Header::default()
+    };
+    if h != derived_alone {
+        return None;
+    }
+    let (mut end, mut at) = (None, 0);
+    let mut lines = Lines::new();
     let mut named: BTreeMap<&str, BTreeSet<u64>> = BTreeMap::new();
     for raw in desc.split_inclusive('\n') {
         let line = raw.trim_end_matches(['\r', '\n']);
@@ -179,16 +204,15 @@ pub fn read_head<'a>(desc: &'a str, words: &Words, extra_keys: &[String]) -> Opt
         h.from = None;
     }
     let body = desc[end..].trim_start_matches(['\r', '\n']);
-    let lines = lines.into_iter().map(|(_, l)| l).collect();
     Some(OldHead::Moves(h, lines, body))
 }
 
 /// The migration of `items`: each old head turned into a header, then every derived list filled
 /// over the whole set, then the links the references lack. An item whose head needs a decision
-/// keeps its description. An item already in form is left alone, so planning a migrated tracker
-/// gives an empty plan.
+/// keeps its description. In an item already in form only the derived lists change, so planning a
+/// migrated tracker gives an empty plan.
 pub fn plan(items: &[Item], words: &Words, extra_keys: &[String]) -> Result<Plan, Error> {
-    let mut heads: HashMap<u64, Vec<String>> = HashMap::new();
+    let mut heads: HashMap<u64, Lines> = HashMap::new();
     let mut plan = Plan::default();
     let mut migrated: Vec<Item> = Vec::new();
     for mut it in items.iter().cloned() {
@@ -238,30 +262,23 @@ pub fn plan(items: &[Item], words: &Words, extra_keys: &[String]) -> Result<Plan
             continue;
         }
         let head = heads.remove(iid).unwrap_or_default();
+        let (keys, old_head): (BTreeSet<&str>, Vec<String>) = head.into_iter().unzip();
         let mut kinds = Vec::new();
         if let Ok(header::Split {
             header: Some(h), ..
         }) = header::parse(after, extra_keys)
         {
-            let from_head: BTreeSet<&str> = head
-                .iter()
-                .filter_map(|l| read_line(l, words, extra_keys))
-                .map(|l| match l {
-                    Line::Ref(k, ..) => k,
-                    Line::Extra(..) => "extra",
-                })
-                .collect();
-            kinds.extend(from_head);
-            if !h.notes.is_empty() && !head.is_empty() {
+            kinds.extend(keys);
+            if !h.notes.is_empty() && !old_head.is_empty() {
                 kinds.push("notes");
             }
-            if !h.children.is_empty() || !h.blocks.is_empty() || head.is_empty() {
+            if !h.children.is_empty() || !h.blocks.is_empty() || old_head.is_empty() {
                 kinds.push("derived");
             }
         }
         plan.changes.push(Change {
             iid: *iid,
-            old_head: head,
+            old_head,
             before: old.desc.clone(),
             after: after.clone(),
             kinds,
@@ -407,7 +424,9 @@ mod tests {
 
     fn head(desc: &str) -> Option<(Header, Vec<String>, &str)> {
         match read_head(desc, &words(), &["marker".into()])? {
-            OldHead::Moves(h, lines, body) => Some((h, lines, body)),
+            OldHead::Moves(h, lines, body) => {
+                Some((h, lines.into_iter().map(|(_, l)| l).collect(), body))
+            }
             OldHead::Undecided(lines) => panic!("needs a decision: {lines:?}"),
         }
     }
@@ -481,6 +500,28 @@ mod tests {
             assert_eq!(h.notes["related"], format!("#4 ({reason})"));
         }
         assert!(head("Related: #0\n\nx").is_none());
+    }
+
+    #[test]
+    fn a_number_inside_a_reasons_parentheses_is_part_of_the_reason() {
+        let read = |line: &str| {
+            let (h, ..) = head(&format!("{line}\n\nx")).unwrap();
+            (h.from, [h.blocked_by, h.related].concat())
+        };
+        assert_eq!(read("Blocked by: #4 (split from #7)"), (None, vec![4]));
+        assert_eq!(
+            read("Related: #4 (from #7 (and #8) or #2), #5 (#9)"),
+            (None, vec![4, 5])
+        );
+        assert_eq!(
+            read("From: #12 (found while reviewing #9)"),
+            (Some(12), vec![])
+        );
+        assert_eq!(read("Related: #4 (a, #5"), (None, vec![4, 5]));
+        assert_eq!(read("Related: #4 a), #5 (b)"), (None, vec![4, 5]));
+        let (h, ..) = head("Blocked by: #4 (split from #7)\n\nx").unwrap();
+        assert_eq!(h.notes["blocked_by"], "#4 (split from #7)");
+        assert!(head("Parent: #1 (split from #2)\n\nx").is_none());
     }
 
     #[test]
@@ -586,6 +627,58 @@ mod tests {
         let t = crate::tracker::fake::FakeTracker::new(items);
         apply(&t, &p).unwrap();
         assert_eq!(*t.writes.borrow(), ["desc #5", "link #1 #5", "link #2 #5"]);
+    }
+
+    #[test]
+    fn an_old_head_under_a_header_of_derived_lists_alone_is_still_read() {
+        let t = crate::tracker::fake::FakeTracker::new(vec![
+            item(1, "", &[]),
+            item(2, "", &[]),
+            item(3, "From: #1·#2 code review\n\nthree", &[5, 6]),
+            item(5, "+++\nparent = 3\n+++\n", &[3]),
+            item(6, "+++\nblocked_by = [3]\n+++\n", &[3]),
+        ]);
+        derived::sync_one(&t, &[], 3, false).unwrap();
+        let synced = t.item(3).unwrap().desc;
+        assert_eq!(
+            synced,
+            "+++\nchildren = [5]\nblocks = [6]\n+++\n\nFrom: #1·#2 code review\n\nthree"
+        );
+        let p = plan(&t.all_items().unwrap(), &words(), &[]).unwrap();
+        assert_eq!(
+            p.undecided,
+            [Undecided {
+                iid: 3,
+                lines: vec!["From: #1·#2 code review".into()]
+            }]
+        );
+        assert!(p.changes.is_empty(), "{:?}", p.changes);
+        t.set_desc(3, &synced.replace("#1·#2 code review", "#1"))
+            .unwrap();
+        let p = plan(&t.all_items().unwrap(), &words(), &[]).unwrap();
+        assert_eq!(p.undecided, []);
+        apply(&t, &p).unwrap();
+        assert_eq!(
+            t.item(3).unwrap().desc,
+            "+++\nfrom = 1\nchildren = [5]\nblocks = [6]\n+++\n\nthree"
+        );
+        let again = plan(&t.all_items().unwrap(), &words(), &[]).unwrap();
+        assert_eq!(again, Plan::default());
+    }
+
+    #[test]
+    fn a_header_that_holds_more_than_derived_lists_is_left_as_it_is() {
+        for block in [
+            "parent = 1",
+            "from = 1",
+            "related = [1]",
+            "blocked_by = [1]",
+            "children = [5]\n\n[extra]\nmarker = \"K\"",
+            "children = [5]\nunknown = 1",
+        ] {
+            let desc = format!("+++\n{block}\n+++\n\nFrom: #2\n\nx");
+            assert!(head(&desc).is_none(), "{block}");
+        }
     }
 
     #[test]

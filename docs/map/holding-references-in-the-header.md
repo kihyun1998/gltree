@@ -32,7 +32,7 @@ it writes it back without touching the body after it.
   tests (commit 971f508, 2026-10-22: "the edit tests found an emptied `related` leaving its note behind").
 - **The first-line format** is recognised here only to report it: `old_head` is the body's first
   non-blank line when it is one of `OLD_HEAD_KEYS` or the repo's `old_head_keys`, `: #`, digits, and
-  then nothing, or a list, a reason in brackets or punctuation. The keys are a list, not a shape: a
+  then nothing, or a list (its next number after `,`, `/` or `·`), a reason in brackets or punctuation. The keys are a list, not a shape: a
   first cut that judged by shape also flagged a prose line (`Covers gaps: #2 (…) + #3 (…)`)
   (commit 49a434f, 2026-10-22). Moving such lines is [migrating-a-tracker](migrating-a-tracker.md)'s,
   with its own reader.
@@ -52,7 +52,7 @@ it writes it back without touching the body after it.
 - [checking-the-tracker](checking-the-tracker.md) — `header` findings are `parse`'s refusal text, and every other check reads references through `refs_of` and `parent_of`.
 - [keeping-the-derived-lists](keeping-the-derived-lists.md) — the expected lists are built from `refs_of`, and the rewrite goes through `with_header`.
 - [writing-the-tree](writing-the-tree.md) — every write reads the item strictly and rewrites it with `with_header`; a rule added to `parse` makes items that were writable refuse.
-- [migrating-a-tracker](migrating-a-tracker.md) — its output must pass `parse`, or the plan keeps the old description.
+- [migrating-a-tracker](migrating-a-tracker.md) — its output must pass `parse`, or the plan keeps the old description; it reads an old head under a header only where `parse` takes that header.
 - [listing-roots](listing-roots.md) — `from` and `extra` in its JSON come from `loose`.
 - [drawing-a-tree](drawing-a-tree.md) — the tree is built from `parent_of`, and `blocked by #B` from `refs_of`.
 

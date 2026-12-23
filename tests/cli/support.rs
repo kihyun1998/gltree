@@ -69,6 +69,11 @@ pub(crate) fn stderr_of(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
+pub(crate) fn stdout_of_success(out: Output) -> String {
+    assert!(out.status.success(), "{}", stderr_of(&out));
+    String::from_utf8(out.stdout).unwrap()
+}
+
 pub(crate) fn assert_refused_without_config(out: &Output) {
     let err = stderr_of(out);
     assert_eq!(out.status.code(), Some(2), "{err}");
@@ -93,13 +98,7 @@ pub(crate) fn help_text(args: &[&str]) -> String {
 }
 
 pub(crate) fn tree_text(args: &[&str]) -> String {
-    let out = gltree(args);
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8(out.stdout).unwrap()
+    stdout_of_success(gltree(args))
 }
 
 pub(crate) const FIXTURE: &str = "tests/fixtures/tracker.json";

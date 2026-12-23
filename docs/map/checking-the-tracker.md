@@ -77,5 +77,5 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 ## Known holes / open
 - A full read takes about 45 s for a few thousand items: pages are fetched one after another, each waiting for the previous cursor (commit 6be32e0, 2026-10-22).
 - A tracker written to while it is read gives a torn picture: a child created a moment before its link reads as `unlinked` on one pass and clean on the next (commit 6be32e0, 2026-10-22).
-- `old-header` misses a line whose first number is followed by `·` or `/`, such as the `From: #1·#2` that [`migrate`](migrating-a-tracker.md) leaves for a decision (run, 2026-12-23).
+- `old-header` misses a line whose first number is followed by a word, such as the `From: #1 and #2` that [`migrate`](migrating-a-tracker.md) leaves for a decision (run, 2026-12-23).
 - `old-header` knows only listed keys: an old word reports only once it is in `old_head_keys`; a head below a heading is not judged.

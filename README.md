@@ -289,14 +289,15 @@ Turns a tracker written in the first-line format into headers. The old head is t
 the top of a body, blank lines between them allowed: `Parent: #N`, `From: #N` (and each
 `--from-word`), `Related: #N, #M` (and each `--related-word`), `Blocked by` / `Depends on`, and a
 line whose key is a declared extra key (`Marker:` for `extra_keys = ["marker"]`). Every `#N` in a
-reference line's value is a reference, one inside a reason included: `Blocked by: #4 (the state), #5`
-gives `blocked_by = [4, 5]`. A value with text besides the numbers becomes the key's note. The head
-ends at the first line that is none of these — a key line whose value does not open with an issue
-number, such as `Blocked by: none`, stays in the body — and the body from there is kept byte for
-byte. Then every derived list is filled over the whole tracker, and every reference that lacks its
-link gets one. An item that already opens with a header is left alone, so a second run plans
-nothing. Dry run unless `--apply`; prints each item's old head (`-`) and new block (`+`),
-the links, and counts by kind. `--apply` needs `.gltree.toml` and the server.
+reference line's value is a reference, except one inside a reason's parentheses:
+`Blocked by: #4 (split from #7), #5` gives `blocked_by = [4, 5]`. A value with text besides the
+numbers becomes the key's note. The head ends at the first line that is none of these — a key line
+whose value does not open with an issue number, such as `Blocked by: none`, stays in the body — and
+the body from there is kept byte for byte. Then every derived list is filled over the whole tracker,
+and every reference that lacks its link gets one. In an item that already opens with a header only
+the derived lists change, so a second run plans nothing; where that header holds `children` and
+`blocks` alone, an old head right under it is still read. Dry run unless `--apply`; prints each
+item's old head (`-`) and new block (`+`), the links, and counts by kind. `--apply` needs `.gltree.toml` and the server.
 
 `Parent` and `From` hold one number each. An item whose old head gives one of them two, such as
 `From: #8·#9`, is listed as needing a decision, with the lines in question (`?`), and `--apply` does
