@@ -28,17 +28,35 @@ the walk this adapter serves, not the adapter.
   with repos registered, of each registered clone (`server_in`, #45): `https://[user@]host[:port]/path[.git]`,
   `ssh://user@host[:port]/path[.git]`, `user@host:path[.git]` (`Remote::parse`).
 - **Login** from glab's config, in glab's own search order: `GLAB_CONFIG_DIR/config.yml` alone when set,
-  else `~/.config/glab-cli/config.yml`, then the platform directory (`XDG_CONFIG_HOME`, else
-  `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS). From `hosts.<host>`:
+  else `glab-cli/config.yml` under `~/.config`, then under `XDG_CONFIG_HOME` (else `~/.config`,
+  `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS), then under each
+  `XDG_CONFIG_DIRS` entry (else `/etc/xdg`; `%ProgramData%` then `%APPDATA%` on Windows;
+  `~/Library/Preferences`, `/Library/Application Support`, `/Library/Preferences`, `~/.config` on
+  macOS), a file named twice searched once (#33). In both variables a path that is not absolute is
+  dropped and the default used where none is left, and a leading `~` or `$HOME` (`%USERPROFILE%` on
+  Windows) is the home folder (`from_home`). From `hosts.<host>`:
   `token`, `ca_cert`, `api_host`, `api_protocol`. `GITLAB_TOKEN` and `GLTREE_CA_CERT` override them,
   for every host: a `serve` showing registered repos on several hosts sends that one token to each
   (#45's security review, 2026-11-24, as documented in `login::TOKEN_ENV`).
   The first candidate that is there is read; one that is not there (`NotFound`) moves on to the next,
   and one that is there and cannot be read (a directory, no permission) fails naming its path, as
-  `RepoConfig::of_clone` treats only `NotFound` as absent (#29). It fails with `GITLAB_TOKEN` set too,
-  since the config may hold the host's `ca_cert`, `api_host` and `api_protocol`. Bytes that are not
-  YAML in UTF-8 are a malformed config, judged by the YAML parser (`login`).
-  Source: `glab_config_paths`, `read_glab_config`, `login`.
+  `RepoConfig::of_clone` treats only `NotFound` as absent (#29). A system-wide candidate
+  (`GlabConfigPaths::shared_files`) that cannot be reached at all, its folder closed to the user or a
+  regular file, moves on too, as glab does: else a folder the user does not manage would stop a login
+  that works without it (the maintainer's call, 2026-12-23). A place that is also the user's own is
+  searched as the user's. gltree stops on a candidate that fails even with `GITLAB_TOKEN` set,
+  since the config may hold the host's `ca_cert`, `api_host` and `api_protocol`. The bytes are read as
+  the encoding their byte order mark names, UTF-16LE, UTF-16BE or UTF-8, and as UTF-8 with no mark
+  (`utf8`); what is not text in that encoding, or not YAML, is a malformed config.
+  Source: `glab_config_paths`, `read_glab_config`, `utf8`, `login`.
+- **The config's permissions**, off Windows, follow glab 1.141.0's rule (the maintainer's call on #33,
+  2026-12-23, over glab 1.97.0's 600 for every file and over not checking): a file in the `glab-cli`
+  directory of an `XDG_CONFIG_DIRS` entry or default must not be writable by group or others, and any
+  other must be exactly 600. The directory is compared with symbolic links resolved, so a
+  `GLAB_CONFIG_DIR` that is a system-wide directory takes its rule, and `~/.config/glab-cli` is always
+  the user's own, since macOS lists `~/.config` among the system-wide directories. A refusal fails
+  naming the file and does not move on to the next candidate, as a file that cannot be read does (#29).
+  Source: `GlabConfigPaths::check`, `GlabConfigPaths::is_shared`.
 - **Reads** are GraphQL. `level` writes the item numbers into the query text (`iids:["3","12"]`)
   rather than passing them as an array variable, since glab-style array variables do not survive
   every client (`level_query`; moved here from a code comment, #52), at
@@ -88,7 +106,7 @@ the walk this adapter serves, not the adapter.
 - `src/tracker/mod.rs — Tracker, Error, Linked, Created, level_of`
 - `src/tracker/fake.rs — FakeTracker`
 - `src/adapters/gitlab/remote.rs — Remote::parse, Remote::of_clone`
-- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, glab_config_paths, read_glab_config, login`
+- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, login`
 - `src/adapters/gitlab/mod.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, encode_path`
 - `src/adapters/gitlab/query.rs — level_query, page_query`
 - `src/adapters/gitlab/read.rs — read_items, read_level, read_item, read_items_with_comments`
@@ -100,18 +118,30 @@ the walk this adapter serves, not the adapter.
 ## Reference behaviour
 - glab's config format and `ca_cert` handling: its source tree, gitlab.com/gitlab-org/cli — raw,
   binding (thegraph build, [docs/agents/thegraph.md](../agents/thegraph.md)).
-- glab reads its config before any command and exits 2 when it cannot: `cmd/glab/main.go` calls
+- glab reads its config before any command and exits 1 when it cannot: `cmd/glab/main.go` calls
   `config.Init()` first, which creates `ConfigDir()` with `os.MkdirAll`; `SearchConfigFile`
   (`internal/config/config_file.go`) takes `GLAB_CONFIG_DIR/config.yml` alone when set, else the first
-  that exists of the legacy `~/.config/glab-cli/config.yml` and adrg/xdg v0.5.3's search
-  (`XDG_CONFIG_HOME`, then `XDG_CONFIG_DIRS`), "exists" being `os.Stat` succeeding (on Windows
-  `Lstat`, following a link); `parseConfig` returns every read error but not-exist. `GITLAB_TOKEN` is
-  looked at only after that (`envValueForHost` under `GetWithSource`), so glab fails with the token
-  set too (gitlab-org/cli at 7456450, raw, read 2026-11-20). gltree matches it for a config that is
-  not there, for one that is there and cannot be read, and with `GITLAB_TOKEN` set. Reading past an
-  unreadable config drops the `ca_cert`, `api_host` and `api_protocol` it holds and sends the token
-  to the remote's host (run on the binary before #29's third follow-up, 2026-11-20). Where it
-  differs is under *Known holes*.
+  that exists of the legacy `~/.config/glab-cli/config.yml` and adrg/xdg's search (`XDG_CONFIG_HOME`,
+  then `XDG_CONFIG_DIRS`), "exists" being `os.Stat` succeeding (on Windows `Lstat`, following a link);
+  `parseConfig` returns every read error but not-exist. `GITLAB_TOKEN` is looked at only after that
+  (`envValueForHost` under `GetWithSource`), so glab fails with the token set too (gitlab-org/cli
+  v1.141.0, commit 891223a4, raw, read 2026-12-23). gltree matches it for a config that is not there,
+  for one that is there and cannot be read, and with `GITLAB_TOKEN` set. Reading past an unreadable
+  config drops the `ca_cert`, `api_host` and `api_protocol` it holds and sends the token to the
+  remote's host (run on the binary before #29's third follow-up, 2026-11-20). Where it differs is under
+  *Known holes*.
+- The permission rule: `ParseConfigFile` and `isSharedConfigDir` in the same file, `HasSecurePerms` and
+  `HasSafeSharedPerms` in `internal/config/perms.go`, which let every file through on Windows (same
+  tag, same reading).
+- The XDG directories: adrg/xdg v0.5.3, the version that tag's `go.mod` names: `paths_unix.go`,
+  `paths_windows.go`, `paths_darwin.go`, and `EnvPath`, `EnvPathList` and `ExpandHome` in
+  `internal/pathutil` (raw, read 2026-12-23). A Go program built on it printed the Windows defaults and
+  dropped a relative entry as `glab_config_paths` does (run 2026-12-23); the macOS defaults are read,
+  not run.
+- The encodings: `yaml_parser_determine_encoding` and `yaml_parser_update_buffer` in `readerc.go` of
+  go.yaml.in/yaml/v3 v3.0.6, the version that `go.mod` names (raw, read 2026-12-23). Run on both UTF-16
+  marks and a UTF-8 one it read each; it refused UTF-16 cut inside a character, half a surrogate pair,
+  and UTF-16 with no mark (run 2026-12-23).
 - GitLab CE GraphQL and REST: the GitLab docs — summarized, binding; what rests on them needs
   confirming against a server (same build).
 - The issue search API is rate-limited ("requested with the search argument too many times") and
@@ -146,18 +176,22 @@ the walk this adapter serves, not the adapter.
 
 ## Known holes / open
 - A token glab keeps in the OS keyring (`use_keyring`) is not read; the error names `GITLAB_TOKEN`.
-- glab also searches `XDG_CONFIG_DIRS` (`/etc/xdg` by default on Unix); `glab_config_paths` does
-  not, so a config only there reads as absent (glab 1.97.0 read a token from it that gltree did not
-  see, 2026-11-20).
-- A UTF-16 glab config with a BOM, what Windows PowerShell 5.1's `>` writes, is read by glab (its
-  go.yaml.in/yaml/v3 detects the encoding in `yaml_parser_determine_encoding`, `readerc.go`) and is
-  a malformed config to gltree, whose serde_yaml_ng reads UTF-8 only (glab 1.97.0 run, 2026-11-20).
-- A candidate that cannot be reached for a reason other than not existing: on Unix (`NotADirectory`,
-  `PermissionDenied`) gltree fails naming it; on Windows a regular file in the path is
-  `ERROR_PATH_NOT_FOUND`, read as `NotFound`, so gltree moves on. glab's search skips a candidate
+- A candidate of the user's own that cannot be reached for a reason other than not existing: on Unix
+  (`NotADirectory`, `PermissionDenied`) gltree fails naming it; on Windows a regular file in the path
+  is `ERROR_PATH_NOT_FOUND`, read as `NotFound`, so gltree moves on. glab's search skips a candidate
   `os.Stat` cannot find, but `Init`'s `MkdirAll` fails first when the candidate's directory is its
-  `ConfigDir()`. Read from Rust's `sys/io/error` and glab's source; the Windows case was run, the
-  Unix one was not.
-- glab refuses a user config whose permissions are not 600 (`ParseConfigFile`); gltree does not
-  check them.
+  `ConfigDir()`: glab 1.141.0 exits 1 on an `XDG_CONFIG_HOME` folder closed to the user (run on Linux,
+  2026-12-23). A legacy directory closed to the user, which glab's search passes over, stops gltree
+  (read in glab's source; not run).
+- On Windows a config in `%ProgramData%\glab-cli`, a folder any account on the machine can create, is
+  read with no check of who wrote it, and its `api_host` decides where `GITLAB_TOKEN` is sent. It
+  takes a user with no glab config of their own who sets `GITLAB_TOKEN`, on a machine shared with a
+  hostile account. Accepted as glab's own behaviour: it reads the same place and checks no permissions
+  on Windows (`internal/config/perms.go`; the maintainer's call, 2026-12-23). Shown with `ProgramData`
+  pointed at a test folder: the server its `api_host` named received the token (run 2026-12-23).
+- On Windows glab asks the system for its known folders and falls back to the environment
+  (`KnownFolder` in adrg/xdg's `pathutil_windows.go`); gltree reads `LOCALAPPDATA`, `ProgramData` and
+  `APPDATA` only, so a process whose environment lacks or changes them searches elsewhere than glab.
+- glab also holds `aliases.yml` beside the config and the clone's `.git/glab-cli/config.yml` to the
+  permission rule and fails on them (`parseConfig`); gltree reads neither.
 - The macOS pinned-verifier path builds its own connector chain, so it does not go through an HTTP or SOCKS proxy. Tracked: #11.

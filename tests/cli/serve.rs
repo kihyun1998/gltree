@@ -856,7 +856,7 @@ fn glab_for(home: &Path, hosts: &[(&str, u16)]) {
             )
         })
         .collect();
-    std::fs::write(glab.join("config.yml"), format!("hosts:\n{hosts}")).unwrap();
+    write_glab_config(&glab.join("config.yml"), format!("hosts:\n{hosts}"));
 }
 
 fn serve_the_list(dir: &Path, home: &Path) -> Served {

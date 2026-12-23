@@ -69,8 +69,7 @@ fn a_glab_config_that_is_a_directory_is_reported_as_unreadable_not_as_holding_no
 #[test]
 fn a_glab_config_that_is_not_utf8_is_reported_as_malformed_not_as_holding_no_token() {
     let dir = clone_with_origin("glab-config-not-utf8");
-    let (out, _) =
-        live_tree_with_glab_config(&dir, |p| std::fs::write(p, b"\xff\xfehosts: {}\n").unwrap());
+    let (out, _) = live_tree_with_glab_config(&dir, |p| write_glab_config(p, b"\xffhosts: {}\n"));
     let err = stderr_of(&out);
     assert_eq!(out.status.code(), Some(2), "{err}");
     assert!(

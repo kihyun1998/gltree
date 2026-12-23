@@ -185,17 +185,11 @@ pub fn default_name(remote: &Remote) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("gltree-{}-repos-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use crate::adapters::scratch;
 
     #[test]
     fn no_file_is_an_empty_list() {
-        let dir = scratch("none");
+        let dir = scratch("repos", "none");
         let r = RepoList::load(&dir.join(".gltree").join("repos.toml")).unwrap();
         assert!(r.repos.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
@@ -203,7 +197,7 @@ mod tests {
 
     #[test]
     fn a_saved_list_reads_back_in_the_order_it_was_registered_and_makes_its_folder() {
-        let dir = scratch("round");
+        let dir = scratch("repos", "round");
         let file = RepoList::file_in(&dir);
         assert_eq!(file, dir.join(".gltree").join("repos.toml"));
         RepoList::change(&file, |r| {
@@ -232,7 +226,7 @@ mod tests {
 
     #[test]
     fn a_hand_written_list_reads_as_written() {
-        let dir = scratch("hand");
+        let dir = scratch("repos", "hand");
         let file = RepoList::file_in(&dir);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let app = dir.join("app");
@@ -257,7 +251,7 @@ mod tests {
 
     #[test]
     fn add_refuses_a_taken_name_a_bad_name_and_a_relative_path_and_keeps_the_list() {
-        let dir = scratch("refuse");
+        let dir = scratch("repos", "refuse");
         let mut r = RepoList::load(&RepoList::file_in(&dir)).unwrap();
         r.add("app", dir.join("app")).unwrap();
         for (name, path, says) in [
@@ -280,7 +274,7 @@ mod tests {
 
     #[test]
     fn remove_takes_one_off_and_an_unknown_name_names_the_registered_ones() {
-        let dir = scratch("remove");
+        let dir = scratch("repos", "remove");
         let mut r = RepoList::load(&RepoList::file_in(&dir)).unwrap();
         let e = r.remove("app").unwrap_err().to_string();
         assert!(e.contains("none is registered"), "{e}");
@@ -301,7 +295,7 @@ mod tests {
 
     #[test]
     fn a_list_that_breaks_the_rules_is_malformed_and_names_its_file() {
-        let dir = scratch("malformed");
+        let dir = scratch("repos", "malformed");
         let file = RepoList::file_in(&dir);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         let abs = toml::Value::String(dir.join("a").to_string_lossy().into_owned()).to_string();
@@ -341,7 +335,7 @@ mod tests {
 
     #[test]
     fn a_change_is_made_to_the_list_as_the_file_holds_it_then() {
-        let dir = scratch("stale");
+        let dir = scratch("repos", "stale");
         let file = RepoList::file_in(&dir);
         RepoList::change(&file, |r| r.add("app", dir.join("app"))).unwrap();
         let stale = RepoList::load(&file).unwrap();
@@ -361,7 +355,7 @@ mod tests {
 
     #[test]
     fn changes_made_at_once_are_all_kept() {
-        let dir = scratch("at-once");
+        let dir = scratch("repos", "at-once");
         let file = RepoList::file_in(&dir);
         RepoList::change(&file, |r| r.add("first", dir.join("first"))).unwrap();
         std::thread::scope(|threads| {
@@ -388,7 +382,7 @@ mod tests {
 
     #[test]
     fn a_list_that_cannot_be_written_says_it_could_not_write_it() {
-        let dir = scratch("unwritable");
+        let dir = scratch("repos", "unwritable");
         std::fs::write(dir.join(".gltree"), "a file where the folder goes").unwrap();
         let e = RepoList::change(&RepoList::file_in(&dir), |r| r.add("app", dir.join("app")))
             .unwrap_err()

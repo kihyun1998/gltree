@@ -102,18 +102,11 @@ fn interval_error(minutes: u32) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("gltree-{}-settings-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use crate::adapters::scratch;
 
     #[test]
     fn with_no_file_the_page_refreshes_every_hour_in_the_systems_colours() {
-        let dir = scratch("none");
+        let dir = scratch("settings", "none");
         let read = Settings::load(&Settings::file_in(&dir)).unwrap();
         assert_eq!(
             (read.auto_refresh, read.refresh_minutes, read.theme),
@@ -125,7 +118,7 @@ mod tests {
 
     #[test]
     fn a_change_is_made_to_what_the_file_holds_then_and_keeps_the_rest() {
-        let dir = scratch("change");
+        let dir = scratch("settings", "change");
         let file = Settings::file_in(&dir);
         let dark = Change {
             theme: Some(Theme::Dark),
@@ -149,7 +142,7 @@ mod tests {
 
     #[test]
     fn a_file_that_breaks_the_rules_is_malformed_names_itself_and_is_never_written_over() {
-        let dir = scratch("malformed");
+        let dir = scratch("settings", "malformed");
         let file = Settings::file_in(&dir);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         for (text, says) in [
@@ -181,7 +174,7 @@ mod tests {
 
     #[test]
     fn an_interval_that_is_not_offered_is_refused_and_nothing_is_written() {
-        let dir = scratch("interval");
+        let dir = scratch("settings", "interval");
         let file = Settings::file_in(&dir);
         let change = Change {
             refresh_minutes: Some(1),

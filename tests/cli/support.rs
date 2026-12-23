@@ -4,6 +4,12 @@ pub(crate) fn scratch(name: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("gltree-{}-{name}", std::process::id()))
 }
 
+pub(crate) fn write_glab_config(path: &Path, bytes: impl AsRef<[u8]>) {
+    std::fs::write(path, bytes).unwrap();
+    #[cfg(unix)]
+    std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+}
+
 pub(crate) fn gltree(args: &[&str]) -> Output {
     let home = scratch("no-home");
     Command::new(env!("CARGO_BIN_EXE_gltree"))
