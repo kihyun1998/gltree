@@ -2,9 +2,7 @@ use super::support::*;
 
 #[test]
 fn migrate_plans_from_a_snapshot_saves_the_result_and_the_result_checks_clean() {
-    let dir = scratch("migrate");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = outside_a_clone("migrate");
     let old = dir.join("old.json");
     let new = dir.join("new.json");
     std::fs::write(

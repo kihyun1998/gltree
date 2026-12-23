@@ -14,7 +14,7 @@ impl Drop for Served {
     }
 }
 
-fn clone_with_config(name: &str, config: &str) -> std::path::PathBuf {
+fn clone_with_config(name: &str, config: &str) -> Scratch {
     let dir = clone_declaring_extra_marker(name);
     std::fs::write(dir.join(".gltree.toml"), config).unwrap();
     dir
@@ -437,7 +437,7 @@ fn toplevel(dir: &Path) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
-fn clone_of(name: &str, origin: &str) -> std::path::PathBuf {
+fn clone_of(name: &str, origin: &str) -> Scratch {
     let dir = clone_without_config(name);
     assert!(
         Command::new("git")
@@ -532,12 +532,12 @@ fn serve_add_refuses_what_is_not_a_clone_of_a_gitlab_project_and_writes_nothing(
     );
     let gone = home.join("gone");
     for (path, name, says) in [
-        (plain.as_path(), None, "is not a git clone"),
+        (&*plain, None, "is not a git clone"),
         (gone.as_path(), None, "is not a git clone"),
-        (bad.as_path(), None, "names no host and project path"),
-        (bare.as_path(), None, "origin"),
-        (good.as_path(), Some("a b"), "cannot name a repo"),
-        (good.as_path(), Some("a&b=c"), "cannot name a repo"),
+        (&*bad, None, "names no host and project path"),
+        (&*bare, None, "origin"),
+        (&*good, Some("a b"), "cannot name a repo"),
+        (&*good, Some("a&b=c"), "cannot name a repo"),
     ] {
         let path = path.to_string_lossy().into_owned();
         let mut args = vec!["serve", "add", path.as_str()];
@@ -887,15 +887,13 @@ fn a_change_from_the_command_line_and_one_from_the_page_are_both_kept_while_serv
     let home = outside_a_clone("serve-both-home");
     let (port, _) = stand_in(vec![node(1, "OPEN", "a root", "", &[])]);
     glab_for(&home, &[("app.example.invalid", port)]);
-    let clones: Vec<String> = ["app", "web", "docs"]
-        .iter()
-        .map(|name| {
-            let origin = format!("https://app.example.invalid/team/{name}.git");
-            clone_of(&format!("serve-both-{name}"), &origin)
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
+    let folders = ["app", "web", "docs"].map(|name| {
+        let origin = format!("https://app.example.invalid/team/{name}.git");
+        clone_of(&format!("serve-both-{name}"), &origin)
+    });
+    let clones = folders
+        .each_ref()
+        .map(|dir| dir.to_string_lossy().into_owned());
     let on_the_command_line = |args: &[&str]| {
         let out = in_home(&home, args);
         assert_eq!(out.status.code(), Some(0), "{args:?}: {}", stderr_of(&out));
@@ -961,17 +959,21 @@ fn repos_added_by_commands_run_at_once_are_all_on_the_list() {
         "https://app.example.invalid/team/app.git",
     );
     let path = clone.to_string_lossy().into_owned();
-    let clones: Vec<String> = (0..8).map(|n| format!("r{n}")).collect();
+    let clones: Vec<Scratch> = (0..8)
+        .map(|n| {
+            clone_of(
+                &format!("serve-at-once-{n}"),
+                "https://app.example.invalid/team/app.git",
+            )
+        })
+        .collect();
     let running: Vec<_> = clones
         .iter()
         .enumerate()
-        .map(|(n, name)| {
-            let inside = clone_of(
-                &format!("serve-at-once-{n}"),
-                "https://app.example.invalid/team/app.git",
-            );
+        .map(|(n, inside)| {
             let inside = inside.to_string_lossy().into_owned();
-            let mut cmd = gltree_cmd(&home, &["serve", "add", &inside, "--name", name]);
+            let name = format!("r{n}");
+            let mut cmd = gltree_cmd(&home, &["serve", "add", &inside, "--name", &name]);
             at_home(&mut cmd, &home)
                 .stdout(std::process::Stdio::null())
                 .spawn()
@@ -1007,7 +1009,7 @@ fn a_clone_joins_the_first_repo_registered_and_is_shown_again_when_the_last_one_
             &serde_json::json!({"name": "here", "path": toplevel(&here)})
         )
     );
-    let first = serde_json::json!({"path": web, "clone_too": true});
+    let first = serde_json::json!({"path": web.to_path_buf(), "clone_too": true});
     let (status, v) = asked("POST", &repos, first);
     assert_eq!((status, repo_names(&v)), (200, vec!["here", "web"]));
     for (name, showing) in [("here", "registered"), ("web", "clone")] {
@@ -1019,7 +1021,7 @@ fn a_clone_joins_the_first_repo_registered_and_is_shown_again_when_the_last_one_
         (&v["state"], family_numbers(&v)),
         (&serde_json::json!("ready"), vec![1])
     );
-    let itself = serde_json::json!({"path": here, "clone_too": true});
+    let itself = serde_json::json!({"path": here.to_path_buf(), "clone_too": true});
     let (status, v) = asked("POST", &repos, itself);
     assert_eq!((status, repo_names(&v)), (200, vec!["here"]));
 }
@@ -1068,7 +1070,7 @@ fn the_clone_registered_with_the_first_repo_and_named_like_it_is_said_to_be_the_
     );
     let s = serve_the_list(&here, &home);
     let repos = format!("{}/api/repos", s.base);
-    let both = serde_json::json!({"path": other, "clone_too": true});
+    let both = serde_json::json!({"path": other.to_path_buf(), "clone_too": true});
     let (status, v) = asked("POST", &repos, both);
     assert_eq!(
         (status, &v["error"]),
@@ -1078,7 +1080,8 @@ fn the_clone_registered_with_the_first_repo_and_named_like_it_is_said_to_be_the_
         )
     );
     assert!(repo_names(&json_of("GET", &repos).1).is_empty());
-    let named = serde_json::json!({"path": other, "name": "other", "clone_too": true});
+    let named =
+        serde_json::json!({"path": other.to_path_buf(), "name": "other", "clone_too": true});
     let (status, v) = asked("POST", &repos, named);
     assert_eq!((status, repo_names(&v)), (200, vec!["app", "other"]));
 }

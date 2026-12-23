@@ -853,6 +853,7 @@ reasons below.
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — the badges read every label, or the read fails.
 - [One rule for a finished family](one-rule-for-a-finished-family.md) — the page's `isFinished` is a copy of `tree::is_finished`, and the state axis reads it; a version group's `done` is `tree::is_finished` itself.
 - [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing` and puts every root under No version; a finished root without `closed_at` sorts last under Finished, counted in the order words.
+- [A test's folder goes with the test](a-tests-folder-goes-with-the-test.md) — a served clone's folder outlives the process that serves it.
 
 ## Blast radius
 - [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `isFinished` in `src/serve/page/script/common.js` too.

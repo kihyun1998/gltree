@@ -134,31 +134,23 @@ impl Tracker for SnapshotFile {
 #[cfg(test)]
 mod tests {
     use super::{SnapshotFile, replace_file};
+    use crate::adapters::scratch;
     use crate::core::item::{Comment, State};
     use std::io::Write;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     #[test]
     fn a_directory_is_not_a_snapshot() {
-        let dir = std::env::temp_dir().join(format!("gltree-snapshot-dir-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let e = SnapshotFile::open(dir.clone())
+        let dir = scratch("snapshot", "directory");
+        let e = SnapshotFile::open(dir.to_path_buf())
             .err()
             .expect("a directory opened as a snapshot");
-        let _ = std::fs::remove_dir(&dir);
         let said = e.to_string();
         assert!(
             said.starts_with(&format!("cannot read the snapshot file {}", dir.display()))
                 && said.ends_with("it is a directory"),
             "{said}"
         );
-    }
-
-    fn empty_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("gltree-replace-{name}"));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
     }
 
     #[test]
@@ -194,7 +186,7 @@ mod tests {
 
     #[test]
     fn a_write_that_fails_halfway_leaves_the_old_file_and_no_temporary_file() {
-        let dir = empty_dir("halfway");
+        let dir = scratch("replace", "halfway");
         let target = dir.join("t.json");
         std::fs::write(&target, "the previous bytes").unwrap();
         let r = replace_file(&target, |f| {
@@ -208,7 +200,7 @@ mod tests {
 
     #[test]
     fn a_complete_write_replaces_the_old_file_and_leaves_nothing_beside_it() {
-        let dir = empty_dir("complete");
+        let dir = scratch("replace", "complete");
         let target = dir.join("t.json");
         std::fs::write(&target, "a much longer previous content").unwrap();
         replace_file(&target, |f| f.write_all(b"new")).unwrap();
@@ -218,7 +210,7 @@ mod tests {
 
     #[test]
     fn the_old_file_is_untouched_while_the_new_one_is_being_written() {
-        let dir = empty_dir("during");
+        let dir = scratch("replace", "during");
         let target = dir.join("t.json");
         std::fs::write(&target, "old").unwrap();
         let during = target.clone();
@@ -232,7 +224,7 @@ mod tests {
 
     #[test]
     fn a_target_that_is_a_directory_fails_and_leaves_no_temporary_file() {
-        let dir = empty_dir("directory");
+        let dir = scratch("replace", "directory");
         std::fs::create_dir(dir.join("taken")).unwrap();
         assert!(replace_file(&dir.join("taken"), |f| f.write_all(b"new")).is_err());
         assert_eq!(names(&dir), ["taken"]);
@@ -240,7 +232,7 @@ mod tests {
 
     #[test]
     fn a_read_only_target_is_refused_and_kept() {
-        let dir = empty_dir("read-only");
+        let dir = scratch("replace", "read-only");
         let target = dir.join("t.json");
         std::fs::write(&target, "old").unwrap();
         let mut p = std::fs::metadata(&target).unwrap().permissions();
@@ -259,7 +251,7 @@ mod tests {
     #[test]
     fn the_new_file_keeps_the_old_file_mode() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = empty_dir("mode");
+        let dir = scratch("replace", "mode");
         let target = dir.join("t.json");
         std::fs::write(&target, "old").unwrap();
         std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).unwrap();
@@ -272,7 +264,7 @@ mod tests {
     #[test]
     fn a_new_file_is_its_owners_alone() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = empty_dir("new-mode");
+        let dir = scratch("replace", "new-mode");
         let target = dir.join("t.json");
         replace_file(&target, |f| f.write_all(b"new")).unwrap();
         let mode = std::fs::metadata(&target).unwrap().permissions().mode();

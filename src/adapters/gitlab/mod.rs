@@ -224,31 +224,27 @@ pub fn encode_path(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapters::scratch;
 
     #[test]
     fn a_project_path_is_one_url_segment() {
         assert_eq!(encode_path("team/sub/app.v2"), "team%2Fsub%2Fapp.v2");
     }
 
-    fn ca_error(name: &str, pem: Option<&[u8]>) -> (std::path::PathBuf, String) {
-        let path = std::env::temp_dir().join(format!("gltree-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_file(&path);
-        if let Some(pem) = pem {
-            std::fs::write(&path, pem).unwrap();
-        }
+    fn ca_error(path: &std::path::Path) -> String {
         let login = Login {
             api_base: "https://gitlab.example.com".into(),
             token: "t".into(),
-            ca_cert: Some(path.clone()),
+            ca_cert: Some(path.to_path_buf()),
         };
-        let m = GitLab::new(login, "team/app").err().unwrap().to_string();
-        let _ = std::fs::remove_file(&path);
-        (path, m)
+        GitLab::new(login, "team/app").err().unwrap().to_string()
     }
 
     #[test]
     fn a_ca_certificate_that_cannot_be_read_is_reported_as_that_certificate() {
-        let (path, m) = ca_error("no-such-ca.pem", None);
+        let dir = scratch("ca", "absent");
+        let path = dir.join("no-such-ca.pem");
+        let m = ca_error(&path);
         assert!(
             m.starts_with(&format!(
                 "cannot read the CA certificate {}: ",
@@ -261,7 +257,10 @@ mod tests {
 
     #[test]
     fn a_ca_certificate_without_a_pem_certificate_is_malformed() {
-        let (path, m) = ca_error("not-a-ca.pem", Some(b"not a certificate"));
+        let dir = scratch("ca", "no-pem");
+        let path = dir.join("not-a-ca.pem");
+        std::fs::write(&path, "not a certificate").unwrap();
+        let m = ca_error(&path);
         assert_eq!(
             m,
             format!(

@@ -113,7 +113,6 @@ mod tests {
             (true, 60, Theme::System)
         );
         assert!(!dir.join(".gltree").exists());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -137,7 +136,6 @@ mod tests {
         };
         assert_eq!(Settings::change(&file, &off).unwrap(), kept);
         assert_eq!(Settings::load(&file).unwrap(), kept);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -169,7 +167,6 @@ mod tests {
             }
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -183,6 +180,5 @@ mod tests {
         let e = Settings::change(&file, &change).unwrap_err().to_string();
         assert!(e.contains("15, 30, 60, 180, 720 minutes, not 1"), "{e}");
         assert!(!file.exists());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

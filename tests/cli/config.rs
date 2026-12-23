@@ -106,18 +106,7 @@ fn an_unreadable_glab_config_fails_even_with_gitlab_token_set() {
 
 #[test]
 fn an_unknown_state_policy_in_the_repo_config_stops_every_command() {
-    let dir = scratch("bad-config");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    assert!(
-        Command::new("git")
-            .arg("init")
-            .arg("-q")
-            .current_dir(&dir)
-            .status()
-            .unwrap()
-            .success()
-    );
+    let dir = clone_without_config("bad-config");
     std::fs::write(dir.join(".gltree.toml"), "state_policy = \"leaf-only\"\n").unwrap();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
     let out = Command::new(env!("CARGO_BIN_EXE_gltree"))

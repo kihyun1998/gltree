@@ -1,7 +1,12 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-pub(crate) fn scratch(name: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("gltree-{}-{name}", std::process::id()))
+
+#[path = "../../src/adapters/scratch.rs"]
+mod scratch;
+pub(crate) use scratch::Scratch;
+
+pub(crate) fn no_home() -> PathBuf {
+    std::env::temp_dir().join(format!("gltree-{}-no-home", std::process::id()))
 }
 
 pub(crate) fn write_glab_config(path: &Path, bytes: impl AsRef<[u8]>) {
@@ -11,7 +16,7 @@ pub(crate) fn write_glab_config(path: &Path, bytes: impl AsRef<[u8]>) {
 }
 
 pub(crate) fn gltree(args: &[&str]) -> Output {
-    let home = scratch("no-home");
+    let home = no_home();
     Command::new(env!("CARGO_BIN_EXE_gltree"))
         .args(args)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
@@ -39,11 +44,8 @@ pub(crate) fn gltree_in(dir: &Path, args: &[&str]) -> Output {
 }
 
 /// An empty directory outside any clone, so a command that reached for the server would fail.
-pub(crate) fn outside_a_clone(name: &str) -> std::path::PathBuf {
-    let dir = scratch(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+pub(crate) fn outside_a_clone(name: &str) -> Scratch {
+    scratch::scratch("cli", name)
 }
 
 pub(crate) fn stderr_of(out: &Output) -> String {
@@ -102,10 +104,8 @@ pub(crate) const COMMENTED: &str = r#"[
   {"iid": 9, "title": "Old", "state": "open", "desc": "kept"}
 ]"#;
 
-pub(crate) fn clone_without_config(name: &str) -> std::path::PathBuf {
-    let dir = scratch(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+pub(crate) fn clone_without_config(name: &str) -> Scratch {
+    let dir = outside_a_clone(name);
     assert!(
         Command::new("git")
             .args(["init", "-q"])
@@ -117,13 +117,13 @@ pub(crate) fn clone_without_config(name: &str) -> std::path::PathBuf {
     dir
 }
 
-pub(crate) fn clone_declaring_extra_marker(name: &str) -> std::path::PathBuf {
+pub(crate) fn clone_declaring_extra_marker(name: &str) -> Scratch {
     let dir = clone_without_config(name);
     std::fs::write(dir.join(".gltree.toml"), "extra_keys = [\"marker\"]\n").unwrap();
     dir
 }
 
-pub(crate) fn clone_with_origin(name: &str) -> std::path::PathBuf {
+pub(crate) fn clone_with_origin(name: &str) -> Scratch {
     let dir = clone_without_config(name);
     assert!(
         Command::new("git")

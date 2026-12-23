@@ -153,7 +153,7 @@ fn update_with(binary: &Path, port: u16, args: &[&str]) -> (Option<i32>, String,
         .args(args)
         .current_dir(dir)
         .env("GLTREE_GITHUB_API", format!("http://127.0.0.1:{port}"));
-    let out = at_home(&mut cmd, &scratch("no-home")).output().unwrap();
+    let out = at_home(&mut cmd, &no_home()).output().unwrap();
     text_of(&out)
 }
 

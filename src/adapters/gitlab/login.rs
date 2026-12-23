@@ -464,7 +464,6 @@ hosts:
             Some(YAML.as_bytes())
         );
         assert_eq!(read_glab_config(&only(&[&absent])).unwrap(), None);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -474,7 +473,6 @@ hosts:
         std::fs::create_dir_all(&first).unwrap();
         write_config(&second, 0o600);
         let e = read_glab_config(&only(&[&first, &second])).unwrap_err();
-        std::fs::remove_dir_all(&dir).unwrap();
         assert!(!e.to_string().contains("permissions"), "{e}");
         assert!(
             e.to_string().starts_with(&format!(
@@ -511,7 +509,6 @@ hosts:
             )
         });
         std::fs::set_permissions(&locked, mode(0o700)).unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
         for ((then_good, alone, own), first) in read.into_iter().zip(unreachable) {
             assert_eq!(then_good.unwrap().as_deref(), Some(YAML.as_bytes()));
             assert_eq!(alone.unwrap(), None);
@@ -535,11 +532,10 @@ hosts:
         write_config(&second, 0o600);
         let paths = GlabConfigPaths {
             shared_files: vec![first.clone(), second],
-            shared_dirs: vec![dir.clone()],
+            shared_dirs: vec![dir.to_path_buf()],
             ..Default::default()
         };
         let e = read_glab_config(&paths).unwrap_err().to_string();
-        std::fs::remove_dir_all(&dir).unwrap();
         assert!(
             e.starts_with(&format!(
                 "cannot read the glab config {}: ",
@@ -571,7 +567,6 @@ hosts:
         std::fs::remove_file(&first).unwrap();
         write_config(&first, 0o600);
         assert!(read_glab_config(&only(&[&first])).unwrap().is_some());
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[cfg(unix)]
@@ -606,7 +601,6 @@ hosts:
                 );
             }
         }
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[cfg(unix)]
@@ -622,7 +616,6 @@ hosts:
             ..only(&[&file])
         };
         let e = read_glab_config(&paths).unwrap_err().to_string();
-        std::fs::remove_dir_all(&dir).unwrap();
         assert!(e.contains("glab requires 600"), "{e}");
     }
 

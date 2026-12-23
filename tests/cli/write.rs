@@ -26,9 +26,7 @@ fn new_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
 
 #[test]
 fn new_refuses_a_body_file_that_is_not_utf8() {
-    let dir = scratch("bad-body");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = outside_a_clone("bad-body");
     std::fs::write(dir.join("body.md"), [0xff, 0xfe, 0x41]).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_gltree"))
         .args(["new", "--title", "t", "--body-file", "body.md"])

@@ -85,6 +85,7 @@ binary a package manager installed back to that manager.
 ## Cross-cutting invariants
 - [An error names what it read](an-error-names-what-it-read.md) — every error names the address it
   asked, the release's `SHA256SUMS`, the archive or the file it could not write.
+- [A test's folder goes with the test](a-tests-folder-goes-with-the-test.md) — each `update` test's folder holds a copy of the binary.
 
 ## Blast radius
 - [shipping-a-release](shipping-a-release.md) — the archive names, the folder inside each archive

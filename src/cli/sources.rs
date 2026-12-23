@@ -73,13 +73,14 @@ pub(super) fn registered_tracker(path: &Path) -> Result<Box<dyn Tracker + Send>,
 }
 
 #[cfg(test)]
+#[path = "../adapters/scratch.rs"]
+mod scratch;
+
+#[cfg(test)]
 mod tests {
     #[test]
     fn a_registered_config_that_fails_is_named_by_its_path_with_no_verb_of_ours() {
-        let dir =
-            std::env::temp_dir().join(format!("gltree-{}-registered-config", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = super::scratch::scratch("sources", "registered-config");
         assert!(
             std::process::Command::new("git")
                 .args(["init", "-q"])
@@ -95,7 +96,6 @@ mod tests {
         std::fs::remove_dir_all(&file).unwrap();
         std::fs::write(&file, "state_policy = \"nope\"\n").unwrap();
         let refused = super::registered_config(&dir).unwrap_err().to_string();
-        let _ = std::fs::remove_dir_all(&dir);
         for m in [&unread, &refused] {
             assert!(m.starts_with(&named), "{m}");
             assert!(

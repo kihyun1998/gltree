@@ -61,12 +61,11 @@ impl Remote {
 #[cfg(test)]
 mod tests {
     use super::Remote;
+    use crate::adapters::scratch;
 
     #[test]
     fn an_origin_that_names_no_project_is_malformed() {
-        let dir = std::env::temp_dir().join(format!("gltree-{}-bad-origin", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = scratch("remote", "bad-origin");
         let git = |args: &[&str]| {
             let ok = std::process::Command::new("git")
                 .args(args)
@@ -79,7 +78,6 @@ mod tests {
         git(&["init", "-q"]);
         git(&["remote", "add", "origin", "notaurl"]);
         let m = Remote::of_clone(&dir).unwrap_err().to_string();
-        let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(
             m,
             "git's `origin` remote is malformed: `notaurl` names no host and project path"

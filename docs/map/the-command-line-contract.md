@@ -79,7 +79,7 @@ implementation, which is why its output is what callers read; it does not decide
 - `src/cli/sources.rs — unreadable_dir, current_dir, server, server_in, source`
 - `src/cli/serve.rs — serve_command`
 - `src/cli/commands.rs — tests::every_command_explains_itself_with_examples_that_parse, tests::every_help_line_but_an_example_fits_80_columns, tests::the_usage_line_names_gltree_on_every_platform`
-- `tests/cli/` — one file per command area, named for it (`config.rs` holds the repo config and the glab login, `write.rs` new, edit, move and sync), and `support.rs`, the stand-ins they share: running the binary in a temporary home, the fixture, the clones, the goldens and the one local listener
+- `tests/cli/` — one file per command area, named for it (`config.rs` holds the repo config and the glab login, `write.rs` new, edit, move and sync), and `support.rs`, the stand-ins they share: running the binary in a temporary home, the fixture, the folders and clones (`Scratch`, from `src/adapters/scratch.rs`), the goldens and the one local listener
 - `README.md` (the user-facing shapes)
 
 ## Reference behaviour
@@ -87,6 +87,7 @@ implementation, which is why its output is what callers read; it does not decide
 
 ## Cross-cutting invariants
 - [An error names what it read](an-error-names-what-it-read.md) — `current_dir` names the current directory when it cannot be read.
+- [A test's folder goes with the test](a-tests-folder-goes-with-the-test.md) — `tests/cli/support.rs` makes every folder the CLI tests use.
 
 ## Blast radius
 - [listing-roots](listing-roots.md) — `extra`, the label filters and the date filters are read outside; renaming one breaks a caller with no test here failing.

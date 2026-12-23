@@ -165,6 +165,7 @@ the walk this adapter serves, not the adapter.
 - [Not recorded is not none](not-recorded-is-not-none.md) — `parse_page` records links, `brief` and `read_item` leave them `None`.
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — every connection gltree asks is followed to its end or fails naming the item.
 - [An error names what it read](an-error-names-what-it-read.md) — an unreadable or broken glab config, a missing token, a CA certificate, git's `origin` remote, the tracker and an answer gltree cannot read each say which; an answer is called refused only on GraphQL `errors` or a non-2xx status.
+- [A test's folder goes with the test](a-tests-folder-goes-with-the-test.md) — the tests of the glab config, the CA certificate and `origin`.
 
 ## Blast radius
 - [drawing-a-tree](drawing-a-tree.md) — the walk assumes `level` returns every linked item or fails; a silently short page draws a short tree as complete.

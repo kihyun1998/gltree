@@ -192,7 +192,6 @@ mod tests {
         let dir = scratch("repos", "none");
         let r = RepoList::load(&dir.join(".gltree").join("repos.toml")).unwrap();
         assert!(r.repos.is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -221,7 +220,6 @@ mod tests {
         );
         let text = std::fs::read_to_string(&file).unwrap();
         assert_eq!(text.matches("[[repo]]").count(), 2, "{text}");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -246,7 +244,6 @@ mod tests {
                 path: app
             }]
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -269,7 +266,6 @@ mod tests {
         r.add(&"a".repeat(64), dir.join("x")).unwrap();
         r.add("my.app_2-x", dir.join("y")).unwrap();
         assert_eq!(r.repos.len(), 3);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -290,7 +286,6 @@ mod tests {
             r.repos.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
             ["web"]
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -330,7 +325,6 @@ mod tests {
                 "{text}: {e}"
             );
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -350,7 +344,6 @@ mod tests {
         });
         assert!(refused.is_err());
         assert_eq!(names(RepoList::load(&file).unwrap()), ["web"]);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -377,7 +370,6 @@ mod tests {
             }
         });
         assert_eq!(RepoList::load(&file).unwrap().repos.len(), 41);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -391,7 +383,6 @@ mod tests {
             e.starts_with("cannot write the repo list ") && e.contains("repos.toml"),
             "{e}"
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
