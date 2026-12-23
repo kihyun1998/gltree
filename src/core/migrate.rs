@@ -109,21 +109,23 @@ fn numbers_alone(found: &[(u64, &str)]) -> bool {
 
 fn without_separators(text: &str) -> &str {
     let apart = |sep: char, beside: Option<char>| match sep {
-        ',' | '·' | ';' => true,
+        ',' | '·' | ';' | '—' | ':' => true,
         '/' => !beside.is_some_and(char::is_alphanumeric),
+        '-' => !beside.is_some_and(|c| c == '-' || c.is_alphanumeric()),
         _ => false,
     };
-    let text = text.trim();
-    let text = match text.chars().next() {
-        Some(c) if apart(c, text.chars().nth(1)) => text[c.len_utf8()..].trim_start(),
-        _ => text,
-    };
-    match text.chars().next_back() {
-        Some(c) if apart(c, text.chars().nth_back(1)) => {
-            text[..text.len() - c.len_utf8()].trim_end()
-        }
-        _ => text,
+    let mut text = text.trim();
+    while let Some(c) = text.chars().next()
+        && apart(c, text.chars().nth(1))
+    {
+        text = text[c.len_utf8()..].trim_start();
     }
+    while let Some(c) = text.chars().next_back()
+        && apart(c, text.chars().nth_back(1))
+    {
+        text = text[..text.len() - c.len_utf8()].trim_end();
+    }
+    text
 }
 
 fn inside_parentheses(text: &str) -> Option<&str> {
@@ -541,7 +543,7 @@ mod tests {
         assert_eq!(read("Related: #4 (a), #5"), with(&[4, 5], "a"));
         assert_eq!(
             read("Blocked by: #9 (the state) / #4 · #5 — the window"),
-            with(&[4, 5, 9], "#9: the state; #5: — the window")
+            with(&[4, 5, 9], "#9: the state; #5: the window")
         );
         assert_eq!(read("Related: #4, #5 / #6·#7"), (vec![4, 5, 6, 7], None));
     }
@@ -573,6 +575,28 @@ mod tests {
     }
 
     #[test]
+    fn a_dash_or_a_colon_between_a_number_and_its_reason_is_dropped() {
+        let cases = [
+            ("From: #8 — found there", "found there"),
+            ("From: #8 - found there", "found there"),
+            ("From: #8: found there", "found there"),
+            ("From: #8 — (found there).", "found there"),
+            ("Related: #4, #5, — a", "a"),
+            ("Related: #4: a, #5: b", "#4: a; #5: b"),
+            ("Related: #4 (a) — #5 (b)", "#4: a; #5: b"),
+            ("Related: #4 (a) —, #5", "a"),
+            ("Related: #4 — #5 - #6: a", "a"),
+            ("Related: #4 -1 is wrong", "-1 is wrong"),
+            ("Related: #4 --flag is wrong", "--flag is wrong"),
+            ("Related: #4 — a well-known one - b", "a well-known one - b"),
+            ("Related: #4 and #5", "and"),
+            ("Related: #4 + #5", "+"),
+        ];
+        let notes = cases.map(|(line, _)| note(line).unwrap_or_default());
+        assert_eq!(notes, cases.map(|(_, reason)| reason.to_string()));
+    }
+
+    #[test]
     fn a_line_with_no_reason_gets_no_note() {
         for line in [
             "Blocked by: #4.",
@@ -580,6 +604,8 @@ mod tests {
             "Blocked by: #4; #5;",
             "Blocked by: #4 ()",
             "Blocked by: #4., #5 / #6·#7.",
+            "Blocked by: #4 — #5 - #6: #7",
+            "Blocked by: #4 —",
         ] {
             assert_eq!(note(line), None, "{line}");
         }
