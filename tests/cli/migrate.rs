@@ -46,6 +46,49 @@ fn migrate_plans_from_a_snapshot_saves_the_result_and_the_result_checks_clean() 
 }
 
 #[test]
+fn migrate_lists_an_item_whose_from_names_two_numbers_and_leaves_its_description() {
+    let dir = outside_a_clone("migrate-undecided");
+    std::fs::write(
+        dir.join("old.json"),
+        r##"[{"iid": 1, "title": "a", "state": "open", "desc": "", "links": [2, 3]},
+            {"iid": 2, "title": "b", "state": "open", "desc": "Parent: #1\n\nb", "links": [1]},
+            {"iid": 3, "title": "c", "state": "open", "desc": "Parent: #1\nFrom: #1·#2 code review\n\nc", "links": [1]}]"##,
+    )
+    .unwrap();
+    let run = |more: &[&str]| {
+        let out = gltree_in(
+            &dir,
+            &[&["migrate", "--snapshot", "old.json"], more].concat(),
+        );
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let text = run(&["--out", "new.json"]);
+    assert!(
+        text.ends_with(
+            "#3 needs a decision: Parent and From take one number each; edit the old head, then run migrate again
+  ? From: #1·#2 code review
+dry run: derived 1, items 2, links 0, parent 1, undecided 1\n"
+        ),
+        "{text}"
+    );
+    let json: serde_json::Value = serde_json::from_str(&run(&["--json"])).unwrap();
+    assert_eq!(json["version"], 2);
+    assert_eq!(
+        json["undecided"],
+        serde_json::json!([{ "item": 3, "lines": ["From: #1·#2 code review"] }])
+    );
+    assert_eq!(json["counts"]["undecided"], 1);
+    let new: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("new.json")).unwrap()).unwrap();
+    assert_eq!(new[2]["desc"], "Parent: #1\nFrom: #1·#2 code review\n\nc");
+}
+
+#[test]
 fn migrate_apply_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
     let dir = clone_without_config("migrate-no-config");
     assert_refused_without_config(&gltree_in(&dir, &["migrate", "--apply"]));

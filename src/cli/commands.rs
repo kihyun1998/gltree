@@ -770,6 +770,10 @@ gltree keeps in step across the whole tracker, and adds every link a
 reference lacks. In an item that already opens with a header, only the lists
 gltree keeps are brought in step. A second run plans nothing.
 
+An item whose old head gives `Parent` or `From` two numbers is listed as
+needing a decision, and its description is left as it is: edit it to name
+one, then run migrate again.
+
 It is a dry run unless --apply: it prints each item's old head (-) and new
 header (+), the links it would add, and counts by kind. To see what `check`
 would report afterwards without writing, save the result with --out and run
@@ -781,8 +785,10 @@ would report afterwards without writing, save the result with --out and run
   gltree migrate --from-word Origin --apply                    # write it
 
 Output:
-  Text: the plan, item by item, then counts. --json prints the plan as
-  version 1.
+  Text: the plan, item by item, the links, the items that need a decision
+  with their lines (?), then counts. --json prints the plan as version 2:
+  {\"version\": 2, \"applied\", \"counts\", \"changes\", \"links\",
+  \"undecided\": [{item, lines}]}.
 
 ",
             requires_clone!(),
@@ -830,7 +836,7 @@ snapshot `gltree check --snapshot FILE` reads"
         /// Write the plan to the server
         #[arg(long)]
         apply: bool,
-        /// Print JSON (version 1) instead of text
+        /// Print JSON (version 2) instead of text
         #[arg(long)]
         json: bool,
     },

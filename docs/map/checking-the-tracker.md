@@ -25,10 +25,9 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
   every link stray. A first line `Parent: #N` is no parent (test `an_old_first_line_makes_no_parent`).
 - **`old-header`** reports a body still opening with a first-line head
   ([holding-references-in-the-header](holding-references-in-the-header.md), `old_head`). It is a
-  detector, wider than the mover: `migrate` leaves `Parent: #4 (a reason)` in the body (its
-  `read_line` takes a Parent line only with nothing after the number), and `check` reports that same
-  line, so a person moves it by hand. The two readers take their words from different places — the
-  repo config's `old_head_keys` here, `migrate`'s one-off flags there — and are not one rule
+  detector, not the mover: `migrate` leaves `Parent: #4 (a reason)` in the body (its `read_line`
+  refuses a Parent line with text after its one number), and `check` reports that same line, so a
+  person moves it by hand. The two readers take their words from different places — the repo config's `old_head_keys` here, `migrate`'s one-off flags there — and are not one rule
   (reading of `old_head` and `migrate::read_line`, 2026-11-19).
 - **Links**: `unlinked` for every reference without its `relates_to` link; `stray-link` for a link no
   reference on either end explains, once per pair at the lower number. Both need the item's links to
@@ -78,4 +77,5 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 ## Known holes / open
 - A full read takes about 45 s for a few thousand items: pages are fetched one after another, each waiting for the previous cursor (commit 6be32e0, 2026-10-22).
 - A tracker written to while it is read gives a torn picture: a child created a moment before its link reads as `unlinked` on one pass and clean on the next (commit 6be32e0, 2026-10-22).
+- `old-header` misses a line whose first number is followed by `·` or `/`, such as the `From: #1·#2` that [`migrate`](migrating-a-tracker.md) leaves for a decision (run, 2026-12-23).
 - `old-header` knows only listed keys: an old word reports only once it is in `old_head_keys`; a head below a heading is not judged.
