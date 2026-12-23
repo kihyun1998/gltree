@@ -32,7 +32,9 @@ the safe replace that `snapshot` and `migrate --out` share.
 - **Replacing the file** (`replace_file`): a temporary `.<name>.<pid>.tmp` beside the target, filled,
   synced, renamed over it; on any failure the temporary file is removed and the target is as it was.
   A read-only target is refused. A replaced file keeps the old file's permissions; a new one is `0600`
-  on Unix. `migrate --out` goes through it too — the maintainer's call on #24.
+  on Unix. `migrate --out` goes through it too — the maintainer's call on #24. A hard link made to the
+  target before the write tells a replacement from a write into the file: it still holds the old bytes
+  (`migrate_out_replaces_the_file_rather_than_writing_into_it`).
 - **Windows access is the folder's**: `Permissions` carries only the read-only flag, so an ACL narrowed
   on the file is lost on replace (measured: one user before, five entries after). Documented in the README,
   not kept — the maintainer's call on #24; keeping it would take `ReplaceFileW` (commit 4cec8b2).

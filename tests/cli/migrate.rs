@@ -122,7 +122,6 @@ fn migrate_out_replaces_the_file_rather_than_writing_into_it() {
     let dir = outside_a_clone("migrate-replaces");
     std::fs::write(dir.join("old.json"), COMMENTED).unwrap();
     std::fs::write(dir.join("new.json"), "the previous bytes").unwrap();
-    // A second name for the same file sees a write into it, and does not see a replacement.
     std::fs::hard_link(dir.join("new.json"), dir.join("link.json")).unwrap();
     let out = gltree_in(
         &dir,

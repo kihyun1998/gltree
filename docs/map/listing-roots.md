@@ -11,7 +11,8 @@ finished features.
 ## Design model
 - **A root is an item with no `parent`**, as the scheme reads it. An item whose `parent` names a deleted
   item is not a root here; `tree` draws it as one so it is not lost, and `check` reports it as
-  `missing-parent`. Source: `roots`, `tree::draw`.
+  `missing-parent`. An item whose `parent` cannot be read has none and is a root here; `check` reports
+  its header. Source: `roots`, `header::parent_of`, `tree::draw`.
 - **Filters combine with AND**: `--open` / `--closed`; `--label`, every one present; `--without-label`,
   none present, a trailing `*` matching a prefix (`reg::*` drops `reg::registered`, keeps `reg` and
   `xreg::y`); `--closed-since` / `--closed-until` on the first ten characters of `closed_at`, inclusive,

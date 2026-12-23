@@ -309,8 +309,10 @@ mod tests {
     #[test]
     fn a_certificate_not_among_the_configured_cas_is_refused() {
         let configured = ten_year();
-        let other = cert(&[HOST], (2025, 7, 18), (2035, 7, 16)); // same name, different key → different DER
-        let e = verify(vec![configured], &other).unwrap_err().to_string();
+        let same_name_other_key = cert(&[HOST], (2025, 7, 18), (2035, 7, 16));
+        let e = verify(vec![configured], &same_name_other_key)
+            .unwrap_err()
+            .to_string();
         assert!(e.contains("untrusted root"), "{e}");
     }
 

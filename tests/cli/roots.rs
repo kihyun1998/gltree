@@ -4,7 +4,6 @@ use super::support::*;
 fn roots_lists_only_items_without_a_parent_line_with_the_filters() {
     let all = tree_text(&["roots", "--snapshot", FIXTURE]);
     let numbers: Vec<&str> = all.lines().map(|l| l.split(' ').next().unwrap()).collect();
-    // #8 names a deleted parent and #14's Parent line is not its first line: only the first is a root
     assert_eq!(numbers, ["#1", "#7", "#12", "#14", "#15", "#17"]);
     let spec = tree_text(&[
         "roots",

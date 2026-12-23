@@ -71,7 +71,6 @@ fn a_write_in_a_repo_with_a_repo_config_goes_on_to_the_remote() {
 fn sync_writes_only_with_a_repo_config_and_a_dry_run_needs_none() {
     let dir = clone_without_config("sync-no-config");
     assert_refused_without_config(&gltree_in(&dir, &["sync", "2"]));
-    // a dry run passes the opt-in and stops only at the missing remote
     let out = gltree_in(&dir, &["sync", "2", "--dry-run"]);
     assert_eq!(out.status.code(), Some(2));
     let err = stderr_of(&out);
