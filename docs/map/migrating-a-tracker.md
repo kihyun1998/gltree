@@ -30,10 +30,11 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
   has edited it, also where `sync` or `new --parent` put a header of `children` and `blocks` over it
   meanwhile. gltree picks neither number.
 - **A note is the reason alone** (`note`, `reason`; maintainer, #23, 2026-12-23), the shape an item made
-  with `gltree new` has. The text after each number loses every `,`, `;`, `/`, `·`, `—`, `-` and `:` at
-  either end, the full stops at its end and the parentheses around the whole of it; a `/` that touches a
-  word stays (`src/`), and so does a `-` that touches a word or another `-` (`-1`, `--flag`). A word
-  or a `+` between two numbers stays, since it may be the reason's own: `#4 and #5` gives `and`,
+  with `gltree new` has. The text after each number loses every `,`, `;`, `/`, `·`, `:` and dash (`—`,
+  `–`, `-`, `--`) at either end, a full stop before a dash at its start (`. —`), the full stops at its end
+  and the parentheses around the whole of it; a `/` that touches a word stays (`src/`), and so does a `-`
+  or a `--` that touches a word or another `-` (`-1`, `--flag`). A word or a `+` between two
+  numbers stays, since it may be the reason's own: `#4 and #5` gives `and`,
   `#4 (a) and #5 (b)` gives `#4: (a) and; #5: b`. One reason on a line is the note as it is; several
   each follow their number (`#4: a; #5: b`); none gives no note. Two lines of one key join lists and notes
   with `; `. A `from` equal to the `parent` keeps the parent and moves its note there.
@@ -57,7 +58,7 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
   links between related issues that no head line names (commit 11bddfb, 2026-10-22).
 
 ## Code
-- `src/core/migrate.rs — Words, Change, Undecided, Plan, in_parentheses, next_number, numbers, numbers_alone, without_separators, inside_parentheses, reason, note, Line, read_line, Lines, OldHead, read_head, plan, applied, apply, counts, render, to_json, JSON_VERSION`
+- `src/core/migrate.rs — Words, Change, Undecided, Plan, in_parentheses, next_number, numbers, numbers_alone, DASHES, SEPARATORS, stands_apart, after_mark, before_mark, after_full_stop_and_dash, without_separators, inside_parentheses, reason, note, Line, read_line, Lines, OldHead, read_head, plan, applied, apply, counts, render, to_json, JSON_VERSION`
 - `src/cli/commands.rs — Command::Migrate`; `src/cli/dispatch.rs — run_in_clone`
 
 ## Reference behaviour
@@ -76,8 +77,9 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
 - [the-command-line-contract](the-command-line-contract.md) — the dry run's text and `--json` (version 2) are output; a new kind of planned item changes the shape.
 
 ## Known holes / open
-- Some marks before a reason stay in its note, which nobody has decided either way: `#4 – a` (an en
-  dash) gives `– a`, `#4 -- a` gives `-- a`, and `#4. — a` gives `. — a` (run, 2026-12-23).
+- A full stop before a reason with no dash between them stays in the note, which nobody has decided
+  either way: `#4. a` gives `. a`, `#4. (a)` gives `. (a)` and `#4. : a` gives `. : a` (run,
+  2026-12-23).
 - An item left for a decision is lost to `migrate` where the header `sync N` writes over its old head
   also holds a `related` mirror: a person writes `related` too, so `read_head` leaves that item alone
   and it is neither listed nor moved, edited or not. `check` still reports it as `old-header` where

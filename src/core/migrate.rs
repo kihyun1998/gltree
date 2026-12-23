@@ -103,23 +103,46 @@ fn numbers_alone(found: &[(u64, &str)]) -> bool {
     })
 }
 
-fn without_separators(text: &str) -> &str {
-    let apart = |sep: char, beside: Option<char>| match sep {
-        ',' | '·' | ';' | '—' | ':' => true,
-        '/' => !beside.is_some_and(char::is_alphanumeric),
-        '-' => !beside.is_some_and(|c| c == '-' || c.is_alphanumeric()),
-        _ => false,
-    };
-    let mut text = text.trim();
-    while let Some(c) = text.chars().next()
-        && apart(c, text.chars().nth(1))
-    {
-        text = text[c.len_utf8()..].trim_start();
+const DASHES: [&str; 4] = ["—", "–", "--", "-"];
+const SEPARATORS: [&str; 5] = [",", "·", ";", ":", "/"];
+
+fn stands_apart(mark: &str, beside: Option<char>) -> bool {
+    let word = beside.is_some_and(char::is_alphanumeric);
+    match mark {
+        "/" => !word,
+        "-" | "--" => !word && beside != Some('-'),
+        _ => true,
     }
-    while let Some(c) = text.chars().next_back()
-        && apart(c, text.chars().nth_back(1))
+}
+
+fn after_mark<'a>(text: &'a str, marks: &[&str]) -> Option<&'a str> {
+    marks.iter().find_map(|mark| {
+        text.strip_prefix(mark)
+            .filter(|rest| stands_apart(mark, rest.chars().next()))
+    })
+}
+
+fn before_mark<'a>(text: &'a str, marks: &[&str]) -> Option<&'a str> {
+    marks.iter().find_map(|mark| {
+        text.strip_suffix(mark)
+            .filter(|rest| stands_apart(mark, rest.chars().next_back()))
+    })
+}
+
+fn after_full_stop_and_dash(text: &str) -> Option<&str> {
+    after_mark(text.strip_prefix('.')?.trim_start(), &DASHES)
+}
+
+fn without_separators(text: &str) -> &str {
+    let mut text = text.trim();
+    while let Some(rest) = after_mark(text, &SEPARATORS)
+        .or_else(|| after_mark(text, &DASHES))
+        .or_else(|| after_full_stop_and_dash(text))
     {
-        text = text[..text.len() - c.len_utf8()].trim_end();
+        text = rest.trim_start();
+    }
+    while let Some(rest) = before_mark(text, &SEPARATORS).or_else(|| before_mark(text, &DASHES)) {
+        text = rest.trim_end();
     }
     text
 }
@@ -580,6 +603,17 @@ mod tests {
             ("Related: #4 (a) — #5 (b)", "#4: a; #5: b"),
             ("Related: #4 (a) —, #5", "a"),
             ("Related: #4 — #5 - #6: a", "a"),
+            ("From: #8 – found there", "found there"),
+            ("From: #8 -- found there", "found there"),
+            ("From: #8. — found there", "found there"),
+            ("From: #8. - found there", "found there"),
+            ("From: #8. -- found there", "found there"),
+            ("Related: #4 (a) – #5 (b)", "#4: a; #5: b"),
+            ("Related: #4 (a) -- #5 (b)", "#4: a; #5: b"),
+            ("Related: #4 uses i-- #5 (b)", "#4: uses i--; #5: b"),
+            ("Related: #4. -1 is wrong", ". -1 is wrong"),
+            ("Related: #4. : a", ". : a"),
+            ("Related: #4 .gitignore is wrong", ".gitignore is wrong"),
             ("Related: #4 -1 is wrong", "-1 is wrong"),
             ("Related: #4 --flag is wrong", "--flag is wrong"),
             ("Related: #4 — a well-known one - b", "a well-known one - b"),
@@ -600,6 +634,8 @@ mod tests {
             "Blocked by: #4., #5 / #6·#7.",
             "Blocked by: #4 — #5 - #6: #7",
             "Blocked by: #4 —",
+            "Blocked by: #4 --",
+            "Blocked by: #4. — #5 – #6 -- #7",
         ] {
             assert_eq!(note(line), None, "{line}");
         }
