@@ -83,19 +83,79 @@ fn next_number(text: &str) -> Option<(&str, &str, &str)> {
     })
 }
 
-/// Every issue number in a value that opens with one, and whether the value holds anything but
-/// numbers and the separators between them.
-fn numbers(value: &str) -> Option<(BTreeSet<u64>, bool)> {
-    let (mut ns, mut rest, mut more) = (BTreeSet::new(), value.trim(), false);
-    while let Some((before, digits, after)) = next_number(rest) {
-        if ns.is_empty() && !before.is_empty() {
-            return None;
-        }
-        more |= !matches!(before.trim(), "" | "," | "/" | "·");
-        ns.insert(digits.parse().ok()?);
-        rest = after;
+fn numbers(value: &str) -> Option<Vec<(u64, &str)>> {
+    let (before, digits, mut rest) = next_number(value.trim())?;
+    if !before.is_empty() {
+        return None;
     }
-    (!ns.is_empty()).then_some((ns, more || !rest.is_empty()))
+    let mut n = digits.parse().ok()?;
+    let mut found = Vec::new();
+    while let Some((text, digits, after)) = next_number(rest) {
+        found.push((n, text));
+        (n, rest) = (digits.parse().ok()?, after);
+    }
+    found.push((n, rest));
+    Some(found)
+}
+
+fn numbers_alone(found: &[(u64, &str)]) -> bool {
+    found.split_last().is_some_and(|((_, last), between)| {
+        last.is_empty()
+            && between
+                .iter()
+                .all(|(_, text)| matches!(text.trim(), "" | "," | "/" | "·"))
+    })
+}
+
+fn without_separators(text: &str) -> &str {
+    let apart = |sep: char, beside: Option<char>| match sep {
+        ',' | '·' | ';' => true,
+        '/' => !beside.is_some_and(char::is_alphanumeric),
+        _ => false,
+    };
+    let text = text.trim();
+    let text = match text.chars().next() {
+        Some(c) if apart(c, text.chars().nth(1)) => text[c.len_utf8()..].trim_start(),
+        _ => text,
+    };
+    match text.chars().next_back() {
+        Some(c) if apart(c, text.chars().nth_back(1)) => {
+            text[..text.len() - c.len_utf8()].trim_end()
+        }
+        _ => text,
+    }
+}
+
+fn inside_parentheses(text: &str) -> Option<&str> {
+    let inner = text.strip_prefix('(')?.strip_suffix(')')?;
+    let left_open = inner.chars().try_fold(0usize, |depth, c| match c {
+        '(' => Some(depth + 1),
+        ')' => depth.checked_sub(1),
+        _ => Some(depth),
+    });
+    (left_open == Some(0)).then_some(inner)
+}
+
+fn reason(text: &str) -> &str {
+    let text = without_separators(text).trim_end_matches('.').trim_end();
+    let inner = inside_parentheses(text).unwrap_or(text).trim();
+    inner.trim_end_matches('.').trim_end()
+}
+
+fn note(found: &[(u64, &str)]) -> Option<String> {
+    let reasons: Vec<(u64, &str)> = found
+        .iter()
+        .map(|&(n, text)| (n, reason(text)))
+        .filter(|(_, reason)| !reason.is_empty())
+        .collect();
+    match reasons[..] {
+        [] => None,
+        [(_, reason)] => Some(reason.to_string()),
+        _ => {
+            let each: Vec<String> = reasons.iter().map(|(n, r)| format!("#{n}: {r}")).collect();
+            Some(each.join("; "))
+        }
+    }
 }
 
 /// What one head line holds, if it is a line the old format had.
@@ -117,12 +177,12 @@ fn read_line(line: &str, words: &Words, extra_keys: &[String]) -> Option<Line> {
         k if words.related.iter().any(|w| w == k) => "related",
         _ => return None,
     };
-    let (ns, more) = numbers(value)?;
-    if name == "parent" && more && ns.len() == 1 {
+    let found = numbers(value)?;
+    let ns: BTreeSet<u64> = found.iter().map(|&(n, _)| n).collect();
+    if name == "parent" && ns.len() == 1 && !numbers_alone(&found) {
         return None;
     }
-    let note = more.then(|| value.trim().to_string());
-    Some(Line::Ref(name, ns, note))
+    Some(Line::Ref(name, ns, note(&found)))
 }
 
 /// An old head's lines, each with the header key it gives: a reference key, or `extra`.
@@ -447,7 +507,7 @@ mod tests {
                 .unwrap();
         assert_eq!(h.parent, Some(3));
         assert_eq!(h.blocked_by, [2, 4]);
-        assert_eq!(h.notes["blocked_by"], "#4, #2 (the store)");
+        assert_eq!(h.notes["blocked_by"], "the store");
         assert_eq!(h.extra["marker"].as_str(), Some("K-1 (x)"));
         assert_eq!(lines.len(), 3);
         assert_eq!(body, "Body");
@@ -462,7 +522,7 @@ mod tests {
             (h.from, h.related.clone(), h.blocked_by.clone()),
             (Some(649), vec![7, 8], vec![9])
         );
-        assert_eq!(h.notes["from"], "#649 (후속 — #649 의 일부가 아님)");
+        assert_eq!(h.notes["from"], "후속 — #649 의 일부가 아님");
         assert!(!h.notes.contains_key("related"));
     }
 
@@ -476,14 +536,69 @@ mod tests {
         let with = |ns: &[u64], note: &str| (ns.to_vec(), Some(note.to_string()));
         assert_eq!(
             read("Blocked by: #4 (a), #5 (b)."),
-            with(&[4, 5], "#4 (a), #5 (b).")
+            with(&[4, 5], "#4: a; #5: b")
         );
-        assert_eq!(read("Related: #4 (a), #5"), with(&[4, 5], "#4 (a), #5"));
+        assert_eq!(read("Related: #4 (a), #5"), with(&[4, 5], "a"));
         assert_eq!(
             read("Blocked by: #9 (the state) / #4 · #5 — the window"),
-            with(&[4, 5, 9], "#9 (the state) / #4 · #5 — the window")
+            with(&[4, 5, 9], "#9: the state; #5: — the window")
         );
         assert_eq!(read("Related: #4, #5 / #6·#7"), (vec![4, 5, 6, 7], None));
+    }
+
+    fn note(line: &str) -> Option<String> {
+        let (h, ..) = head(&format!("{line}\n\nx")).unwrap();
+        h.notes.into_values().next()
+    }
+
+    #[test]
+    fn a_note_is_the_reason_without_the_number_it_follows() {
+        for (line, reason) in [
+            (
+                "From: #8 (found during the review)",
+                "found during the review",
+            ),
+            ("Blocked by: #4 (the state).", "the state"),
+            ("Blocked by: #4 (split from #7)", "split from #7"),
+            ("Related: #4 (a (b))", "a (b)"),
+            ("Related: #4 (a.), #5", "a"),
+            ("Related: #4 (a) and (b)", "(a) and (b)"),
+            ("Related: #4, #5 · code review", "code review"),
+            ("Related: #4 (a)/#5", "a"),
+            ("Related: #4 /api is slow", "/api is slow"),
+            ("Related: #4 lives in src/", "lives in src/"),
+        ] {
+            assert_eq!(note(line).as_deref(), Some(reason), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_line_with_no_reason_gets_no_note() {
+        for line in [
+            "Blocked by: #4.",
+            "Blocked by: #4,",
+            "Blocked by: #4; #5;",
+            "Blocked by: #4 ()",
+            "Blocked by: #4., #5 / #6·#7.",
+        ] {
+            assert_eq!(note(line), None, "{line}");
+        }
+    }
+
+    #[test]
+    fn reasons_of_several_numbers_each_follow_their_number() {
+        for (line, reasons) in [
+            ("Blocked by: #4 (a), #5 (b)", "#4: a; #5: b"),
+            ("Blocked by: #5 (b) / #6 · #4 (a (c)).", "#5: b; #4: a (c)"),
+            ("Blocked by: #4 (a); #5 (b);", "#4: a; #5: b"),
+            (
+                "Blocked by: #4 (a)\nBlocked by: #5 (b), #6 (c)",
+                "a; #5: b; #6: c",
+            ),
+            ("Blocked by: #4\nBlocked by: #5 (b)", "b"),
+        ] {
+            assert_eq!(note(line).as_deref(), Some(reasons), "{line}");
+        }
     }
 
     #[test]
@@ -497,7 +612,7 @@ mod tests {
         ] {
             let (h, ..) = head(&format!("Related: #4 ({reason})\n\nx")).unwrap();
             assert_eq!(h.related, [4], "{reason}");
-            assert_eq!(h.notes["related"], format!("#4 ({reason})"));
+            assert_eq!(h.notes["related"], reason);
         }
         assert!(head("Related: #0\n\nx").is_none());
     }
@@ -520,7 +635,7 @@ mod tests {
         assert_eq!(read("Related: #4 (a, #5"), (None, vec![4, 5]));
         assert_eq!(read("Related: #4 a), #5 (b)"), (None, vec![4, 5]));
         let (h, ..) = head("Blocked by: #4 (split from #7)\n\nx").unwrap();
-        assert_eq!(h.notes["blocked_by"], "#4 (split from #7)");
+        assert_eq!(h.notes["blocked_by"], "split from #7");
         assert!(head("Parent: #1 (split from #2)\n\nx").is_none());
     }
 
@@ -535,6 +650,8 @@ mod tests {
         assert!(head("+++\nparent = 1\n+++\n").is_none());
         assert!(head("Parent: #1 is quoted").is_none());
         assert!(head("Parent: #1 (once #1)").is_none());
+        assert!(head("Parent: #1.").is_none());
+        assert!(head("Parent: #1 (a), #1").is_none());
         assert!(head("Blocked by: none — #4 landed").is_none());
     }
 
@@ -542,7 +659,7 @@ mod tests {
     fn from_equal_to_parent_keeps_the_parent_and_its_note() {
         let (h, ..) = head("Parent: #5\nFrom: #5 (found here)\n\nx").unwrap();
         assert_eq!((h.parent, h.from), (Some(5), None));
-        assert_eq!(h.notes["parent"], "#5 (found here)");
+        assert_eq!(h.notes["parent"], "found here");
     }
 
     fn tracker() -> Vec<Item> {
@@ -585,7 +702,7 @@ mod tests {
                 ),
                 (
                     4,
-                    "+++\nfrom = 2\nblocks = [2]\n\n[notes]\nfrom = \"#2 (seen there)\"\n+++\n\nfour"
+                    "+++\nfrom = 2\nblocks = [2]\n\n[notes]\nfrom = \"seen there\"\n+++\n\nfour"
                 ),
             ]
         );

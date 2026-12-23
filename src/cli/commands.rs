@@ -772,6 +772,10 @@ gltree keeps are brought in step, unless that header holds children and
 blocks alone: an old head right under it is still read. A second run plans
 nothing.
 
+What a line says besides its numbers becomes the note of its key: the reason
+alone (`From: #8 (found there)` gives `found there`), or each reason after
+its number where several have one (`#4: a; #5: b`).
+
 An item whose old head gives `Parent` or `From` two numbers is listed as
 needing a decision, and its description is left as it is: edit it to name
 one, then run migrate again.

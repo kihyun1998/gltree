@@ -20,7 +20,9 @@ fn migrate_plans_from_a_snapshot_saves_the_result_and_the_result_checks_clean() 
         new.to_str().unwrap(),
     ]));
     assert!(
-        text.contains("  - Parent: #1") && text.contains("  + parent = 1"),
+        text.contains("  - Parent: #1")
+            && text.contains("  + parent = 1")
+            && text.contains("  + from = \"seen\""),
         "{text}"
     );
     assert!(

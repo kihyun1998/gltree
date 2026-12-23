@@ -290,10 +290,13 @@ the top of a body, blank lines between them allowed: `Parent: #N`, `From: #N` (a
 `--from-word`), `Related: #N, #M` (and each `--related-word`), `Blocked by` / `Depends on`, and a
 line whose key is a declared extra key (`Marker:` for `extra_keys = ["marker"]`). Every `#N` in a
 reference line's value is a reference, except one inside a reason's parentheses:
-`Blocked by: #4 (split from #7), #5` gives `blocked_by = [4, 5]`. A value with text besides the
-numbers becomes the key's note. The head ends at the first line that is none of these — a key line
-whose value does not open with an issue number, such as `Blocked by: none`, stays in the body — and
-the body from there is kept byte for byte. Then every derived list is filled over the whole tracker,
+`Blocked by: #4 (split from #7), #5` gives `blocked_by = [4, 5]`. The key's note is the reason
+alone, without the numbers, the `,`, `;`, `/` or `·` between them, the parentheses around it or the
+full stop after it: `split from #7` here. Where several numbers have a reason, each follows its number:
+`Blocked by: #4 (a), #5 (b)` gives `"#4: a; #5: b"`. A value with no reason gets no note. The head
+ends at the first line that is none of these — a key line whose value does not open with an issue
+number, such as `Blocked by: none`, stays in the body — and the body from there is kept byte for
+byte. Then every derived list is filled over the whole tracker,
 and every reference that lacks its link gets one. In an item that already opens with a header only
 the derived lists change, so a second run plans nothing; where that header holds `children` and
 `blocks` alone, an old head right under it is still read. Dry run unless `--apply`; prints each
