@@ -45,8 +45,6 @@ pub fn agent(config: Config, pem: &[u8], path: &Path) -> Result<Agent, Error> {
     ))
 }
 
-/// The DER of each certificate in a PEM file; an error when the file holds none, so a misconfigured
-/// CA fails here rather than at the first handshake.
 fn parse_ca_ders(pem: &[u8], path: &Path) -> Result<Vec<CertificateDer<'static>>, Error> {
     let mut ders = Vec::new();
     for item in x509_parser::pem::Pem::iter_from_buffer(pem) {
@@ -62,11 +60,6 @@ fn parse_ca_ders(pem: &[u8], path: &Path) -> Result<Vec<CertificateDer<'static>>
     Ok(ders)
 }
 
-/// Trusts the configured CA and nothing else. It accepts a self-signed `CA:TRUE` sheet presented as
-/// the server's own certificate — which rustls/webpki refuse as `CaUsedAsEndEntity` and native-tls
-/// on macOS refuses for its validity span — by pinning: the presented leaf must be byte-identical
-/// to a configured CA. Name, the certificate's own validity window, and the handshake signatures
-/// are all still checked; only Apple's maximum-span policy is not.
 #[derive(Debug)]
 struct PinnedVerifier {
     cas: Vec<CertificateDer<'static>>,
@@ -114,9 +107,6 @@ impl ServerCertVerifier for PinnedVerifier {
     }
 }
 
-/// The server name against the certificate's names, and `now` against its own validity window. The
-/// span between those dates is never measured — that is the one check native-tls on macOS adds and
-/// the one this verifier drops.
 fn check_name_and_validity(
     cert: &CertificateDer<'_>,
     server_name: &ServerName<'_>,
@@ -153,8 +143,6 @@ fn check_name_and_validity(
     }
 }
 
-/// `host` against the certificate's SAN dNSNames, falling back to the subject CN only when there is
-/// no SAN dNSName at all. A SAN that lists names but matches none is a refusal, not a CN fallback.
 fn host_matches(cert: &X509Certificate, host: &str) -> bool {
     if let Ok(Some(san)) = cert.subject_alternative_name() {
         let mut had_dns = false;
@@ -175,8 +163,6 @@ fn host_matches(cert: &X509Certificate, host: &str) -> bool {
         .any(|cn| cn.as_str().map(|s| dns_matches(s, host)).unwrap_or(false))
 }
 
-/// One certificate name against a host: case-insensitive, with a single leading `*.` wildcard that
-/// matches exactly one label.
 fn dns_matches(pattern: &str, host: &str) -> bool {
     let pattern = pattern.trim_end_matches('.');
     let host = host.trim_end_matches('.');
@@ -189,9 +175,6 @@ fn dns_matches(pattern: &str, host: &str) -> bool {
     pattern.eq_ignore_ascii_case(host)
 }
 
-/// Wraps the chained TCP transport in a TLS session that uses the pinned `ClientConfig`. This is
-/// ureq's own rustls connector in miniature, kept because ureq exposes no way to hand its connector
-/// a custom verifier.
 #[derive(Debug)]
 struct PinnedConnector {
     config: Arc<ClientConfig>,
@@ -279,7 +262,6 @@ mod tests {
 
     const HOST: &str = "tracker.example";
 
-    /// A self-signed `CA:TRUE` sheet (rcgen's default) for `names`, with the given validity window.
     fn cert(
         names: &[&str],
         not_before: (i32, u8, u8),
@@ -294,7 +276,6 @@ mod tests {
         params.self_signed(&key).unwrap().der().clone()
     }
 
-    /// A ten-year sheet for HOST, valid across `now`.
     fn ten_year() -> CertificateDer<'static> {
         cert(&[HOST], (2025, 7, 18), (2035, 7, 16))
     }

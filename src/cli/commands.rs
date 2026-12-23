@@ -968,7 +968,6 @@ Output:
     },
 }
 
-/// `key=value` for `--set-extra`.
 fn parse_extra(s: &str) -> Result<(String, String), String> {
     s.split_once('=')
         .map(|(k, v)| (k.trim().to_string(), v.to_string()))

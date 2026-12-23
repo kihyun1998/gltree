@@ -33,7 +33,6 @@ impl Html {
     }
 }
 
-/// The fields of an item, with `widgets` extended by `extra`.
 fn item_fields(extra: &str, html: Html) -> String {
     let desc = html.field("description");
     format!(
@@ -46,14 +45,12 @@ const LABELS_FRAGMENT: &str =
 
 const LINKS_FRAGMENT: &str = "          ... on WorkItemWidgetLinkedItems{linkedItems(first:100){pageInfo{hasNextPage} nodes{workItem{iid}}}}";
 
-/// `,after:"cursor"` for a connection's arguments, or nothing on its first page.
 fn after_arg(after: Option<&str>) -> String {
     after
         .map(|a| format!(",after:{}", Value::String(a.into())))
         .unwrap_or_default()
 }
 
-/// One page of an item's comments, after `after` (a cursor from the previous page).
 fn notes_fragment(after: Option<&str>, html: Html) -> String {
     let after = after_arg(after);
     let body = html.field("body");
@@ -71,12 +68,10 @@ fn page_query_with(project: &str, after: Option<&str>, extra: &str) -> String {
     )
 }
 
-/// One page of every work item, after `after` (a cursor from the previous page).
 pub(super) fn page_query(project: &str, after: Option<&str>) -> String {
     page_query_with(project, after, "")
 }
 
-/// One page of every work item with the first page of each one's comments.
 pub(super) fn page_query_with_comments(project: &str, after: Option<&str>) -> String {
     page_query_with(project, after, &notes_fragment(None, Html::Without))
 }

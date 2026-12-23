@@ -213,7 +213,6 @@ mod tests {
         it
     }
 
-    /// #1 has children #2 and #3; #3 is blocked by #4; #2 lists #4 as related. No derived list yet.
     fn bare() -> Vec<Item> {
         vec![
             item(1, "", &[2, 3]),

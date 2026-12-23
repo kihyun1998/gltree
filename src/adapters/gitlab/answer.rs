@@ -6,7 +6,6 @@ use std::collections::HashMap;
 
 pub(super) const ANSWER: &str = "the server's answer";
 
-/// The id of the link from an item to `other`, from its links answer; `None` when there is none.
 pub(super) fn link_id(status: u16, body: &[u8], other: u64) -> Result<Option<u64>, Error> {
     if !(200..300).contains(&status) {
         return Err(Error::Server(format!("HTTP {status} reading links")));
@@ -20,7 +19,6 @@ pub(super) fn link_id(status: u16, body: &[u8], other: u64) -> Result<Option<u64
         .and_then(|l| l["issue_link_id"].as_u64()))
 }
 
-/// The item a create answered with, the server's refusal, or an answer gltree cannot read.
 pub(super) fn created(status: u16, body: &[u8]) -> Result<Created, Error> {
     let v: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
     if !(200..300).contains(&status) {
@@ -38,7 +36,6 @@ pub(super) fn created(status: u16, body: &[u8]) -> Result<Created, Error> {
     })
 }
 
-/// A link answer: created, or already there (409), or refused.
 pub(super) fn linked(status: u16, body: &[u8]) -> Result<(), Error> {
     if (200..300).contains(&status) || status == 409 {
         return Ok(());
@@ -50,7 +47,6 @@ pub(super) fn linked(status: u16, body: &[u8]) -> Result<(), Error> {
     )))
 }
 
-/// A GraphQL answer's `data`, the server's own error, or an answer gltree cannot read.
 pub(super) fn answer(status: u16, body: &[u8]) -> Result<Value, Error> {
     let v: Value = serde_json::from_slice(body).map_err(|_| {
         let head = String::from_utf8_lossy(&body[..body.len().min(200)]);
@@ -85,7 +81,6 @@ pub(super) fn answer(status: u16, body: &[u8]) -> Result<Value, Error> {
         .ok_or_else(|| Error::malformed(ANSWER, "an answer without data"))
 }
 
-/// The items of a level answer, each with its linked items.
 pub(super) fn parse_level(data: &Value) -> Result<HashMap<u64, Linked>, Error> {
     let nodes = data
         .pointer("/project/workItems/nodes")
@@ -130,13 +125,11 @@ pub(super) fn parse_level(data: &Value) -> Result<HashMap<u64, Linked>, Error> {
     Ok(out)
 }
 
-/// One page of an item's comments, system notes left out, and the cursor of the next page.
 pub(super) struct CommentPage {
     pub(super) comments: Vec<Comment>,
     pub(super) next: Option<String>,
 }
 
-/// The page of comments in a work item node; `None` when the node has no comments widget.
 pub(super) fn parse_comments(node: &Value) -> Result<Option<CommentPage>, Error> {
     let Some(notes) = node["widgets"]
         .as_array()
@@ -197,7 +190,6 @@ pub(super) fn nodes_of(data: &Value) -> &[Value] {
         .unwrap_or_default()
 }
 
-/// The items of a page with their type, labels and link ends, and the cursor of the next page.
 pub(super) fn parse_page(data: &Value) -> Result<(Vec<Item>, Option<String>), Error> {
     let wi = data.pointer("/project/workItems").ok_or_else(|| {
         Error::unreadable(

@@ -52,7 +52,9 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
   `[extra] marker`, so from the repository root, which has no config, `check` adds a `header`
   finding for it (#26). The
   golden was first printed by the consumers' Python tool, since deleted; a deliberate output change
-  is now reviewed and the golden rewritten from gltree's own output (maintainer, 2026-11-19).
+  is now reviewed and the golden rewritten from gltree's own output (maintainer, 2026-11-19). In the
+  unit tests of `src/core/check.rs`, `complete` fills every readable header's derived lists, so a test
+  of another rule that goes through it is not also a test of `derived`.
 
 ## Code
 - `src/core/check.rs — Finding, check, check_with, render, to_json, JSON_VERSION`

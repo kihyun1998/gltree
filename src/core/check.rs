@@ -286,7 +286,6 @@ mod tests {
     use crate::core::scheme::FrontMatter;
     use State::{Closed, Open};
 
-    /// A body whose header names `n` as the parent.
     fn p(n: u64) -> String {
         format!("+++\nparent = {n}\n+++\n")
     }
@@ -297,8 +296,6 @@ mod tests {
         it
     }
 
-    /// `items` with every readable header's derived lists filled from the truth, so a test of
-    /// another rule is not also a test of `derived`. The derived rule's own tests skip this.
     fn complete(items: &[Item]) -> Vec<Item> {
         let naming = derived::naming_index(items);
         let filled: Vec<String> = items
@@ -474,8 +471,6 @@ mod tests {
         }
     }
 
-    /// A small tracker where every link is explained by one reference: #2 under #1, found while
-    /// working #3, related to #4 (written on #4's end), blocked by #5.
     fn explained() -> Vec<Item> {
         vec![
             item(1, Open, "", &[2]),

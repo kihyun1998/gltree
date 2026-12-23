@@ -56,7 +56,6 @@ pub struct Plan {
     pub links: Vec<(u64, u64)>,
 }
 
-/// Whether a parenthesis `before` leaves open is closed in `after`.
 fn in_parentheses(before: &str, after: &str) -> bool {
     let open = before.chars().fold(0usize, |depth, c| match c {
         '(' => depth + 1,
@@ -66,9 +65,6 @@ fn in_parentheses(before: &str, after: &str) -> bool {
     open > 0 && after.contains(')')
 }
 
-/// The first `#N` in `text` that can name an issue of this tracker, as what stands before it, its
-/// digits and what follows. `group/app#7` is another project's issue; `#00ff00`, `&#39;` and `#0`
-/// are none; one inside parentheses belongs to the reason they hold.
 fn next_number(text: &str) -> Option<(&str, &str, &str)> {
     let word = |c: char| c.is_ascii_alphanumeric();
     text.match_indices('#').find_map(|(at, _)| {
@@ -160,7 +156,6 @@ fn note(found: &[(u64, &str)]) -> Option<String> {
     }
 }
 
-/// What one head line holds, if it is a line the old format had.
 enum Line {
     Ref(&'static str, BTreeSet<u64>, Option<String>),
     Extra(String, String),
@@ -187,7 +182,6 @@ fn read_line(line: &str, words: &Words, extra_keys: &[String]) -> Option<Line> {
     Some(Line::Ref(name, ns, note(&found)))
 }
 
-/// An old head's lines, each with the header key it gives: a reference key, or `extra`.
 type Lines = Vec<(&'static str, String)>;
 
 /// What an old head gives.

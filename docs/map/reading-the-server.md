@@ -128,6 +128,14 @@ the walk this adapter serves, not the adapter.
   are still checked; only the maximum-span policy is dropped. The maintainer's call on #10,
   reversible, chosen over re-issuing the server certificate with a ≤398-day span (commit 9e25da8,
   2026-10-22). Verified live on macOS against the server native-tls refused (same commit).
+  A CA file with no PEM certificate fails while the agent is built, not at the first handshake
+  (`parse_ca_ders`). The host is compared with the certificate's SAN dNSNames, and with its subject CN
+  only where it has no dNSName: names listed there that do not match are a refusal (`host_matches`). A
+  name compares without regard to letter case, and a leading `*.` stands for exactly one label
+  (`dns_matches`). `PinnedConnector` repeats ureq's own rustls connector in small, because ureq 3.4.2
+  takes no verifier: its `RustlsConnector` builds the `ClientConfig` from `TlsConfig`, whose only
+  settings for how a server is verified are the roots and turning it off (`build_config` in ureq's
+  `src/tls/rustls.rs`, raw, read 2026-12-23).
 - **Linux musl targets** build OpenSSL in (ureq's `vendored` feature), so they reach the same servers
   (commit e5fe873, 2026-10-22).
 

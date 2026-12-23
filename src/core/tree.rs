@@ -81,7 +81,6 @@ pub fn states(items: &[Item]) -> HashMap<u64, State> {
     items.iter().map(|it| (it.iid, it.state)).collect()
 }
 
-/// Every item the given items' `blocked_by` names, once each, in ascending order.
 fn blockers(items: &[Item]) -> Vec<u64> {
     let set: std::collections::BTreeSet<u64> = items
         .iter()

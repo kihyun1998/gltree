@@ -8,8 +8,6 @@ use crate::tracker::{Error, Linked};
 use serde_json::Value;
 use std::collections::HashMap;
 
-/// All of an item's comments, oldest first, from its node and the pages after it; `None` when
-/// the node has no comments widget.
 pub(super) fn all_comments(
     project: &str,
     iid: u64,
@@ -42,7 +40,6 @@ pub(super) fn all_comments(
     Ok(Some(comments))
 }
 
-/// Every item with every comment, through `ask`, which answers a GraphQL query with its `data`.
 pub(super) fn read_items_with_comments(
     project: &str,
     ask: &mut impl FnMut(&str) -> Result<Value, Error>,

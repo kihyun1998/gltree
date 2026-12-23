@@ -22,11 +22,8 @@ pub struct Rules<'a> {
     pub extra_keys: &'a [String],
 }
 
-/// The writes that follow the first one, in order, each named for the message a failure gives.
 type Steps<'a> = Vec<(String, Box<dyn Fn() -> Result<(), Error> + 'a>)>;
 
-/// Runs `steps` in order; a failure names itself and every step after it, after `done`, which
-/// says what the first write already did.
 fn run(steps: Steps, done: &str) -> Result<(), Error> {
     for (i, (_, step)) in steps.iter().enumerate() {
         if let Err(e) = step() {
@@ -62,7 +59,6 @@ fn sync<'a>(
     )
 }
 
-/// Unlinks `a` and `b` unless a reference on either end still explains the link.
 fn unlink_unexplained<'a>(
     tracker: &'a dyn Tracker,
     a: u64,
@@ -84,7 +80,6 @@ fn unlink_unexplained<'a>(
     )
 }
 
-/// Ascending, each number once.
 fn sorted(ns: &[u64]) -> Vec<u64> {
     ns.iter()
         .copied()
@@ -93,8 +88,6 @@ fn sorted(ns: &[u64]) -> Vec<u64> {
         .collect()
 }
 
-/// Refuses to hang `top`, with `below` (itself and what hangs under it), under `p` when the
-/// state policy would then report `p` or an item above it as closed over an open item.
 fn refuse_closed_above(
     tracker: &dyn Tracker,
     policy: &dyn StatePolicy,
@@ -125,7 +118,6 @@ fn refuse_closed_above(
     Ok(())
 }
 
-/// Refuses every number in `wanted` the tracker does not hold, in one read.
 fn require_all(tracker: &dyn Tracker, wanted: &[u64]) -> Result<(), Error> {
     if wanted.is_empty() {
         return Ok(());
@@ -277,7 +269,6 @@ pub struct Moved {
     pub changed: bool,
 }
 
-/// Reads `n` and its header, refusing a header out of form.
 fn read(tracker: &dyn Tracker, extra_keys: &[String], n: u64) -> Result<(Item, Header), Error> {
     let item = tracker
         .level(&[n])?
@@ -378,7 +369,6 @@ pub struct Edited {
     pub changed: bool,
 }
 
-/// Whether `n` is reached by following `blocked_by` from `start`, one `level` per step.
 fn blocked_through(tracker: &dyn Tracker, start: u64, n: u64) -> Result<bool, Error> {
     let (mut seen, mut frontier) = (HashSet::from([start]), vec![start]);
     while !frontier.is_empty() {
@@ -556,7 +546,6 @@ mod tests {
     use super::*;
     use crate::tracker::fake::FakeTracker;
 
-    /// A body whose header names `n` as the parent.
     fn p(n: u64) -> String {
         format!("+++\nparent = {n}\n+++\n")
     }

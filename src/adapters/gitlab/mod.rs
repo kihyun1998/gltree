@@ -100,7 +100,6 @@ impl GitLab {
         read_items_with_comments(&self.project, &mut |q| self.graphql(q))
     }
 
-    /// A REST call under this project, e.g. `issues`; the status and the body.
     fn rest(
         &self,
         method: Method,

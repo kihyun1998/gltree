@@ -16,7 +16,6 @@ pub(super) fn current_dir() -> Result<PathBuf, TrackerError> {
     std::env::current_dir().map_err(unreadable_dir)
 }
 
-/// The tracker of the clone gltree runs in, through the user's glab login.
 pub(super) fn server() -> Result<GitLab, TrackerError> {
     server_in(&current_dir()?)
 }
@@ -29,7 +28,6 @@ fn server_in(dir: &Path) -> Result<GitLab, TrackerError> {
     GitLab::new(login, &remote.path)
 }
 
-/// The snapshot when one is named, else the server.
 pub(super) fn source(snapshot: Option<PathBuf>) -> Result<Box<dyn Tracker + Send>, TrackerError> {
     Ok(match snapshot {
         Some(path) => Box::new(SnapshotFile::open(path)?),

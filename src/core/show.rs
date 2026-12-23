@@ -5,14 +5,12 @@ use serde_json::{Value, json};
 
 pub const JSON_VERSION: u32 = 1;
 
-/// A line from the tracker with its control characters taken out; a tab stays.
 fn clean(line: &str) -> String {
     line.chars()
         .filter(|c| !c.is_control() || *c == '\t')
         .collect()
 }
 
-/// Text from the tracker, every line indented, so it cannot read as one of `render`'s own lines.
 fn body_lines(text: &str) -> impl Iterator<Item = String> {
     text.lines().map(|l| match clean(l) {
         l if l.is_empty() => l,

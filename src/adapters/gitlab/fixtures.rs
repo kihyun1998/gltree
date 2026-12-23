@@ -42,7 +42,6 @@ pub(super) fn page(nodes: Vec<Value>, next: Option<&str>) -> Value {
         "pageInfo": { "hasNextPage": next.is_some(), "endCursor": next }, "nodes": nodes } } })
 }
 
-/// Answers each query from `answers` in order, keeping the queries in `asked`.
 pub(super) fn scripted<'a>(
     answers: Vec<Value>,
     asked: &'a std::cell::RefCell<Vec<String>>,

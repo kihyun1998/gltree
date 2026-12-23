@@ -80,8 +80,6 @@ impl Header {
     }
 }
 
-/// The block's TOML text and the body, or `None` when `desc` does not open with a block.
-/// An opening fence with no closing one is an error.
 fn fenced(desc: &str) -> Result<Option<(&str, &str)>, String> {
     let Some(rest) = strip_fence_line(desc) else {
         return Ok(None);
