@@ -103,45 +103,42 @@ fn numbers_alone(found: &[(u64, &str)]) -> bool {
     })
 }
 
-const DASHES: [&str; 4] = ["—", "–", "--", "-"];
-const SEPARATORS: [&str; 5] = [",", "·", ";", ":", "/"];
+const SEPARATORS: [char; 6] = [',', '·', ';', ':', '—', '–'];
+const JOINERS: [char; 3] = ['-', '/', '.'];
+const QUOTES: &str = "\"'“”‘’«»「」『』";
 
-fn stands_apart(mark: &str, beside: Option<char>) -> bool {
-    let word = beside.is_some_and(char::is_alphanumeric);
-    match mark {
-        "/" => !word,
-        "-" | "--" => !word && beside != Some('-'),
-        _ => true,
+fn stands_apart(word: &str, parenthesis: char) -> bool {
+    let of_a_reason =
+        |c: char| c.is_alphanumeric() || c == '+' || c == parenthesis || QUOTES.contains(c);
+    !word.is_empty() && !word.contains(of_a_reason)
+}
+
+fn after_mark(text: &str) -> Option<&str> {
+    let (word, after) = text.split_at(text.find(char::is_whitespace).unwrap_or(text.len()));
+    if stands_apart(word, '(') {
+        return Some(after);
     }
+    let rest = text.trim_start_matches(JOINERS);
+    text.strip_prefix(SEPARATORS)
+        .or_else(|| (rest != text && !rest.starts_with(char::is_alphanumeric)).then_some(rest))
 }
 
-fn after_mark<'a>(text: &'a str, marks: &[&str]) -> Option<&'a str> {
-    marks.iter().find_map(|mark| {
-        text.strip_prefix(mark)
-            .filter(|rest| stands_apart(mark, rest.chars().next()))
-    })
-}
-
-fn before_mark<'a>(text: &'a str, marks: &[&str]) -> Option<&'a str> {
-    marks.iter().find_map(|mark| {
-        text.strip_suffix(mark)
-            .filter(|rest| stands_apart(mark, rest.chars().next_back()))
-    })
-}
-
-fn after_full_stop_and_dash(text: &str) -> Option<&str> {
-    after_mark(text.strip_prefix('.')?.trim_start(), &DASHES)
+fn before_mark(text: &str) -> Option<&str> {
+    let before = text.trim_end_matches(|c: char| !c.is_whitespace());
+    if stands_apart(&text[before.len()..], ')') {
+        return Some(before);
+    }
+    let rest = text.trim_end_matches(JOINERS);
+    text.strip_suffix(SEPARATORS)
+        .or_else(|| (rest != text && !rest.ends_with(char::is_alphanumeric)).then_some(rest))
 }
 
 fn without_separators(text: &str) -> &str {
     let mut text = text.trim();
-    while let Some(rest) = after_mark(text, &SEPARATORS)
-        .or_else(|| after_mark(text, &DASHES))
-        .or_else(|| after_full_stop_and_dash(text))
-    {
+    while let Some(rest) = after_mark(text) {
         text = rest.trim_start();
     }
-    while let Some(rest) = before_mark(text, &SEPARATORS).or_else(|| before_mark(text, &DASHES)) {
+    while let Some(rest) = before_mark(text) {
         text = rest.trim_end();
     }
     text
@@ -611,8 +608,8 @@ mod tests {
             ("Related: #4 (a) – #5 (b)", "#4: a; #5: b"),
             ("Related: #4 (a) -- #5 (b)", "#4: a; #5: b"),
             ("Related: #4 uses i-- #5 (b)", "#4: uses i--; #5: b"),
-            ("Related: #4. -1 is wrong", ". -1 is wrong"),
-            ("Related: #4. : a", ". : a"),
+            ("Related: #4. -1 is wrong", "-1 is wrong"),
+            ("Related: #4. : a", "a"),
             ("Related: #4 .gitignore is wrong", ".gitignore is wrong"),
             ("Related: #4 -1 is wrong", "-1 is wrong"),
             ("Related: #4 --flag is wrong", "--flag is wrong"),
@@ -625,8 +622,45 @@ mod tests {
     }
 
     #[test]
+    fn a_mark_that_stands_apart_is_dropped_and_one_joined_to_the_reason_stays() {
+        let cases = [
+            ("From: #1. a", "a"),
+            ("From: #1. (a)", "a"),
+            ("From: #1.(a)", "a"),
+            ("From: #1 → a", "a"),
+            ("From: #1 => * a", "a"),
+            ("From: #1 --- a", "a"),
+            ("From: #1) a", "a"),
+            ("From: #1 --(a)", "a"),
+            ("Related: #4 (a) → #5 (b)", "#4: a; #5: b"),
+            ("Related: #4 a | #5 b", "#4: a; #5: b"),
+            ("Related: #4 & #5: a", "a"),
+            ("From: #1 :smile: a", "smile: a"),
+            ("From: #1. .gitignore is wrong", ".gitignore is wrong"),
+            ("From: #1 — `f()`", "`f()`"),
+            ("Related: #4 `f()`, #5", "`f()`"),
+            ("From: #1 [a](b) is wrong", "[a](b) is wrong"),
+            ("From: #1 @a said so", "@a said so"),
+            ("From: #1 - \"a\" is wrong", "\"a\" is wrong"),
+            ("Related: #4 “ a ” #5", "“ a ”"),
+            ("Related: #4 (a) + #5 (b)", "#4: (a) +; #5: b"),
+            ("Related: #4 is it so? #5", "is it so?"),
+            ("Related: #4 ( a ) #5", "a"),
+            ("From: #1 a ✅", "a"),
+            ("From: #1 —a", "a"),
+            ("From: #1 –a", "a"),
+            ("Related: #4 ·a· #5", "a"),
+            ("From: #1 ( a ) b", "( a ) b"),
+            ("Related: #4 b ( a ) #5", "b ( a )"),
+        ];
+        let notes = cases.map(|(line, _)| note(line).unwrap_or_default());
+        assert_eq!(notes, cases.map(|(_, reason)| reason.to_string()));
+    }
+
+    #[test]
     fn a_line_with_no_reason_gets_no_note() {
         for line in [
+            "Blocked by: #4 → #5 & #6 ***",
             "Blocked by: #4.",
             "Blocked by: #4,",
             "Blocked by: #4; #5;",
