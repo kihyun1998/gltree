@@ -84,8 +84,21 @@ gltree tree 12                                  # the tree under #12, read from 
 ```
 
 gltree finds the project in `git remote get-url origin` and logs in with your glab login for that
-host (its token and `ca_cert`). `GITLAB_TOKEN` and `GLTREE_CA_CERT` override them. It reads only
-the tree asked for: one request per depth, along the links between parents and children.
+host (its token and `ca_cert`). `GLTREE_CA_CERT` overrides the certificate. It reads only the tree
+asked for: one request per depth, along the links between parents and children.
+
+`GITLAB_TOKEN` overrides the token, for these hosts only:
+
+- the default host: `GITLAB_HOST`, else `GITLAB_URI`, else `GL_HOST`, else `host` in glab's config,
+  else `gitlab.com`;
+- a host glab's config lists under `hosts`.
+
+With the variable set, gltree stops at any other host before it sends anything (exit 2, or that repo's
+tab alone where `serve` shows registered repos), so a server you do not know, named by a clone's
+`origin`, never receives the token. To use the variable with a self-hosted GitLab, set
+`GITLAB_HOST=<host>` beside it (`GITLAB_HOST: $CI_SERVER_FQDN` in a GitLab CI job), or run
+`glab auth login --hostname <host>` once. Whether the variable is sent does not depend on letter case
+or the port.
 
 From a saved snapshot instead:
 

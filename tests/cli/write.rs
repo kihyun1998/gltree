@@ -1,5 +1,4 @@
 use super::support::*;
-use std::process::Command;
 
 #[test]
 fn new_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
@@ -28,7 +27,7 @@ fn new_in_a_repo_without_a_repo_config_is_refused_before_reaching_the_server() {
 fn new_refuses_a_body_file_that_is_not_utf8() {
     let dir = outside_a_clone("bad-body");
     std::fs::write(dir.join("body.md"), [0xff, 0xfe, 0x41]).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_gltree"))
+    let out = command_of(GLTREE)
         .args(["new", "--title", "t", "--body-file", "body.md"])
         .current_dir(&dir)
         .output()

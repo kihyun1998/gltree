@@ -403,7 +403,7 @@ fn serve_prints_its_address_while_the_first_read_still_waits_on_the_server() {
     });
     let dir = clone_with_origin("serve-address-first");
     glab_for(&dir, &[("gitlab.example.invalid", port)]);
-    let s = serve_the_list(&dir, &dir);
+    let s = serve_the_list(&dir, &dir, None);
     let base = &s.base;
     let (status, v) = json_of("GET", &format!("{base}/api/families"));
     assert_eq!(
@@ -652,7 +652,7 @@ fn serve_reads_an_item_with_the_html_gitlab_renders_for_the_repo_named() {
         Some(0)
     );
     glab_for(&home, &[("app.example.invalid", port)]);
-    let s = serve_the_list(&home, &home);
+    let s = serve_the_list(&home, &home, None);
     read_repos(&s.base);
     let before = asked.lock().unwrap().len();
     let (status, v) = json_of("GET", &format!("{}/api/item/1?repo=app", s.base));
@@ -737,7 +737,7 @@ fn serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one
             ("web.example.invalid", web_port),
         ],
     );
-    let s = serve_the_list(&home, &home);
+    let s = serve_the_list(&home, &home, None);
     let v = read_repos(&s.base);
     let repos = v["repos"].as_array().unwrap();
     let field = |k: &str| repos.iter().map(|r| r[k].clone()).collect::<Vec<_>>();
@@ -846,13 +846,45 @@ fn glab_for(home: &Path, hosts: &[(&str, u16)]) {
     write_glab_config(&glab.join("config.yml"), format!("hosts:\n{hosts}"));
 }
 
-fn serve_the_list(dir: &Path, home: &Path) -> Served {
+fn serve_the_list(dir: &Path, home: &Path, token: Option<&str>) -> Served {
+    let mut cmd = gltree_cmd(dir, &["serve", "--port", "0"]);
     serve_from(
-        at_home(&mut gltree_cmd(dir, &["serve", "--port", "0"]), home)
+        with_token(at_home(&mut cmd, home), token)
             .env("GLAB_CONFIG_DIR", home.join("glab"))
-            .env_remove("GITLAB_TOKEN")
             .stderr(std::process::Stdio::null()),
     )
+}
+
+#[test]
+fn a_repo_whose_host_gitlab_token_is_withheld_from_fails_its_tab_only() {
+    let home = outside_a_clone("serve-withheld-home");
+    let (port, _) = stand_in(vec![node(1, "OPEN", "a root", "", &[])]);
+    glab_for(&home, &[("app.example.invalid", port)]);
+    let clones = ["app", "other"].map(|name| {
+        let origin = format!("https://{name}.example.invalid/team/{name}.git");
+        clone_of(&format!("serve-withheld-{name}"), &origin)
+    });
+    for clone in &clones {
+        let path = clone.to_string_lossy();
+        let out = in_home(&home, &["serve", "add", &path]);
+        assert_eq!(out.status.code(), Some(0), "{}", stderr_of(&out));
+    }
+    let s = serve_the_list(&home, &home, Some("env-token"));
+    let v = read_repos(&s.base);
+    let states: Vec<_> = v["repos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["name"].as_str().unwrap(), r["state"].as_str().unwrap()))
+        .collect();
+    assert_eq!(states, [("app", "ready"), ("other", "failed")], "{v}");
+    let (status, v) = json_of("POST", &format!("{}/api/refresh?repo=other", s.base));
+    let why = v["error"].as_str().unwrap();
+    assert_eq!(status, 502, "{v}");
+    assert!(
+        why.contains("GITLAB_TOKEN was withheld for other.example.invalid"),
+        "{why}"
+    );
 }
 
 fn asked(method: &str, url: &str, sent: serde_json::Value) -> (u16, serde_json::Value) {
@@ -886,7 +918,7 @@ fn a_change_from_the_command_line_and_one_from_the_page_are_both_kept_while_serv
         assert_eq!(out.status.code(), Some(0), "{args:?}: {}", stderr_of(&out));
     };
     on_the_command_line(&["serve", "add", &clones[0]]);
-    let s = serve_the_list(&home, &home);
+    let s = serve_the_list(&home, &home, None);
     let repos = format!("{}/api/repos", s.base);
     assert_eq!(repo_names(&read_repos(&s.base)), ["app"]);
     on_the_command_line(&["serve", "add", &clones[1]]);
@@ -986,7 +1018,7 @@ fn a_clone_joins_the_first_repo_registered_and_is_shown_again_when_the_last_one_
         "https://app.example.invalid/team/here.git",
     );
     let web = clone_of("serve-last-web", "https://app.example.invalid/team/web.git");
-    let s = serve_the_list(&here, &home);
+    let s = serve_the_list(&here, &home, None);
     let repos = format!("{}/api/repos", s.base);
     let v = json_of("GET", &repos).1;
     assert_eq!(
@@ -1027,7 +1059,7 @@ fn serve_started_outside_a_clone_says_nothing_is_registered_once_the_last_repo_g
         in_home(&home, &["serve", "add", &path]).status.code(),
         Some(0)
     );
-    let s = serve_the_list(&home, &home);
+    let s = serve_the_list(&home, &home, None);
     assert_eq!(repo_names(&read_repos(&s.base)), ["app"]);
     assert_eq!(
         in_home(&home, &["serve", "remove", "app"]).status.code(),
@@ -1055,7 +1087,7 @@ fn the_clone_registered_with_the_first_repo_and_named_like_it_is_said_to_be_the_
         "serve-same-name-other",
         "https://app.example.invalid/other/app.git",
     );
-    let s = serve_the_list(&here, &home);
+    let s = serve_the_list(&here, &home, None);
     let repos = format!("{}/api/repos", s.base);
     let both = serde_json::json!({"path": other.to_path_buf(), "clone_too": true});
     let (status, v) = asked("POST", &repos, both);

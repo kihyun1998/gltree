@@ -15,9 +15,19 @@ pub(crate) fn write_glab_config(path: &Path, bytes: impl AsRef<[u8]>) {
     std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
 }
 
+pub(crate) const GLTREE: &str = env!("CARGO_BIN_EXE_gltree");
+
+pub(crate) fn command_of(binary: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut cmd = Command::new(binary);
+    for name in ["GITLAB_HOST", "GITLAB_URI", "GL_HOST"] {
+        cmd.env_remove(name);
+    }
+    cmd
+}
+
 pub(crate) fn gltree(args: &[&str]) -> Output {
     let home = no_home();
-    Command::new(env!("CARGO_BIN_EXE_gltree"))
+    command_of(GLTREE)
         .args(args)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .env("HOME", &home)
@@ -27,7 +37,7 @@ pub(crate) fn gltree(args: &[&str]) -> Output {
 }
 
 pub(crate) fn gltree_cmd(dir: &Path, args: &[&str]) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_gltree"));
+    let mut cmd = command_of(GLTREE);
     cmd.args(args)
         .current_dir(dir)
         .env("GIT_CEILING_DIRECTORIES", dir.parent().unwrap());
@@ -37,6 +47,13 @@ pub(crate) fn gltree_cmd(dir: &Path, args: &[&str]) -> Command {
 
 pub(crate) fn at_home<'a>(cmd: &'a mut Command, home: &Path) -> &'a mut Command {
     cmd.env("HOME", home).env("USERPROFILE", home)
+}
+
+pub(crate) fn with_token<'a>(cmd: &'a mut Command, token: Option<&str>) -> &'a mut Command {
+    match token {
+        Some(token) => cmd.env("GITLAB_TOKEN", token),
+        None => cmd.env_remove("GITLAB_TOKEN"),
+    }
 }
 
 pub(crate) fn gltree_in(dir: &Path, args: &[&str]) -> Output {

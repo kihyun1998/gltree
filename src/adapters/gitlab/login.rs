@@ -3,7 +3,7 @@
 use crate::tracker::Error;
 use serde::Deserialize;
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs::Metadata;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -16,15 +16,19 @@ pub struct Login {
     pub ca_cert: Option<PathBuf>,
 }
 
-/// Overrides glab's token for every host.
+/// Overrides glab's token for a host the user named to glab: the default host, or a host the glab
+/// config lists. From any other host it is withheld, and the login fails.
 pub const TOKEN_ENV: &str = "GITLAB_TOKEN";
+const HOST_ENV: &str = "GITLAB_HOST";
+const DEFAULT_HOST: &str = "gitlab.com";
 /// Overrides glab's `ca_cert` for every host.
 pub const CA_ENV: &str = "GLTREE_CA_CERT";
 
 #[derive(Deserialize, Default)]
 struct GlabConfig {
+    host: Option<String>,
     #[serde(default)]
-    hosts: HashMap<String, GlabHost>,
+    hosts: BTreeMap<String, GlabHost>,
 }
 
 #[derive(Deserialize, Default)]
@@ -55,7 +59,7 @@ pub fn glab_config_paths(
     env: &dyn Fn(&str) -> Option<String>,
     home: Option<PathBuf>,
 ) -> GlabConfigPaths {
-    let set = |k: &str| env(k).filter(|v| !v.is_empty());
+    let set = |k: &str| non_empty(env(k));
     let home = home.as_deref();
     let place = |p: PathBuf| Some(from_home(p, home)).filter(|p| p.is_absolute());
     let glab = |base: PathBuf| base.join("glab-cli");
@@ -235,6 +239,71 @@ fn utf8(yaml: &[u8]) -> Result<Cow<'_, [u8]>, String> {
         .map_err(|e| e.to_string())
 }
 
+impl GlabConfig {
+    fn default_host(&self, env: &dyn Fn(&str) -> Option<String>) -> String {
+        [HOST_ENV, "GITLAB_URI", "GL_HOST"]
+            .into_iter()
+            .map(env)
+            .chain([self.host.clone()])
+            .find_map(non_empty)
+            .unwrap_or_else(|| DEFAULT_HOST.into())
+    }
+
+    fn trusts(&self, host: &str, default_host: &str) -> bool {
+        let host = bare_host(host);
+        let listed = self.hosts.keys().map(String::as_str);
+        listed.chain([default_host]).any(|h| bare_host(h) == host)
+    }
+
+    fn entry(&self, host: &str) -> Option<&GlabHost> {
+        self.hosts.get(host).or_else(|| {
+            let mut entries = self.hosts.iter();
+            entries
+                .find(|(key, _)| key.eq_ignore_ascii_case(host))
+                .map(|(_, entry)| entry)
+        })
+    }
+
+    fn token(&self, host: &str, env: &dyn Fn(&str) -> Option<String>) -> Result<String, Error> {
+        let default_host = self.default_host(env);
+        let trusted = self.trusts(host, &default_host);
+        let unreadable = |why: String| Error::unreadable("the glab login", why);
+        match non_empty(env(TOKEN_ENV)) {
+            Some(token) if trusted => return Ok(token),
+            Some(_) => {
+                return Err(unreadable(format!(
+                    "{TOKEN_ENV} was withheld for {host}: it is neither the default host ({default_host}) nor listed in glab's config; if you trust it, set {HOST_ENV}={host} or run `glab auth login --hostname {host}`"
+                )));
+            }
+            None => {}
+        }
+        non_empty(self.entry(host).and_then(|h| h.token.clone())).ok_or_else(|| {
+            let and_host = if trusted {
+                String::new()
+            } else {
+                format!(" and {HOST_ENV}={host}")
+            };
+            unreadable(format!(
+                "no token for {host}: glab's config file holds none (glab may keep it in the OS keyring); set {TOKEN_ENV}{and_host}"
+            ))
+        })
+    }
+}
+
+fn bare_host(spelled: &str) -> String {
+    let host = spelled.split_once("://").map_or(spelled, |(_, rest)| rest);
+    let host = host.split_once('/').map_or(host, |(host, _)| host);
+    match host.rsplit_once(':') {
+        Some((host, port)) if port.bytes().all(|b| b.is_ascii_digit()) => host,
+        _ => host,
+    }
+    .to_ascii_lowercase()
+}
+
+fn non_empty(value: Option<String>) -> Option<String> {
+    value.filter(|v| !v.is_empty())
+}
+
 /// The login for `host` from glab's config (`None` when there is no config), with the
 /// environment overrides applied.
 pub fn login(
@@ -248,23 +317,13 @@ pub fn login(
             .map_err(|why| Error::malformed("the glab config", why))?,
         None => GlabConfig::default(),
     };
-    let entry = config.hosts.get(host);
-    let set = |v: Option<String>| v.filter(|s| !s.is_empty());
-    let token = set(env(TOKEN_ENV))
-        .or_else(|| set(entry.and_then(|h| h.token.clone())))
-        .ok_or_else(|| {
-            Error::unreadable(
-                "the glab login",
-                format!(
-                    "no token for {host}: glab's config file holds none (glab may keep it in the OS keyring); set {TOKEN_ENV}"
-                ),
-            )
-        })?;
+    let token = config.token(host, env)?;
+    let entry = config.entry(host);
     let protocol =
-        set(entry.and_then(|h| h.api_protocol.clone())).unwrap_or_else(|| "https".into());
-    let api_host = set(entry.and_then(|h| h.api_host.clone())).unwrap_or_else(|| host.into());
-    let ca_cert = set(env(CA_ENV))
-        .or_else(|| set(entry.and_then(|h| h.ca_cert.clone())))
+        non_empty(entry.and_then(|h| h.api_protocol.clone())).unwrap_or_else(|| "https".into());
+    let api_host = non_empty(entry.and_then(|h| h.api_host.clone())).unwrap_or_else(|| host.into());
+    let ca_cert = non_empty(env(CA_ENV))
+        .or_else(|| non_empty(entry.and_then(|h| h.ca_cert.clone())))
         .map(PathBuf::from);
     Ok(Login {
         api_base: format!("{protocol}://{api_host}"),
@@ -277,6 +336,7 @@ pub fn login(
 mod tests {
     use super::*;
     use crate::adapters::scratch;
+    use std::collections::HashMap;
 
     const YAML: &str = "\
 git_protocol: ssh
@@ -346,30 +406,182 @@ hosts:
         );
     }
 
-    #[test]
-    fn the_environment_alone_is_enough_without_glab() {
-        let env = |k: &str| (k == TOKEN_ENV).then(|| "env-token".to_string());
-        let l = login(None, "gitlab.example.com", &env).unwrap();
-        assert_eq!(
-            (l.api_base.as_str(), l.token.as_str()),
-            ("https://gitlab.example.com", "env-token")
-        );
+    fn token_and(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
+        let mut vars: Vec<_> = vars.iter().map(|(k, v)| (*k, v.to_string())).collect();
+        vars.push((TOKEN_ENV, "env-token".into()));
+        env_of(&vars)
     }
 
-    #[test]
-    fn no_token_anywhere_names_the_variable_to_set() {
-        let yaml = "hosts:\n    gitlab.example.com:\n        use_keyring: true\n";
-        let e = login(Some(yaml.as_bytes()), "gitlab.example.com", &none)
+    fn withheld(yaml: Option<&str>, host: &str, vars: &[(&str, &str)]) -> String {
+        let e = login(yaml.map(str::as_bytes), host, &token_and(vars))
             .unwrap_err()
             .to_string();
         assert!(
-            e.contains(TOKEN_ENV) && e.contains("gitlab.example.com"),
+            e.starts_with(&format!(
+                "cannot read the glab login: GITLAB_TOKEN was withheld for {host}: "
+            )),
             "{e}"
         );
-        let e = login(Some(YAML.as_bytes()), "other.example.com", &none)
-            .unwrap_err()
-            .to_string();
-        assert!(e.contains(TOKEN_ENV), "{e}");
+        e
+    }
+
+    #[test]
+    fn the_environment_alone_is_enough_for_gitlab_com_and_withheld_from_any_other_host() {
+        let l = login(None, "gitlab.com", &token_and(&[])).unwrap();
+        assert_eq!(
+            (l.api_base.as_str(), l.token.as_str()),
+            ("https://gitlab.com", "env-token")
+        );
+        assert_eq!(
+            withheld(None, "gitlab.example.com", &[]),
+            "cannot read the glab login: GITLAB_TOKEN was withheld for gitlab.example.com: it is neither the default host (gitlab.com) nor listed in glab's config; if you trust it, set GITLAB_HOST=gitlab.example.com or run `glab auth login --hostname gitlab.example.com`"
+        );
+        withheld(Some(YAML), "other.example.com", &[]);
+    }
+
+    #[test]
+    fn the_default_host_is_the_first_variable_set_else_the_configs_host_else_gitlab_com() {
+        let config = "host: config.example.com\n";
+        let (first, second, third) = (
+            ("GITLAB_HOST", "first.example.com"),
+            ("GITLAB_URI", "second.example.com"),
+            ("GL_HOST", "third.example.com"),
+        );
+        for (yaml, vars, default) in [
+            (
+                Some(config),
+                &[first, second, third][..],
+                "first.example.com",
+            ),
+            (Some(config), &[second, third], "second.example.com"),
+            (
+                Some(config),
+                &[("GITLAB_HOST", ""), third],
+                "third.example.com",
+            ),
+            (Some(config), &[], "config.example.com"),
+            (None, &[first], "first.example.com"),
+            (Some("host: ''\n"), &[], "gitlab.com"),
+            (Some("host:\n"), &[], "gitlab.com"),
+        ] {
+            let env = token_and(vars);
+            for host in [
+                "first.example.com",
+                "second.example.com",
+                "third.example.com",
+                "config.example.com",
+                "gitlab.com",
+            ] {
+                if host == default {
+                    let l = login(yaml.map(str::as_bytes), host, &env)
+                        .unwrap_or_else(|e| panic!("{yaml:?} {vars:?}: {e}"));
+                    assert_eq!(l.token, "env-token");
+                } else {
+                    let e = withheld(yaml, host, vars);
+                    assert!(e.contains(&format!("the default host ({default})")), "{e}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn hosts_compare_without_case_port_scheme_or_path() {
+        for spelled in [
+            "GitLab.Example.com",
+            "gitlab.example.com:8443",
+            "https://gitlab.example.com",
+            "http://GitLab.Example.com:8443/gitlab/",
+        ] {
+            let listed = format!("hosts:\n    {spelled}:\n        user: someone\n");
+            let default = format!("host: {spelled}\n");
+            for (yaml, vars) in [
+                (None, &[("GITLAB_HOST", spelled)][..]),
+                (Some(&default), &[]),
+                (Some(&listed), &[]),
+            ] {
+                for host in ["gitlab.example.com", "GITLAB.example.com"] {
+                    let yaml = yaml.map(|y| y.as_bytes());
+                    let l = login(yaml, host, &token_and(vars))
+                        .unwrap_or_else(|e| panic!("{spelled}: {e}"));
+                    assert_eq!(l.token, "env-token", "{spelled}");
+                }
+                for host in [
+                    "example.com",
+                    "gitlab.example.com.evil.example",
+                    "evil-gitlab.example.com",
+                    "http",
+                ] {
+                    withheld(yaml.map(String::as_str), host, vars);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_listed_hosts_entry_is_found_by_its_exact_key_else_without_regard_to_case() {
+        let entry = |key: &str, name: &str| {
+            format!(
+                "    {key}:\n        token: {name}-token\n        api_host: {name}.example.com\n        ca_cert: {name}.pem\n"
+            )
+        };
+        let lower = format!("hosts:\n{}", entry("gitlab.example.com", "lower"));
+        let mixed = format!("hosts:\n{}", entry("GitLab.Example.com", "mixed"));
+        let both = format!("{lower}{}", entry("GitLab.Example.com", "mixed"));
+        for (yaml, host, name) in [
+            (&lower, "GitLab.Example.com", "lower"),
+            (&mixed, "gitlab.example.com", "mixed"),
+            (&both, "GitLab.Example.com", "mixed"),
+            (&both, "gitlab.example.com", "lower"),
+        ] {
+            let of_the_entry = |token: String| Login {
+                api_base: format!("https://{name}.example.com"),
+                token,
+                ca_cert: Some(format!("{name}.pem").into()),
+            };
+            assert_eq!(
+                login(Some(yaml.as_bytes()), host, &none).unwrap(),
+                of_the_entry(format!("{name}-token"))
+            );
+            assert_eq!(
+                login(Some(yaml.as_bytes()), host, &token_and(&[])).unwrap(),
+                of_the_entry("env-token".into())
+            );
+        }
+    }
+
+    #[test]
+    fn an_ipv6_host_loses_its_port_and_no_part_of_its_address() {
+        let default = &[("GITLAB_HOST", "[::1]:8443")];
+        assert!(login(None, "[::1]", &token_and(default)).is_ok());
+        withheld(None, "[::2]", default);
+    }
+
+    #[test]
+    fn no_token_anywhere_names_the_variables_that_would_be_used() {
+        let yaml = "hosts:\n    gitlab.example.com:\n        use_keyring: true\n";
+        let missing = |yaml: Option<&str>, host: &str| {
+            login(yaml.map(str::as_bytes), host, &none)
+                .unwrap_err()
+                .to_string()
+        };
+        for (yaml, host) in [(Some(yaml), "gitlab.example.com"), (None, "gitlab.com")] {
+            let e = missing(yaml, host);
+            assert!(e.contains(&format!("no token for {host}")), "{e}");
+            assert!(e.ends_with("; set GITLAB_TOKEN"), "{e}");
+        }
+        for (yaml, host) in [
+            (Some(YAML), "other.example.com"),
+            (None, "gitlab.example.com"),
+        ] {
+            let e = missing(yaml, host);
+            assert!(e.contains(&format!("no token for {host}")), "{e}");
+            assert!(
+                e.ends_with(&format!("; set GITLAB_TOKEN and GITLAB_HOST={host}")),
+                "{e}"
+            );
+        }
+        let l = login(Some(yaml.as_bytes()), "gitlab.example.com", &token_and(&[])).unwrap();
+        assert_eq!(l.token, "env-token");
     }
 
     #[test]

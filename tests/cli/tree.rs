@@ -1,5 +1,4 @@
 use super::support::*;
-use std::process::Command;
 
 #[test]
 fn tree_under_a_root_matches_its_golden() {
@@ -212,7 +211,7 @@ fn an_unknown_root_or_a_missing_snapshot_exits_2_with_a_message() {
 #[test]
 fn a_live_tree_outside_a_clone_says_where_to_run_it() {
     let dir = outside_a_clone("not-a-clone");
-    let out = Command::new(env!("CARGO_BIN_EXE_gltree"))
+    let out = command_of(GLTREE)
         .args(["tree", "1"])
         .current_dir(&dir)
         .env("GIT_CEILING_DIRECTORIES", dir.parent().unwrap())

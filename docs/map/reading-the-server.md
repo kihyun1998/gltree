@@ -35,9 +35,14 @@ the walk this adapter serves, not the adapter.
   macOS), a file named twice searched once (#33). In both variables a path that is not absolute is
   dropped and the default used where none is left, and a leading `~` or `$HOME` (`%USERPROFILE%` on
   Windows) is the home folder (`from_home`). From `hosts.<host>`:
-  `token`, `ca_cert`, `api_host`, `api_protocol`. `GITLAB_TOKEN` and `GLTREE_CA_CERT` override them,
-  for every host: a `serve` showing registered repos on several hosts sends that one token to each
-  (#45's security review, 2026-11-24, as documented in `login::TOKEN_ENV`).
+  `token`, `ca_cert`, `api_host`, `api_protocol`. `GLTREE_CA_CERT` overrides `ca_cert` for every host,
+  and `GITLAB_TOKEN` overrides `token` for a trusted host only (next bullet). The entry is the one whose
+  key is the host as `origin` spells it, else the first that differs only in letter case
+  (`GlabConfig::entry`), so a token sent because a host is listed goes to that entry's `api_host` with
+  its `ca_cert`. glab 1.141.0 lowercases the remote's host (`NewWithHost`, `internal/glrepo/repo.go`,
+  raw, read 2026-12-23) and matches the key exactly, so a key written in capitals is found here and not
+  there (the maintainer's call, 2026-12-23, #66). A key with a port is trusted and its entry not found
+  (#67).
   The first candidate that is there is read; one that is not there (`NotFound`) moves on to the next,
   and one that is there and cannot be read (a directory, no permission) fails naming its path, as
   `RepoConfig::of_clone` treats only `NotFound` as absent (#29). A system-wide candidate
@@ -49,6 +54,23 @@ the walk this adapter serves, not the adapter.
   the encoding their byte order mark names, UTF-16LE, UTF-16BE or UTF-8, and as UTF-8 with no mark
   (`utf8`); what is not text in that encoding, or not YAML, is a malformed config.
   Source: `glab_config_paths`, `read_glab_config`, `utf8`, `login`.
+- **`GITLAB_TOKEN` goes only to a host the user named to glab** (the maintainer's call on #66,
+  2026-12-23, reopening #45's): the default host, which is `GITLAB_HOST`, else `GITLAB_URI`, else
+  `GL_HOST`, else the config's top-level `host`, else `gitlab.com`, an empty one counting as unset; or a
+  key of the config's `hosts`, one that holds no token (`use_keyring`) included. `origin` names the
+  host, and a clone can come from anyone: sent to every host, the variable reached a local server a
+  clone's `origin` named (run 2026-12-23, #66). Any other host fails before a request, the message
+  naming the host, the default host, and `GITLAB_HOST=<host>` or `glab auth login --hostname <host>`;
+  it never falls back to a config token, since every `hosts` key is trusted. In `serve` that fails the
+  repo's tab only. With no variable and no token, the message names `GITLAB_HOST` beside
+  `GITLAB_TOKEN` where the host is not trusted.
+  Hosts compare in lower case, without a scheme, a path or a port (`bare_host`): `Remote::parse`
+  drops an https port (#67), so a port in `GITLAB_HOST` could never match.
+  Not read: `GITLAB_REPO`, since gltree takes the project from `origin` only, and `CI_SERVER_FQDN`,
+  which glab reads only under `GLAB_ENABLE_CI_AUTOLOGIN`; a CI job sets `GITLAB_HOST: $CI_SERVER_FQDN`.
+  Not chosen: trusting the hosts of repos registered with `serve add`, since the list stores no host
+  and `origin` is read again on every run.
+  Source: `GlabConfig::default_host`, `GlabConfig::trusts`, `GlabConfig::token`, `bare_host`.
 - **The config's permissions**, off Windows, follow glab 1.141.0's rule (the maintainer's call on #33,
   2026-12-23, over glab 1.97.0's 600 for every file and over not checking): a file in the `glab-cli`
   directory of an `XDG_CONFIG_DIRS` entry or default must not be writable by group or others, and any
@@ -106,7 +128,7 @@ the walk this adapter serves, not the adapter.
 - `src/tracker/mod.rs — Tracker, Error, Linked, Created, level_of`
 - `src/tracker/fake.rs — FakeTracker`
 - `src/adapters/gitlab/remote.rs — Remote::parse, Remote::of_clone`
-- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, login`
+- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, GlabConfig::default_host, GlabConfig::trusts, GlabConfig::entry, GlabConfig::token, bare_host, login`
 - `src/adapters/gitlab/mod.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, encode_path`
 - `src/adapters/gitlab/query.rs — level_query, page_query`
 - `src/adapters/gitlab/read.rs — read_items, read_level, read_item, read_items_with_comments`
@@ -127,9 +149,16 @@ the walk this adapter serves, not the adapter.
   (`envValueForHost` under `GetWithSource`), so glab fails with the token set too (gitlab-org/cli
   v1.141.0, commit 891223a4, raw, read 2026-12-23). gltree matches it for a config that is not there,
   for one that is there and cannot be read, and with `GITLAB_TOKEN` set. Reading past an unreadable
-  config drops the `ca_cert`, `api_host` and `api_protocol` it holds and sends the token to the
+  config drops the `ca_cert`, `api_host` and `api_protocol` it holds, and sent the token to the
   remote's host (run on the binary before #29's third follow-up, 2026-11-20). Where it differs is under
   *Known holes*.
+- Which hosts get the variable: `IsTrustedHost`, `trustedHostKey` and `envValueForHost` in
+  `internal/config/config.go`, the variables' order in `internal/config/schema.go` (same tag, raw, read
+  2026-12-23, not run). glab compares the port and also trusts the host of `GITLAB_REPO`; gltree does
+  neither (*Design model*). glab 1.97.0 has no such check, but its remote resolver
+  (`internal/cmdutils/remote_resolver.go`) refuses a remote on a host it does not know: with an empty
+  config and a token set, `glab issue list` sent nothing to a local server `origin` named (run
+  2026-12-23, #66).
 - The permission rule: `ParseConfigFile` and `isSharedConfigDir` in the same file, `HasSecurePerms` and
   `HasSafeSharedPerms` in `internal/config/perms.go`, which let every file through on Windows (same
   tag, same reading).
@@ -177,6 +206,10 @@ the walk this adapter serves, not the adapter.
 
 ## Known holes / open
 - A token glab keeps in the OS keyring (`use_keyring`) is not read; the error names `GITLAB_TOKEN`.
+- The hosts glab's config lists share the one `GITLAB_TOKEN`: a `serve` showing registered repos on
+  several of them sends it to each, as glab 1.141.0 does (accepted, #66).
+- glab's `ssh_host` and SSH aliases are not read, so an `origin` on a host name that serves SSH only is
+  taken as the API's host, and the messages advise `GITLAB_HOST` with that name (#66).
 - A candidate of the user's own that cannot be reached for a reason other than not existing: on Unix
   (`NotADirectory`, `PermissionDenied`) gltree fails naming it; on Windows a regular file in the path
   is `ERROR_PATH_NOT_FOUND`, read as `NotFound`, so gltree moves on. glab's search skips a candidate

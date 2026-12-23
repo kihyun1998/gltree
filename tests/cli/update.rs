@@ -148,7 +148,7 @@ fn binary_copy(dir: &Path, relative: &str) -> (std::path::PathBuf, Vec<u8>) {
 
 fn update_with(binary: &Path, port: u16, args: &[&str]) -> (Option<i32>, String, String) {
     let dir = binary.parent().unwrap();
-    let mut cmd = Command::new(binary);
+    let mut cmd = command_of(binary);
     cmd.arg("update")
         .args(args)
         .current_dir(dir)

@@ -45,7 +45,7 @@ implementation, which is why its output is what callers read; it does not decide
   every option's short `help`; `--help` adds the `long_about`, each option's `long_help` where the
   detail does not fit, and an `after_long_help` holding Examples, Output, Requirements and Exit
   status. The Requirements and Exit status paragraphs are `macro_rules!` literals in `src/cli/commands.rs`
-  (`requires_clone`, `reads_a_snapshot`, `reads_the_whole_tracker`, `writes_need_the_config`,
+  (`requires_clone`, `overrides_the_login`, `reads_a_snapshot`, `reads_the_whole_tracker`, `writes_need_the_config`,
   `reads_the_config`, `exit_status`, `exit_status_of_a_write`), since `concat!` takes literals
   only; `check`, `serve` and `update` state their own exit status, and a few command-specific lines sit beside
   the macros. `exit_status_of_a_write` goes on the commands that return `Error::Unfinished`
@@ -79,7 +79,7 @@ implementation, which is why its output is what callers read; it does not decide
 - `src/cli/sources.rs — unreadable_dir, current_dir, server, server_in, source`
 - `src/cli/serve.rs — serve_command`
 - `src/cli/commands.rs — tests::every_command_explains_itself_with_examples_that_parse, tests::every_help_line_but_an_example_fits_80_columns, tests::the_usage_line_names_gltree_on_every_platform`
-- `tests/cli/` — one file per command area, named for it (`config.rs` holds the repo config and the glab login, `write.rs` new, edit, move and sync), and `support.rs`, the stand-ins they share: running the binary in a temporary home, the fixture, the folders and clones (`Scratch`, from `src/adapters/scratch.rs`), the goldens and the one local listener
+- `tests/cli/` — one file per command area, named for it (`config.rs` holds the repo config and the glab login, `write.rs` new, edit, move and sync), and `support.rs`, the stand-ins they share: running the binary in a temporary home without glab's default-host variables (`command_of`), the fixture, the folders and clones (`Scratch`, from `src/adapters/scratch.rs`), the goldens and the one local listener
 - `README.md` (the user-facing shapes)
 
 ## Reference behaviour

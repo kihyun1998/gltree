@@ -2,14 +2,27 @@ use clap::{Parser, Subcommand};
 use gltree::serve;
 use std::path::PathBuf;
 
+macro_rules! overrides_the_login {
+    () => {
+        "  GLTREE_CA_CERT overrides the CA certificate, and GITLAB_TOKEN the token,
+  but only for a host glab's config lists or the default host: GITLAB_HOST,
+  else GITLAB_URI, else GL_HOST, else `host` in glab's config, else
+  gitlab.com. For any other host gltree stops without sending it; set
+  GITLAB_HOST to that host to allow it.
+"
+    };
+}
+
 macro_rules! requires_clone {
     () => {
-        "Requirements:
+        concat!(
+            "Requirements:
   Run gltree inside a clone of the GitLab project. It takes the project from
   `git remote get-url origin` and logs in with glab's saved login for that
-  host (run `glab auth login` once); GITLAB_TOKEN overrides the token and
-  GLTREE_CA_CERT the CA certificate.
-"
+  host (run `glab auth login` once).
+",
+            overrides_the_login!()
+        )
     };
 }
 
@@ -166,9 +179,12 @@ Output:
 Requirements:
   With no repo registered, run it inside a clone of the GitLab project. It
   takes the project from `git remote get-url origin` and logs in with glab's
-  saved login for that host (run `glab auth login` once); GITLAB_TOKEN
-  overrides the token and GLTREE_CA_CERT the CA certificate. With repos
-  registered, it does the same in each registered clone, wherever it runs.
+  saved login for that host (run `glab auth login` once).
+",
+            overrides_the_login!(),
+            "  With repos registered, it does the same in each registered clone, wherever
+  it runs; where GITLAB_TOKEN is withheld from a repo's host, only that repo's
+  tab fails.
 ",
             reads_a_snapshot!(),
             reads_the_whole_tracker!(),
