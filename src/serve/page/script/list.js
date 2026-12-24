@@ -341,7 +341,7 @@ function releasedHeadHtml(groups) {
   return '<button class="gh none" data-vg="' + RELEASED + '" aria-expanded="'
     + !page.folded.has(RELEASED) + '"><span class="tw" aria-hidden="true">▾</span><span class="v">'
     + 'Released · ' + groups.length + '</span><span class="c">'
-    + (open ? '<span class="dup">' + open + ' still open</span>' : roots + ' roots')
+    + (open ? '<span class="dup">' + open + ' still open</span>' : roots + (roots === 1 ? ' root' : ' roots'))
     + '</span></button>';
 }
 
