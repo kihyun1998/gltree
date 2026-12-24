@@ -111,7 +111,7 @@ pub fn sync_all(
     let mut out = Vec::new();
     let mut written: Vec<String> = Vec::new();
     for it in sorted {
-        let e = expected(it.iid, naming.get(&it.iid).into_iter().flatten().copied());
+        let e = expected_in(&naming, it.iid);
         let found = write(tracker, extra_keys, it, &e, dry_run).map_err(|err| {
             if written.is_empty() {
                 return err;
@@ -128,6 +128,11 @@ pub fn sync_all(
         out.extend(found);
     }
     Ok(out)
+}
+
+/// The derived lists for `n`, from the `naming_index` of every item.
+pub fn expected_in(naming: &HashMap<u64, Vec<&Item>>, n: u64) -> Expected {
+    expected(n, naming.get(&n).into_iter().flatten().copied())
 }
 
 /// For each item number, the items whose header names it under any key.

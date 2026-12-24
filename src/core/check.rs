@@ -130,9 +130,7 @@ pub fn check_with(
                     add("header", format!("`{key}` names the item itself"));
                 }
                 let h = split.header.clone().unwrap_or_default();
-                let e =
-                    derived::expected(it.iid, naming.get(&it.iid).into_iter().flatten().copied());
-                stale = derived::changes(it.iid, &h, &e);
+                stale = derived::changes(it.iid, &h, &derived::expected_in(&naming, it.iid));
                 split.body
             }
         };
@@ -305,10 +303,7 @@ mod tests {
             .map(|it| match header::parse(&it.desc, &[]) {
                 Ok(s) => {
                     let h = s.header.unwrap_or_default();
-                    let e = derived::expected(
-                        it.iid,
-                        naming.get(&it.iid).into_iter().flatten().copied(),
-                    );
+                    let e = derived::expected_in(&naming, it.iid);
                     header::with_header(&it.desc, &derived::rebuilt(&h, &e)).unwrap()
                 }
                 Err(_) => it.desc.clone(),

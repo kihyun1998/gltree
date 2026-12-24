@@ -21,7 +21,8 @@ holds, and written back by `gltree sync`.
 - **`sync N` reads one `level`**: N and the items linked to it. That is every item that can name N
   only because every reference has a link; a reference without its link is not seen until `check`'s
   `unlinked` is fixed. `sync` with no item reads the whole tracker once and indexes who names whom
-  (`naming_index`). Source: `sync_one`, `sync_all`.
+  (`naming_index`), and `expected_in` reads one item's lists from that index.
+  Source: `sync_one`, `sync_all`.
 - **Only items that change are written**, through `with_header`, so the truth, `[notes]`, `[extra]`
   and the body stay; a second run writes nothing. A header out of form is refused, since rewriting it
   would drop what it cannot read. Source: `derived::write`.
@@ -39,7 +40,7 @@ holds, and written back by `gltree sync`.
   (commit 643a6c2, 2026-10-22).
 
 ## Code
-- `src/core/derived.rs — Expected, expected, Change, rebuilt, changes, sync_one, sync_all, naming_index, write, render, to_json, JSON_VERSION`
+- `src/core/derived.rs — Expected, expected, expected_in, Change, rebuilt, changes, sync_one, sync_all, naming_index, write, render, to_json, JSON_VERSION`
 - `src/cli/commands.rs — Command::Sync`; `src/cli/dispatch.rs — run_in_clone`
 
 ## Reference behaviour

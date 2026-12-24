@@ -41,14 +41,22 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
   would let a second run plan a change: the first leaves the head and writes the mirror the second then
   counts (run, 2026-12-24). Nothing is lost by reading: the header's numbers stay and the old
   line's join them.
-- **Whether an item is left for a decision can hang on another's being left**, so `read_heads` reads
-  all heads again with the last round's undecided items as the ones whose mirror is not written, until
-  a round changes nothing. Items that wait on each other in a ring never settle; then the round that
-  counts more mirrors as unwritten stands, and their heads are left where they are.
-- **What a person decides** (`Why`, `OldHead::Undecided`, `Plan::undecided`): `Parent` or `From` naming
-  two different numbers, on one line or on two lines of the key (maintainer, #22, 2026-12-23), a
-  `Parent` with a reason, and a line of any key whose numbers include the item's own (maintainer, #68,
-  2026-12-23). The plan lists the item with those lines, `--apply` and `--out` leave its whole
+- **Whether an item is left for a decision can hang on another's being left**, since a head is read only
+  where each mirror its header waits for will be written (`read_heads`, `undecided_among`). Every
+  description is read once; then the items whose head asks for a decision are settled in turn: one
+  that waits for no other is listed, and one that waits for a listed item is left, its mirrors written.
+- **Items left for a decision whose `related` lists form a ring are all listed** (`on_a_ring`;
+  maintainer, #68, 2026-12-24), and what points at them from outside a ring is left where it is. No
+  answer keeps the mirror rule for every item of such a ring: each is listed only if the next is not.
+  Listing them leaves their descriptions as they are, so a second run reads the same ring and plans
+  nothing. Left unlisted, they would get their mirrors from the first run, and the second would list
+  them and move the head of an item that names one (run, 2026-12-24). Where one item of the ring also
+  waits for a listed item outside any ring, that item is left and there is no ring. On 20,000 made-up
+  trackers no second run planned a change (2026-12-24).
+- **What a person decides** (`Why`, `for_a_person`, `OldHead::Undecided`, `Plan::undecided`):
+  `Parent` or `From` naming two different numbers, on one line or on two lines of the key
+  (maintainer, #22, 2026-12-23), a `Parent` with a reason, and a line of any key whose numbers
+  include the item's own (maintainer, #68, 2026-12-23). The plan lists the item with those lines, `--apply` and `--out` leave its whole
   description as it was, derived lists included, and a later run moves it once a person has edited it,
   also where `sync` or `new --parent` put a header of derived lists over it meanwhile. What its header
   names still gets its mirrors and links. gltree picks no number.
@@ -67,9 +75,10 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
 - **The body** is everything after the last head line, leading blank lines dropped; the header adds one
   blank line back; the rest is byte for byte.
 - **The plan** (`plan`): heads turned into headers over a copy, every derived list filled from that copy
-  (`derived::expected` / `rebuilt`), then each reference the old tracker lacks a link for, each pair
-  once — only where the old item recorded links. Only items whose description changes or that need a
-  decision are listed, so a migrated tracker plans nothing.
+  (`derived::expected_in` / `rebuilt`), then each reference the old tracker lacks a link for, each pair
+  once — only where the old item recorded links, and never from an item to itself, also where its own
+  header names it (maintainer, #68, 2026-12-24); `check` reports that header. Only items whose
+  description changes or that need a decision are listed, so a migrated tracker plans nothing.
 - **Modes**: `--snapshot` plans from a file; `--out` saves the tracker as it would read afterwards
   (`applied`) for `check --snapshot`; `--apply` (repo config needed) writes every description, then
   every link, and a failure says how far it got — a rerun picks up, since written items plan nothing.
@@ -77,7 +86,7 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
   links between related issues that no head line names (commit 11bddfb, 2026-10-22).
 
 ## Code
-- `src/core/migrate.rs — Words, Words::of_old_head_keys, Change, Why, Undecided, Plan, in_parentheses, next_number, numbers, SEPARATORS, JOINERS, QUOTES, of_a_reason, stands_apart, after_mark, before_mark, without_separators, inside_parentheses, reason, note, Line, read_line, old_head, Lines, OldHead, read_head, read_heads, plan, applied, apply, counts, render, to_json, JSON_VERSION`
+- `src/core/migrate.rs — Words, Words::of_old_head_keys, Change, Why, Undecided, Plan, in_parentheses, next_number, numbers, SEPARATORS, JOINERS, QUOTES, of_a_reason, stands_apart, after_mark, before_mark, without_separators, inside_parentheses, reason, note, Line, read_line, old_head, Lines, OldHead, HeadLine, for_a_person, read_head, WaitsOn, on_a_ring, undecided_among, read_heads, plan, applied, apply, counts, render, to_json, JSON_VERSION`
 - `src/cli/commands.rs — Command::Migrate`; `src/cli/dispatch.rs — run_in_clone`
 
 ## Reference behaviour
@@ -98,8 +107,5 @@ filled and every missing link planned, as a dry run, a saved snapshot, or writte
 ## Known holes / open
 - An old head under a header that is a person's is neither moved nor listed; `check` reports it as
   `old-header`, and a person moves the line into the header.
-- Three or more items left for a decision whose `related` lists name each other in a ring are not
-  listed by the first run, which still writes their mirrors; the second lists them, and moves the old
-  head of an item outside the ring that names one of them (run, 2026-12-24).
 - A link between related items with no related line in either head is not explained; `check` reports it as `stray-link` and the consumer decides each one.
 - A head line in the middle of a body is not read, and `check` does not report it either.
