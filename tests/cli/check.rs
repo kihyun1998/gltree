@@ -56,3 +56,39 @@ fn a_version_axis_in_the_config_reports_an_open_root_without_its_label() {
         "no-version                 #2  open root with no `target::` label\n1 anomalies\n"
     );
 }
+
+#[test]
+fn an_item_naming_its_own_number_is_never_reported_as_unlinked_to_itself() {
+    let dir = outside_a_clone("check-self-reference");
+    let snap = dir.join("tracker.json");
+    std::fs::write(
+        &snap,
+        r#"[{"iid": 1, "title": "a", "state": "open", "desc": "+++\nparent = 1\n+++\n", "links": []},
+            {"iid": 2, "title": "b", "state": "open", "desc": "+++\nfrom = 2\n+++\n", "links": []},
+            {"iid": 3, "title": "c", "state": "open", "desc": "+++\nrelated = [3]\n+++\n", "links": []},
+            {"iid": 4, "title": "d", "state": "open", "desc": "+++\nblocked_by = [4]\n+++\n", "links": []},
+            {"iid": 5, "title": "e", "state": "open", "desc": "+++\nfrom = 6\nrelated = [5]\n+++\n", "links": []},
+            {"iid": 6, "title": "f", "state": "open", "desc": "+++\nfrom = 5\nrelated = [6]\n+++\n", "links": []},
+            {"iid": 7, "title": "g", "state": "open", "desc": "+++\nparnet = 1\nfrom = 7\n+++\n", "links": []}]"#,
+    )
+    .unwrap();
+    let out = gltree(&["check", "--snapshot", snap.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "\
+header                     #1  `parent` names the item itself
+cycle                      #1  following parents leads back here
+header                     #2  `from` names the item itself
+header                     #3  `related` names the item itself
+header                     #4  `blocked_by` names the item itself
+blocker-cycle              #4  following blocked_by leads back here
+header                     #5  `related` names the item itself
+unlinked                   #5  no relates_to link to #6, named by `from`
+header                     #6  `related` names the item itself
+unlinked                   #6  no relates_to link to #5, named by `from`
+header                     #7  unknown key `parnet`
+11 anomalies
+"
+    );
+}

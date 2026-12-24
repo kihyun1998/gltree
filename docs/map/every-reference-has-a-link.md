@@ -1,9 +1,9 @@
 # Every reference has a link, and every link has a reference
 
 ## The fact
-For every number under `parent`, `from`, `related` or `blocked_by` in an item's header there is a
-`relates_to` link between the two items; and every link between two items is explained by such a
-reference on at least one end.
+For every number but the item's own under `parent`, `from`, `related` or `blocked_by` in an item's
+header there is a `relates_to` link between the two items; and every link between two items is
+explained by such a reference on at least one end.
 
 ## Why it is cross-cutting
 GitLab indexes links, not headers: the only way from an item to the items that name it, without

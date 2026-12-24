@@ -30,10 +30,11 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
   under any header, one `migrate` reads no old head under included, so a person moves that line by
   hand. Test: `check_reports_exactly_the_old_head_lines_migrate_moves_or_lists` runs both commands over
   the same lines.
-- **Links**: `unlinked` for every reference without its `relates_to` link; `stray-link` for a link no
-  reference on either end explains, once per pair at the lower number. Both need the item's links to
-  have been recorded: `links: None` reports nothing
-  ([not recorded is not none](not-recorded-is-not-none.md)).
+- **Links**: `unlinked` for every reference without its `relates_to` link, except the item's own
+  number, whichever key names it: no link from an item to itself is ever expected, and `header`
+  already reports that item (maintainer, #68, 2026-12-24). `stray-link` for a link no reference on
+  either end explains, once per pair at the lower number. Both need the item's links to have been
+  recorded: `links: None` reports nothing ([not recorded is not none](not-recorded-is-not-none.md)).
 - **`derived`** is [keeping-the-derived-lists](keeping-the-derived-lists.md)' `changes`, one finding
   per list, naming the `gltree sync N` that fixes it. `related` is judged as the union of both ends,
   so only a missing mirror is reported.

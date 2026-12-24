@@ -157,19 +157,15 @@ pub fn check_with(
                 format!("`{key}` names #{n}, which does not exist"),
             );
         }
-        if let (Some(p), Some(links)) = (p, &it.links)
-            && !links.contains(&p)
-        {
-            add(
-                "unlinked",
-                format!("no relates_to link to #{p}, so tree <root> misses it"),
-            );
-        }
         if let Some(links) = &it.links {
-            for (key, n) in mine
-                .iter()
-                .filter(|(k, n)| *k != "parent" && !links.contains(n))
-            {
+            let unlinked = |n: u64| n != it.iid && !links.contains(&n);
+            if let Some(p) = p.filter(|p| unlinked(*p)) {
+                add(
+                    "unlinked",
+                    format!("no relates_to link to #{p}, so tree <root> misses it"),
+                );
+            }
+            for (key, n) in mine.iter().filter(|(k, n)| *k != "parent" && unlinked(*n)) {
                 add(
                     "unlinked",
                     format!("no relates_to link to #{n}, named by `{key}`"),
