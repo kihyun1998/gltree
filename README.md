@@ -153,8 +153,8 @@ unlinked                   #19  no relates_to link to #13, so tree <root> misses
 ```
 
 Kinds: `header` (a block out of form, with the reason), `old-header` (a body still opening with a
-first-line head such as `Blocked by: #4`), `task`, `missing-parent`, `missing-reference`,
-`unlinked`, `stray-link` (a link no reference on either end explains), `derived` (a list gltree
+first-line head such as `Blocked by: #4`, by the same rule `migrate` reads one), `task`,
+`missing-parent`, `missing-reference`, `unlinked`, `stray-link` (a link no reference on either end explains), `derived` (a list gltree
 keeps that the truth does not give; `gltree sync` rewrites it), `blocker-cycle`, `cycle`,
 `no-version` (an open root with no label under the version axis's prefix, where `.gltree.toml`
 sets one), `closed-parent-open-child`, `open-parent-all-closed`. Every number under `parent`, `from`,
@@ -298,13 +298,15 @@ ends at the first line that is none of these — a key line whose value does not
 number, such as `Blocked by: none`, stays in the body — and the body from there is kept byte for
 byte. Then every derived list is filled over the whole tracker,
 and every reference that lacks its link gets one. In an item that already opens with a header only
-the derived lists change, so a second run plans nothing; where that header holds `children` and
-`blocks` alone, an old head right under it is still read. Dry run unless `--apply`; prints each
+the derived lists change, so a second run plans nothing; where that header holds derived lists alone,
+an old head right under it is still read. `related` counts as a derived list where every item in it
+lists this one back, or will once the plan is written. Dry run unless `--apply`; prints each
 item's old head (`-`) and new block (`+`), the links, and counts by kind. `--apply` needs `.gltree.toml` and the server.
 
-`Parent` and `From` hold one number each. An item whose old head gives one of them two, such as
-`From: #8·#9`, is listed as needing a decision, with the lines in question (`?`), and `--apply` does
-not change its description; edit it to name one number and run `migrate` again. `--json` prints
+An item is listed as needing a decision, with the lines in question (`?`), where its old head gives
+`Parent` or `From` two numbers (`From: #8·#9`), gives `Parent` a reason (`Parent: #4 (a reason)`),
+or names the item itself. `--apply` does not change its description; edit the old head and run
+`migrate` again. `--json` prints
 `{"version": 2, "applied", "counts", "changes": [{item, kinds, old_head, after}], "links": [[N, M]], "undecided": [{item, lines}]}`.
 
 ## Sync

@@ -3,6 +3,7 @@
 use crate::core::derived;
 use crate::core::header;
 use crate::core::item::{Item, State};
+use crate::core::migrate::{self, Words};
 use crate::core::scheme::RelationScheme;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -108,6 +109,7 @@ pub fn check_with(
         .collect();
     let names = |a: u64, b: u64| refs.get(&a).is_some_and(|r| r.iter().any(|(_, n)| *n == b));
     let naming = derived::naming_index(items);
+    let words = Words::of_old_head_keys(old_head_keys);
     let mut out = Vec::new();
     for it in sorted {
         let mut stale = Vec::new();
@@ -134,7 +136,7 @@ pub fn check_with(
                 split.body
             }
         };
-        if let Some(line) = header::old_head(body, old_head_keys) {
+        if let Some(line) = migrate::old_head(body, &words, extra_keys) {
             add(
                 "old-header",
                 format!("the body still opens with `{line}`; move it into the header"),

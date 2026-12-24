@@ -30,16 +30,12 @@ it writes it back without touching the body after it.
 - **A note goes with its key**: a write that empties a key drops its note
   (`Header::drop_orphan_notes`), because a note for an absent key is out of form. Found by the edit
   tests (commit 971f508, 2026-10-22: "the edit tests found an emptied `related` leaving its note behind").
-- **The first-line format** is recognised here only to report it: `old_head` is the body's first
-  non-blank line when it is one of `OLD_HEAD_KEYS` or the repo's `old_head_keys`, `: #`, digits, and
-  then nothing, or a list (its next number after `,`, `/` or `·`), a reason in brackets or punctuation. The keys are a list, not a shape: a
-  first cut that judged by shape also flagged a prose line (`Covers gaps: #2 (…) + #3 (…)`)
-  (commit 49a434f, 2026-10-22). Moving such lines is [migrating-a-tracker](migrating-a-tracker.md)'s,
-  with its own reader.
+- **The first-line format is not read here**: `migrate` reads it, and `check` reports what `migrate`
+  reads ([migrating-a-tracker](migrating-a-tracker.md)).
 - Input bound: a description is whatever the server returns; nothing here bounds its size.
 
 ## Code
-- `src/core/header.rs — FENCE, REFS, NOTED, Header, Header::drop_orphan_notes, Header::has, Header::naming, Split, fenced, parse, refs_of, OLD_HEAD_KEYS, old_head, loose, extra_json, parent_of, render, with_header`
+- `src/core/header.rs — FENCE, REFS, NOTED, Header, Header::drop_orphan_notes, Header::has, Header::naming, Split, fenced, parse, refs_of, loose, extra_json, parent_of, render, with_header`
 - `src/core/scheme.rs — FrontMatter::parent_of, ParentLine::parse` (`ParentLine` has no caller outside its test; ADR-0004 says only `migrate` reads the old format, and `migrate` has its own reader)
 
 ## Reference behaviour

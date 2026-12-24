@@ -23,12 +23,13 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 - **References are read loosely** (`refs_of`, and `parent_of` through the scheme): a value in form
   counts even beside a key `check` refuses, so one stray key does not also detach a subtree or turn
   every link stray. A first line `Parent: #N` is no parent (test `an_old_first_line_makes_no_parent`).
-- **`old-header`** reports a body still opening with a first-line head
-  ([holding-references-in-the-header](holding-references-in-the-header.md), `old_head`). It is a
-  detector, not the mover: `migrate` leaves `Parent: #4 (a reason)` in the body (its `read_line`
-  refuses a Parent line with text after its one number), and `check` reports that same line, so a
-  person moves it by hand. The two readers take their words from different places — the repo config's `old_head_keys` here, `migrate`'s one-off flags there — and are not one rule
-  (reading of `old_head` and `migrate::read_line`, 2026-11-19).
+- **`old-header`** reports a body still opening with a head line, by the one rule `migrate` reads one
+  with ([migrating-a-tracker](migrating-a-tracker.md), `migrate::old_head`; maintainer, #68,
+  2026-12-23): exactly the lines `migrate` moves or lists as needing a decision, a declared extra key's
+  included. The words are the format's own and the repo config's `old_head_keys`. The body is judged
+  under any header, one `migrate` reads no old head under included, so a person moves that line by
+  hand. Test: `check_reports_exactly_the_old_head_lines_migrate_moves_or_lists` runs both commands over
+  the same lines.
 - **Links**: `unlinked` for every reference without its `relates_to` link; `stray-link` for a link no
   reference on either end explains, once per pair at the lower number. Both need the item's links to
   have been recorded: `links: None` reports nothing
@@ -73,11 +74,10 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 
 ## Blast radius
 - [the-command-line-contract](the-command-line-contract.md) — kind names, the text line and exit 1 are read by callers; `--json` is versioned.
-- [migrating-a-tracker](migrating-a-tracker.md) — a migration is judged by `check --snapshot` on its `--out` file; `old-header` is what it leaves for a person.
+- [migrating-a-tracker](migrating-a-tracker.md) — `old-header` is its line rule; a migration is judged by `check --snapshot` on its `--out` file; `old-header` is what it leaves for a person.
 - [judging-an-items-state](judging-an-items-state.md) — the policy gets `check`'s `Family`; a change to how roots, children or descendants are built changes every state finding.
 
 ## Known holes / open
 - A full read takes about 45 s for a few thousand items: pages are fetched one after another, each waiting for the previous cursor (commit 6be32e0, 2026-10-22).
 - A tracker written to while it is read gives a torn picture: a child created a moment before its link reads as `unlinked` on one pass and clean on the next (commit 6be32e0, 2026-10-22).
-- `old-header` misses a line whose first number is followed by a word, such as the `From: #1 and #2` that [`migrate`](migrating-a-tracker.md) leaves for a decision (run, 2026-12-23).
 - `old-header` knows only listed keys: an old word reports only once it is in `old_head_keys`; a head below a heading is not judged.

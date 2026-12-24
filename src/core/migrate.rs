@@ -1,6 +1,6 @@
 //! Turning a tracker written in the first-line format into headers (ADR-0004): the old head's
 //! key lines become the header, the lists derived on the other ends are filled, and every
-//! reference gets its link. The only reader of the old format left.
+//! reference gets its link. The only reader of the old format left: `check` reports what it reads.
 
 use crate::core::derived;
 use crate::core::header::{self, Header};
@@ -29,6 +29,16 @@ impl Default for Words {
     }
 }
 
+impl Words {
+    /// The words of the repo config's `old_head_keys`, which does not say whether one stands for
+    /// `from` or `related`: they tell a head line, not where it moves.
+    pub fn of_old_head_keys(keys: &[String]) -> Self {
+        let mut words = Words::default();
+        words.related.extend_from_slice(keys);
+        words
+    }
+}
+
 /// One item the migration changes: the old head's lines, the description before and after,
 /// and what moved.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,11 +50,33 @@ pub struct Change {
     pub kinds: Vec<&'static str>,
 }
 
-/// One item the migration leaves as it is for a person: the old head's lines that together name
-/// more than one number for a key that holds one.
+/// Why an old head is a person's to decide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Why {
+    /// Its `Parent` or `From` lines name more than one number.
+    MoreThanOneNumber,
+    /// A `Parent` line gives a reason.
+    ParentWithAReason,
+    /// A line names the item itself.
+    NamesItself,
+}
+
+impl Why {
+    fn text(self) -> &'static str {
+        match self {
+            Why::MoreThanOneNumber => "Parent and From take one number each",
+            Why::ParentWithAReason => "Parent takes no reason",
+            Why::NamesItself => "an item cannot name itself",
+        }
+    }
+}
+
+/// One item the migration leaves as it is for a person: why, and the old head's lines in
+/// question.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Undecided {
     pub iid: u64,
+    pub whys: BTreeSet<Why>,
     pub lines: Vec<String>,
 }
 
@@ -94,23 +126,16 @@ fn numbers(value: &str) -> Option<Vec<(u64, &str)>> {
     Some(found)
 }
 
-fn numbers_alone(found: &[(u64, &str)]) -> bool {
-    found.split_last().is_some_and(|((_, last), between)| {
-        last.is_empty()
-            && between
-                .iter()
-                .all(|(_, text)| matches!(text.trim(), "" | "," | "/" | "·"))
-    })
-}
-
 const SEPARATORS: [char; 6] = [',', '·', ';', ':', '—', '–'];
 const JOINERS: [char; 3] = ['-', '/', '.'];
 const QUOTES: &str = "\"'“”‘’«»「」『』";
 
+fn of_a_reason(c: char) -> bool {
+    c.is_alphanumeric() || c == '+' || QUOTES.contains(c)
+}
+
 fn stands_apart(word: &str, parenthesis: char) -> bool {
-    let of_a_reason =
-        |c: char| c.is_alphanumeric() || c == '+' || c == parenthesis || QUOTES.contains(c);
-    !word.is_empty() && !word.contains(of_a_reason)
+    !word.is_empty() && !word.contains(|c| c == parenthesis || of_a_reason(c))
 }
 
 fn after_mark(text: &str) -> Option<&str> {
@@ -196,10 +221,20 @@ fn read_line(line: &str, words: &Words, extra_keys: &[String]) -> Option<Line> {
     };
     let found = numbers(value)?;
     let ns: BTreeSet<u64> = found.iter().map(|&(n, _)| n).collect();
-    if name == "parent" && ns.len() == 1 && !numbers_alone(&found) {
+    let reads_on = found[0].1.trim_start().starts_with(of_a_reason);
+    if name == "parent" && ns.len() == 1 && reads_on {
         return None;
     }
     Some(Line::Ref(name, ns, note(&found)))
+}
+
+/// The first line of `body` where the migration would move it or leave it for a person to decide.
+pub fn old_head<'a>(body: &'a str, words: &Words, extra_keys: &[String]) -> Option<&'a str> {
+    let line = body
+        .split('\n')
+        .map(|l| l.trim_end_matches('\r'))
+        .find(|l| !l.trim().is_empty())?;
+    read_line(line, words, extra_keys).map(|_| line)
 }
 
 type Lines = Vec<(&'static str, String)>;
@@ -209,26 +244,36 @@ type Lines = Vec<(&'static str, String)>;
 pub enum OldHead<'a> {
     /// The header, the head's lines, and the body after them.
     Moves(Header, Lines, &'a str),
-    /// The lines that together name more than one number for a key that holds one.
-    Undecided(Vec<String>),
+    /// Why a person decides, and the lines in question.
+    Undecided(BTreeSet<Why>, Vec<String>),
 }
 
-/// The old head `desc` opens with, or holds right under a header of `children` and `blocks`
-/// alone, which stay in the header it gives; `None` where there is none, or where the header
-/// holds anything else or is out of form.
-pub fn read_head<'a>(desc: &'a str, words: &Words, extra_keys: &[String]) -> Option<OldHead<'a>> {
+/// The old head item `iid`'s `desc` opens with, or holds right under a header of derived lists
+/// alone, which stay in the header it gives; `None` where there is none, or where the header holds
+/// anything else or is out of form. `related` is a derived list where every number in it is
+/// `mirrored`: that item's own `related` names this one, or will once the migration is written.
+pub fn read_head<'a>(
+    iid: u64,
+    desc: &'a str,
+    mirrored: impl Fn(u64) -> bool,
+    words: &Words,
+    extra_keys: &[String],
+) -> Option<OldHead<'a>> {
     let header::Split { header, body: desc } = header::parse(desc, extra_keys).ok()?;
     let mut h = header.unwrap_or_default();
     let derived_alone = Header {
         children: h.children.clone(),
         blocks: h.blocks.clone(),
+        related: h.related.clone(),
         ..Header::default()
     };
-    if h != derived_alone {
+    if h != derived_alone || !h.related.iter().all(|&n| mirrored(n)) {
         return None;
     }
     let (mut end, mut at) = (None, 0);
     let mut lines = Lines::new();
+    let mut whys = BTreeSet::new();
+    let mut in_question = BTreeSet::new();
     let mut named: BTreeMap<&str, BTreeSet<u64>> = BTreeMap::new();
     for raw in desc.split_inclusive('\n') {
         let line = raw.trim_end_matches(['\r', '\n']);
@@ -241,6 +286,15 @@ pub fn read_head<'a>(desc: &'a str, words: &Words, extra_keys: &[String]) -> Opt
         };
         let key = match read {
             Line::Ref(key, ns, note) => {
+                for (why, holds) in [
+                    (Why::ParentWithAReason, key == "parent" && note.is_some()),
+                    (Why::NamesItself, ns.contains(&iid)),
+                ] {
+                    if holds {
+                        whys.insert(why);
+                        in_question.insert(lines.len());
+                    }
+                }
                 named.entry(key).or_default().extend(ns);
                 if let Some(n) = note {
                     let slot = h.notes.entry(key.to_string()).or_default();
@@ -260,18 +314,23 @@ pub fn read_head<'a>(desc: &'a str, words: &Words, extra_keys: &[String]) -> Opt
         end = Some(at);
     }
     let end = end?;
-    let crowded: Vec<&str> = ["parent", "from"]
-        .into_iter()
-        .filter(|key| named.get(key).is_some_and(|ns| ns.len() > 1))
-        .collect();
-    if !crowded.is_empty() {
-        lines.retain(|(key, _)| crowded.contains(key));
-        let lines = lines.into_iter().map(|(_, l)| l).collect();
-        return Some(OldHead::Undecided(lines));
+    for (at, (key, _)) in lines.iter().enumerate() {
+        if matches!(*key, "parent" | "from") && named[key].len() > 1 {
+            whys.insert(Why::MoreThanOneNumber);
+            in_question.insert(at);
+        }
+    }
+    if !whys.is_empty() {
+        let lines = in_question.into_iter().map(|at| lines[at].1.clone());
+        return Some(OldHead::Undecided(whys, lines.collect()));
     }
     let mut take = |key| named.remove(key).into_iter().flatten();
     (h.parent, h.from) = (take("parent").next(), take("from").next());
-    h.related = take("related").collect();
+    h.related = take("related")
+        .chain(h.related)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
     h.blocked_by = take("blocked_by").collect();
     if h.from.is_some() && h.from == h.parent {
         if let Some(n) = h.notes.remove("from") {
@@ -283,6 +342,44 @@ pub fn read_head<'a>(desc: &'a str, words: &Words, extra_keys: &[String]) -> Opt
     Some(OldHead::Moves(h, lines, body))
 }
 
+fn read_heads<'a>(
+    items: &'a [Item],
+    words: &Words,
+    extra_keys: &[String],
+) -> Vec<Option<OldHead<'a>>> {
+    let naming = derived::naming_index(items);
+    let in_form: BTreeSet<u64> = items
+        .iter()
+        .filter(|it| header::parse(&it.desc, extra_keys).is_ok())
+        .map(|it| it.iid)
+        .collect();
+    let (mut before, mut unwritten) = (BTreeSet::new(), BTreeSet::new());
+    loop {
+        let heads: Vec<Option<OldHead>> = items
+            .iter()
+            .map(|it| {
+                let named_by = naming.get(&it.iid).into_iter().flatten().copied();
+                let related_in = derived::expected(it.iid, named_by).related_in;
+                let mirrored = |n: u64| {
+                    let written = n != it.iid && in_form.contains(&n) && !unwritten.contains(&n);
+                    written || related_in.contains(&n)
+                };
+                read_head(it.iid, &it.desc, mirrored, words, extra_keys)
+            })
+            .collect();
+        let undecided: BTreeSet<u64> = items
+            .iter()
+            .zip(&heads)
+            .filter(|(_, head)| matches!(head, Some(OldHead::Undecided(..))))
+            .map(|(it, _)| it.iid)
+            .collect();
+        if undecided == unwritten || (undecided == before && undecided.is_subset(&unwritten)) {
+            return heads;
+        }
+        before = std::mem::replace(&mut unwritten, undecided);
+    }
+}
+
 /// The migration of `items`: each old head turned into a header, then every derived list filled
 /// over the whole set, then the links the references lack. An item whose head needs a decision
 /// keeps its description. In an item already in form only the derived lists change, so planning a
@@ -291,28 +388,37 @@ pub fn plan(items: &[Item], words: &Words, extra_keys: &[String]) -> Result<Plan
     let mut heads: HashMap<u64, Lines> = HashMap::new();
     let mut plan = Plan::default();
     let mut migrated: Vec<Item> = Vec::new();
-    for mut it in items.iter().cloned() {
-        match read_head(&it.desc, words, extra_keys) {
+    for (it, head) in items.iter().zip(read_heads(items, words, extra_keys)) {
+        let mut it = it.clone();
+        match head {
             Some(OldHead::Moves(h, lines, body)) => {
                 let text = header::with_header(body, &h)
                     .map_err(|e| Error::malformed(format!("#{}'s description", it.iid), e))?;
                 heads.insert(it.iid, lines);
                 it.desc = text;
             }
-            Some(OldHead::Undecided(lines)) => {
-                plan.undecided.push(Undecided { iid: it.iid, lines });
-                continue;
+            Some(OldHead::Undecided(whys, lines)) => {
+                plan.undecided.push(Undecided {
+                    iid: it.iid,
+                    whys,
+                    lines,
+                });
             }
             None => {}
         }
         migrated.push(it);
     }
+    let undecided: BTreeSet<u64> = plan.undecided.iter().map(|u| u.iid).collect();
     let naming = derived::naming_index(&migrated);
     let finals: Vec<(u64, String)> = migrated
         .iter()
         .map(|it| {
+            let kept = || (it.iid, it.desc.clone());
+            if undecided.contains(&it.iid) {
+                return kept();
+            }
             let Ok(split) = header::parse(&it.desc, extra_keys) else {
-                return (it.iid, it.desc.clone());
+                return kept();
             };
             let h = split.header.unwrap_or_default();
             let e = derived::expected(it.iid, naming.get(&it.iid).into_iter().flatten().copied());
@@ -452,9 +558,11 @@ pub fn render(plan: &Plan, applied: bool) -> Vec<String> {
         lines.push(format!("link #{a} #{b}"));
     }
     for u in &plan.undecided {
+        let whys: Vec<&str> = u.whys.iter().map(|why| why.text()).collect();
         lines.push(format!(
-            "#{} needs a decision: Parent and From take one number each; edit the old head, then run migrate again",
-            u.iid
+            "#{} needs a decision: {}; edit the old head, then run migrate again",
+            u.iid,
+            whys.join(", ")
         ));
         lines.extend(u.lines.iter().map(|l| format!("  ? {l}")));
     }
@@ -498,12 +606,30 @@ mod tests {
         }
     }
 
+    #[test]
+    fn an_old_head_is_the_first_line_that_is_not_blank_with_a_word_or_a_key_the_caller_knows() {
+        let own = Words::of_old_head_keys(&["Origin".into()]);
+        let marker = ["marker".to_string()];
+        for line in ["Parent: #12", "Origin: #649 (a find)", "Marker: K-1"] {
+            assert_eq!(
+                old_head(&format!("\r\n \n{line}\r\nbody"), &own, &marker),
+                Some(line)
+            );
+        }
+        for body in ["## Problem\nParent: #1", "x\n\nParent: #1", "\n", ""] {
+            assert_eq!(old_head(body, &own, &marker), None, "{body}");
+        }
+        for body in ["Origin: #649", "Marker: K-1"] {
+            assert_eq!(old_head(body, &Words::default(), &[]), None, "{body}");
+        }
+    }
+
     fn head(desc: &str) -> Option<(Header, Vec<String>, &str)> {
-        match read_head(desc, &words(), &["marker".into()])? {
+        match read_head(99, desc, |_| false, &words(), &["marker".into()])? {
             OldHead::Moves(h, lines, body) => {
                 Some((h, lines.into_iter().map(|(_, l)| l).collect(), body))
             }
-            OldHead::Undecided(lines) => panic!("needs a decision: {lines:?}"),
+            OldHead::Undecided(_, lines) => panic!("needs a decision: {lines:?}"),
         }
     }
 
@@ -726,7 +852,6 @@ mod tests {
         assert_eq!(read("Related: #4 a), #5 (b)"), (None, vec![4, 5]));
         let (h, ..) = head("Blocked by: #4 (split from #7)\n\nx").unwrap();
         assert_eq!(h.notes["blocked_by"], "split from #7");
-        assert!(head("Parent: #1 (split from #2)\n\nx").is_none());
     }
 
     #[test]
@@ -739,9 +864,6 @@ mod tests {
         assert!(head("Body first\nParent: #1").is_none());
         assert!(head("+++\nparent = 1\n+++\n").is_none());
         assert!(head("Parent: #1 is quoted").is_none());
-        assert!(head("Parent: #1 (once #1)").is_none());
-        assert!(head("Parent: #1.").is_none());
-        assert!(head("Parent: #1 (a), #1").is_none());
         assert!(head("Blocked by: none — #4 landed").is_none());
     }
 
@@ -856,6 +978,7 @@ mod tests {
             p.undecided,
             [Undecided {
                 iid: 3,
+                whys: BTreeSet::from([Why::MoreThanOneNumber]),
                 lines: vec!["From: #1·#2 code review".into()]
             }]
         );
@@ -871,6 +994,125 @@ mod tests {
         );
         let again = plan(&t.all_items().unwrap(), &words(), &[]).unwrap();
         assert_eq!(again, Plan::default());
+    }
+
+    fn planned(items: &[Item]) -> (Vec<(u64, String)>, Plan) {
+        let p = plan(items, &words(), &[]).unwrap();
+        let after = p.changes.iter().map(|c| (c.iid, c.after.clone())).collect();
+        (after, plan(&applied(items, &p), &words(), &[]).unwrap())
+    }
+
+    #[test]
+    fn an_old_head_under_a_related_list_is_read_where_each_number_names_or_will_name_the_item() {
+        let under = |related: &str| {
+            [
+                item(1, "", &[]),
+                item(
+                    3,
+                    &format!("+++\nrelated = {related}\n+++\n\nFrom: #1\nRelated: #7\n\nthree"),
+                    &[],
+                ),
+                item(5, "+++\nrelated = [3]\n+++\n", &[]),
+                item(6, "+++\nblocked_by = [1]\n+++\n", &[]),
+                item(7, "Related: #3\n\nseven", &[]),
+                item(8, "+++\nparnet = 3\n+++\n", &[]),
+                item(9, "Related: #3\nFrom: #1·#5\n\nnine", &[]),
+                item(10, "+++\nrelated = [3]\n+++\n\nFrom: #1·#5\n\nten", &[]),
+            ]
+        };
+        for (related, after) in [
+            ("[5]", "[5, 7, 10]"),
+            ("[6]", "[5, 6, 7, 10]"),
+            ("[7]", "[5, 7, 10]"),
+            ("[5, 6, 7]", "[5, 6, 7, 10]"),
+            ("[10]", "[5, 7, 10]"),
+        ] {
+            let (changes, again) = planned(&under(related));
+            let three = changes.iter().find(|(iid, _)| *iid == 3).unwrap();
+            assert_eq!(
+                three.1,
+                format!("+++\nfrom = 1\nrelated = {after}\n+++\n\nthree"),
+                "{related}"
+            );
+            assert!(again.changes.is_empty(), "{related}: {:?}", again.changes);
+        }
+        for related in [
+            "[3]",
+            "[5, 99]",
+            "[8]",
+            "[9]",
+            "[5]\n\n[notes]\nrelated = \"a\"",
+            "[5]\nblocked_by = [6]",
+        ] {
+            let (changes, again) = planned(&under(related));
+            let three = changes.iter().find(|(iid, _)| *iid == 3).unwrap();
+            assert!(
+                three.1.ends_with("\n+++\n\nFrom: #1\nRelated: #7\n\nthree"),
+                "{related}: {three:?}"
+            );
+            assert!(again.changes.is_empty(), "{related}: {:?}", again.changes);
+        }
+    }
+
+    #[test]
+    fn an_item_left_for_a_decision_keeps_its_description_and_its_header_still_gets_mirrors_and_links()
+     {
+        let items = [
+            item(1, "", &[]),
+            item(2, "", &[]),
+            item(3, "+++\nrelated = [4]\n+++\n\nFrom: #1·#2\n\nthree", &[]),
+            item(4, "", &[]),
+        ];
+        let p = plan(&items, &words(), &[]).unwrap();
+        assert_eq!(p.undecided.iter().map(|u| u.iid).collect::<Vec<_>>(), [3]);
+        let after: Vec<(u64, &str)> = p
+            .changes
+            .iter()
+            .map(|c| (c.iid, c.after.as_str()))
+            .collect();
+        assert_eq!(after, [(4, "+++\nrelated = [3]\n+++\n")]);
+        assert_eq!(p.links, [(3, 4)]);
+    }
+
+    #[test]
+    fn a_related_item_left_alone_under_its_own_header_still_gets_the_mirror() {
+        let (changes, again) = planned(&[
+            item(1, "", &[]),
+            item(2, "", &[]),
+            item(3, "+++\nrelated = [4]\n+++\n\nFrom: #1\n\nthree", &[]),
+            item(4, "+++\nrelated = [5]\n+++\n\nFrom: #1·#2\n\nfour", &[]),
+            item(5, "From: #1·#2\n\nfive", &[]),
+        ]);
+        assert_eq!(
+            changes,
+            [
+                (3, "+++\nfrom = 1\nrelated = [4]\n+++\n\nthree".to_string()),
+                (
+                    4,
+                    "+++\nrelated = [3, 5]\n+++\n\nFrom: #1·#2\n\nfour".to_string()
+                ),
+            ]
+        );
+        assert!(again.changes.is_empty(), "{:?}", again.changes);
+    }
+
+    #[test]
+    fn items_whose_decisions_wait_on_each_other_are_left_alone_and_the_plan_ends() {
+        let left = |iid: u64, related: u64| {
+            let desc = format!("+++\nrelated = [{related}]\n+++\n\nFrom: #1·#2\n\nx");
+            item(iid, &desc, &[])
+        };
+        let waiting = [left(3, 4), left(4, 5), left(5, 3)];
+        let mut items = vec![item(1, "", &[]), item(2, "", &[])];
+        items.extend(waiting);
+        items.push(item(6, "From: #1·#2\n\nsix", &[]));
+        let p = plan(&items, &words(), &[]).unwrap();
+        assert_eq!(p.undecided.iter().map(|u| u.iid).collect::<Vec<_>>(), [6]);
+        assert!(
+            p.changes.iter().all(|c| c.old_head.is_empty()),
+            "{:?}",
+            p.changes
+        );
     }
 
     #[test]

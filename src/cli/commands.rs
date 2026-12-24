@@ -430,9 +430,10 @@ an item may be closed or open against its descendants.
 Most findings are fixed with a command: `derived` names the `gltree sync N`
 that rewrites the list; a wrong parent is changed with `gltree move`, a
 wrong related or blocked_by with `gltree edit`. An old first-line head is
-moved by `gltree migrate` in an item with no header yet (pass the repo's own
-words with --from-word or --related-word); in an item that has a header,
-move the line into the header by hand. A header finding names what is wrong
+moved by `gltree migrate` (pass the repo's own words with --from-word or
+--related-word), or listed there as needing a decision; under a header that
+holds more than the lists gltree keeps, move the line into the header by
+hand. A header finding names what is wrong
 in the block.",
         after_long_help = concat!(
             "Examples:
@@ -768,17 +769,19 @@ for each extra key the repo config declares. migrate turns that head into a
 header and keeps the rest of the body byte for byte, brings every list
 gltree keeps in step across the whole tracker, and adds every link a
 reference lacks. In an item that already opens with a header, only the lists
-gltree keeps are brought in step, unless that header holds children and
-blocks alone: an old head right under it is still read. A second run plans
-nothing.
+gltree keeps are brought in step, unless that header holds nothing but such
+lists: an old head right under it is still read. `related` counts as one
+where every item in it lists this one back, or will once the plan is
+written. A second run plans nothing.
 
 What a line says besides its numbers becomes the note of its key: the reason
 alone (`From: #8 (found there)` gives `found there`), or each reason after
 its number where several have one (`#4: a; #5: b`).
 
-An item whose old head gives `Parent` or `From` two numbers is listed as
-needing a decision, and its description is left as it is: edit it to name
-one, then run migrate again.
+An item is listed as needing a decision, and its description is left as it
+is, where its old head gives `Parent` or `From` two numbers, gives `Parent`
+a reason, or names the item itself: edit the old head, then run migrate
+again.
 
 It is a dry run unless --apply: it prints each item's old head (-) and new
 header (+), the links it would add, and counts by kind. To see what `check`

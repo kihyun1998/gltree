@@ -71,7 +71,7 @@ its own first-line words, and the badges `serve` shows.
 - [the-command-line-contract](the-command-line-contract.md) — a key added here is a config a consumer may commit, which older binaries refuse; the version floor moves with it.
 - [judging-an-items-state](judging-an-items-state.md) — the policy is built here.
 - [holding-references-in-the-header](holding-references-in-the-header.md) — `extra_keys` decides which `[extra]` keys `parse` accepts.
-- [checking-the-tracker](checking-the-tracker.md) — `old_head_keys` widens `old-header`.
+- [checking-the-tracker](checking-the-tracker.md) — `old_head_keys` widens `old-header`, and so does `extra_keys`: a body opening with a declared key's line is reported.
 - [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there, and the version axis groups its roots; a key renamed here is a page that shows nothing.
 - [checking-the-tracker](checking-the-tracker.md) — the version axis's prefix is what `no-version` looks for on every open root.
 
