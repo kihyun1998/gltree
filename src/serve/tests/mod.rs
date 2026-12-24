@@ -220,9 +220,7 @@ pub(super) fn app(held: Arc<Mutex<Vec<Item>>>) -> App {
         name: "Registration".into(),
         extra: None,
         missing: Some("undecided".into()),
-        version: false,
-        released: vec![],
-        dropped: vec![],
+        ..Badge::default()
     }];
     let reads = Arc::clone(&held);
     let open: Open = Box::new(move || {

@@ -7,7 +7,10 @@ fn families_carry_every_family_the_read_time_and_the_badges() {
     let r = a.handle(&get("GET", "/api/families"));
     assert_eq!((r.status.code(), r.content_type), (200, "application/json"));
     let v = body(&r);
-    assert_eq!((&v["version"], &v["state"]), (&json!(8), &json!("ready")));
+    assert_eq!(
+        (&v["version"], &v["state"]),
+        (&json!(JSON_VERSION), &json!("ready"))
+    );
     assert_eq!(v["tree"]["version"], 5);
     assert_eq!(numbers(&v), [1, 3]);
     assert_eq!(
@@ -80,7 +83,7 @@ fn an_item_is_read_fresh_with_its_html_and_comments_and_an_unknown_number_is_404
     assert_eq!(
         body(&r),
         json!({
-            "version": 8, "number": 2, "title": "child", "state": "closed",
+            "version": JSON_VERSION, "number": 2, "title": "child", "state": "closed",
             "labels": ["bug"], "url": "https://gitlab.example.com/team/app/-/issues/2",
             "body": "+++\nparent = 1\n+++\n", "body_html": "<p>child body</p>",
             "comments": [
@@ -351,7 +354,7 @@ fn the_first_read_runs_behind_the_server_and_families_answer_reading_until_it_en
             &v["error"]
         ),
         (
-            &json!(8),
+            &json!(JSON_VERSION),
             &json!("reading"),
             &Value::Null,
             &Value::Null,
@@ -396,7 +399,7 @@ fn a_failed_first_read_answers_failed_with_the_reason_and_a_refresh_reads_again(
     let v = s.families();
     assert_eq!(
         (&v["version"], &v["state"], &v["tree"]),
-        (&json!(8), &json!("failed"), &Value::Null)
+        (&json!(JSON_VERSION), &json!("failed"), &Value::Null)
     );
     assert!(
         v["error"].as_str().unwrap().contains("the network is down"),
@@ -480,7 +483,7 @@ fn a_refresh_that_fails_keeps_the_last_read_and_families_say_it_failed() {
     s.fail(true);
     let r = s.app.handle(&get("POST", "/api/refresh"));
     assert_eq!(r.status, Status::BadGateway);
-    assert_eq!(body(&r)["version"], 8);
+    assert_eq!(body(&r)["version"], JSON_VERSION);
     assert!(
         body(&r)["error"]
             .as_str()

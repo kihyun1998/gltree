@@ -247,7 +247,7 @@ reasons below.
     `pickRoots` called before `paintPage` reads the selection and focus, a refresh that drops the
     selected family keeps the old scroll and puts focus on another family's row; before `redrawList` reads
     the selection, "Finished" leaves the old family's detail drawn (headless Edge, 2026-12-22).
-  - **A repo switch drops what `droppedOnSwitch` lists and nothing else**, and a new field that belongs to
+  - **A repo switch drops what `resetOnSwitch` lists and nothing else**, and a new field that belongs to
     one repo goes there. What belongs to the page or the list stays (`listing`, `repos`, `settings`, `watchTimer`, `axes`, `showDone`, `flashTimer` among them), and `generation`,
     `treeRequest` and `itemRequest` only count up: back at 0, `itemRequest` lets a late `/api/item` answer
     of the repo before be drawn, and without `flashTimer` the flash of the repo before ends the busy state of

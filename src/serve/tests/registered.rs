@@ -37,7 +37,7 @@ fn registered_repos_are_listed_in_order_and_a_refresh_reads_the_named_one_only()
     let v = body(&a.handle(&get("GET", "/api/repos")));
     assert_eq!(
         v,
-        json!({"version": 8, "showing": "registered", "clone": null, "read_at": null, "error": null, "repos": [
+        json!({"version": JSON_VERSION, "showing": "registered", "clone": null, "read_at": null, "error": null, "repos": [
             {"name": "app", "path": clone_path("app"), "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
             {"name": "web", "path": clone_path("web"), "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
         ]})
@@ -47,7 +47,7 @@ fn registered_repos_are_listed_in_order_and_a_refresh_reads_the_named_one_only()
     let v = body(&r);
     assert_eq!(
         (&v["version"], &v["repo"], &v["state"]),
-        (&json!(8), &json!("web"), &json!("ready"))
+        (&json!(JSON_VERSION), &json!("web"), &json!("ready"))
     );
     assert_eq!(numbers(&v), [5, 7]);
     assert_eq!((opened(&app_opens), opened(&web_opens)), (0, 1));
@@ -150,7 +150,7 @@ fn the_clone_it_runs_in_lists_no_repos_and_refuses_a_repo_it_is_asked_for() {
     let a = clone_app(holding(items));
     assert_eq!(
         body(&a.handle(&get("GET", "/api/repos"))),
-        json!({"version": 8, "showing": "clone", "clone": null, "read_at": null, "error": null, "repos": []})
+        json!({"version": JSON_VERSION, "showing": "clone", "clone": null, "read_at": null, "error": null, "repos": []})
     );
     for (method, path) in [
         ("GET", "/api/families"),
@@ -197,11 +197,7 @@ fn badged(name: &str) -> RepoConfig {
     config.badges = vec![Badge {
         prefix: "reg::".into(),
         name: name.into(),
-        extra: None,
-        missing: None,
-        version: false,
-        released: vec![],
-        dropped: vec![],
+        ..Badge::default()
     }];
     config
 }

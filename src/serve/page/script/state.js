@@ -4,7 +4,7 @@ const DROPPED = 'dropped';
 
 const foldedAtFirst = () => new Set([NO_VERSION, RELEASED, DROPPED]);
 
-const droppedOnSwitch = () => ({
+const resetOnSwitch = () => ({
   data: null,
   version: null,
   versionMenu: false,
@@ -47,7 +47,7 @@ const page = {
   treeRequest: 0,
   flashTimer: 0,
   itemRequest: 0,
-  ...droppedOnSwitch(),
+  ...resetOnSwitch(),
 };
 
 const groupKey = group => group.dropped ? DROPPED
@@ -115,7 +115,7 @@ function switchRepo(name) {
   page.generation++;
   page.treeRequest++;
   page.itemRequest++;
-  Object.assign(page, droppedOnSwitch(), { repo: name });
+  Object.assign(page, resetOnSwitch(), { repo: name });
 }
 
 function keepRead(value) {

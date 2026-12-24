@@ -41,7 +41,7 @@ pub struct RepoConfig {
 }
 
 /// A label prefix shown as a badge on a root, the label's rest being its value.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Badge {
     pub prefix: String,
@@ -320,18 +320,14 @@ mod tests {
                     name: "Registration".into(),
                     extra: Some("marker".into()),
                     missing: Some("undecided".into()),
-                    version: false,
-                    released: vec![],
-                    dropped: vec![],
+                    ..Badge::default()
                 },
                 Badge {
                     prefix: "area::".into(),
                     name: "Area".into(),
                     extra: None,
                     missing: None,
-                    version: false,
-                    released: vec![],
-                    dropped: vec![],
+                    ..Badge::default()
                 },
             ]
         );
