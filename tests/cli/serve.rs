@@ -58,7 +58,7 @@ fn read_families(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/families"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(7)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(8)), "{v}");
         if v["state"] != "reading" {
             return v;
         }
@@ -73,6 +73,12 @@ fn read_families(base: &str) -> serde_json::Value {
 fn json_of(method: &str, url: &str) -> (u16, serde_json::Value) {
     let (status, body) = http(method, url);
     (status, serde_json::from_str(&body).unwrap())
+}
+
+fn refreshed(base: &str) -> serde_json::Value {
+    let (status, v) = json_of("POST", &format!("{base}/api/refresh"));
+    assert_eq!(status, 200, "{v}");
+    v
 }
 
 fn family_numbers(v: &serde_json::Value) -> Vec<u64> {
@@ -127,7 +133,7 @@ fn lists_no_repo_over_a_snapshot(base: &str) {
     let (status, mut v) = json_of("GET", &format!("{base}/api/repos"));
     let read_at = v.as_object_mut().unwrap().remove("read_at");
     assert!(read_at.is_some(), "{v}");
-    let nothing = serde_json::json!({"version": 7, "showing": "snapshot", "clone": null, "error": null, "repos": []});
+    let nothing = serde_json::json!({"version": 8, "showing": "snapshot", "clone": null, "error": null, "repos": []});
     assert_eq!((status, v), (200, nothing));
 }
 
@@ -156,8 +162,7 @@ fn serve_refresh_reads_the_snapshot_file_again() {
     .unwrap();
     let (_, before) = json_of("GET", &format!("{}/api/families", s.base));
     assert_eq!(title(&before), "A finished feature");
-    let (status, after) = json_of("POST", &format!("{}/api/refresh", s.base));
-    assert_eq!(status, 200);
+    let after = refreshed(&s.base);
     assert_eq!(title(&after), "A renamed feature");
     let (_, kept) = json_of("GET", &format!("{}/api/families", s.base));
     assert_eq!(title(&kept), "A renamed feature");
@@ -192,7 +197,7 @@ fn served_versions(name: &str, config: &str) -> serde_json::Value {
 
 fn group(value: Option<&str>, roots: &[u64], done: u64, released: bool) -> serde_json::Value {
     serde_json::json!({"value": value, "roots": roots, "done": done,
-        "open": roots.len() as u64 - done, "released": released})
+        "open": roots.len() as u64 - done, "released": released, "dropped": false})
 }
 
 #[test]
@@ -249,10 +254,48 @@ fn serve_refresh_regroups_the_roots_after_a_label_changes() {
         VERSIONED.replace(r#""labels": ["bug"]"#, r#""labels": ["target::0.13"]"#),
     )
     .unwrap();
-    let (status, v) = json_of("POST", &format!("{}/api/refresh", s.base));
-    assert_eq!(status, 200);
+    let v = refreshed(&s.base);
     assert_eq!(v["versions"][2], group(Some("0.13"), &[5, 7, 8], 0, false));
     assert_eq!(last(&v), group(None, &[], 0, false));
+}
+
+#[test]
+fn serve_puts_a_root_closed_with_a_dropped_label_and_no_version_last_and_apart() {
+    let config = format!("{AXIS}released = [\"1.0\"]\ndropped = [\"bug\"]\n");
+    let dir = clone_with_config("serve-dropped", &config);
+    let snap = dir.join("v.json");
+    std::fs::write(&snap, VERSIONED).unwrap();
+    let s = serve_in(&dir, "v.json");
+    let from_someday = |v: &serde_json::Value| v["versions"].as_array().unwrap()[8..].to_vec();
+    let open = read_families(&s.base);
+    assert_eq!(open["badges"][0]["dropped"], serde_json::json!(["bug"]));
+    assert_eq!(
+        from_someday(&open),
+        [
+            group(Some("someday"), &[4], 0, false),
+            group(None, &[5], 0, false),
+            group(Some("1.0"), &[10], 1, true),
+        ]
+    );
+    let text = r#""title": "not planned", "state": "open""#;
+    assert!(VERSIONED.contains(text));
+    std::fs::write(
+        &snap,
+        VERSIONED.replace(text, &text.replace("open", "closed")),
+    )
+    .unwrap();
+    let closed = refreshed(&s.base);
+    let mut dropped = group(None, &[5], 1, false);
+    dropped["dropped"] = true.into();
+    assert_eq!(
+        from_someday(&closed),
+        [
+            group(Some("someday"), &[4], 0, false),
+            group(None, &[], 0, false),
+            group(Some("1.0"), &[10], 1, true),
+            dropped,
+        ]
+    );
 }
 
 #[test]
@@ -410,7 +453,7 @@ fn serve_prints_its_address_while_the_first_read_still_waits_on_the_server() {
         (status, &v["version"], &v["state"], &v["tree"]),
         (
             200,
-            &serde_json::json!(7),
+            &serde_json::json!(8),
             &serde_json::json!("reading"),
             &serde_json::Value::Null
         ),
@@ -612,7 +655,7 @@ fn read_repos(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/repos"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(7)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(8)), "{v}");
         if v["repos"]
             .as_array()
             .unwrap()
@@ -660,7 +703,7 @@ fn serve_reads_an_item_with_the_html_gitlab_renders_for_the_repo_named() {
     assert_eq!(
         (&v["version"], &v["number"], &v["title"], &v["body_html"]),
         (
-            &serde_json::json!(7),
+            &serde_json::json!(8),
             &serde_json::json!(1),
             &serde_json::json!("app root"),
             &serde_json::json!("<p>body</p>")
@@ -1068,7 +1111,7 @@ fn serve_started_outside_a_clone_says_nothing_is_registered_once_the_last_repo_g
     let v = json_of("GET", &format!("{}/api/repos", s.base)).1;
     assert_eq!(
         v,
-        serde_json::json!({"version": 7, "showing": "nothing", "clone": null, "read_at": null,
+        serde_json::json!({"version": 8, "showing": "nothing", "clone": null, "read_at": null,
             "error": null, "repos": []})
     );
     assert_eq!(json_of("GET", &format!("{}/api/families", s.base)).0, 404);

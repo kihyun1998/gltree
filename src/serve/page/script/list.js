@@ -44,7 +44,8 @@ const COUNTED = {
   kind: (root, value) => matchesState(root, page.axes.state) && matchesKind(root, value),
 };
 
-const groupName = group => group.value === null ? 'No version' : group.value;
+const groupName = group => group.dropped ? 'Dropped'
+  : group.value === null ? 'No version' : group.value;
 
 const groupBar = group => progressBar({ closed: group.done, total: group.roots.length });
 
@@ -54,6 +55,9 @@ function foldKeys() {
   const groups = page.data.versions;
   return groups.map(groupKey).concat(groups.some(group => group.released) ? [RELEASED] : []);
 }
+
+const everyHeadUnfolded = () => [...document.querySelectorAll('#rows [data-vg]')]
+  .every(head => head.getAttribute('aria-expanded') === 'true');
 
 function pickRoots(stay = false) {
   const every = page.data.tree.roots, groups = page.data.versions;
@@ -84,7 +88,7 @@ const versionNumberHtml = (group, count, label, bar) => '<button data-vk="'
 const rolled = count => '<span data-roll="' + count + '">' + count + '</span>';
 
 const versionButtonHtml = group => group.value === null
-  ? versionNumberHtml(group, rolled(group.roots.length), 'no version', '')
+  ? versionNumberHtml(group, rolled(group.roots.length), groupName(group).toLowerCase(), '')
   : versionNumberHtml(group, rolled(group.done) + '/' + rolled(group.roots.length), group.value,
     groupBar(group));
 
@@ -186,8 +190,7 @@ function toggleGroup(key) {
 }
 
 function foldAll() {
-  const keys = foldKeys(), open = keys.every(key => !page.folded.has(key));
-  foldGroups(keys, open);
+  foldGroups(foldKeys(), everyHeadUnfolded());
   redrawList(true);
 }
 
@@ -252,7 +255,7 @@ function updateListHead() {
   const foldButton = query('#fa');
   foldButton.hidden = !page.data.versions || page.version !== null;
   if (!foldButton.hidden) {
-    foldButton.textContent = foldKeys().every(key => !page.folded.has(key)) ? 'Fold all' : 'Unfold all';
+    foldButton.textContent = everyHeadUnfolded() ? 'Fold all' : 'Unfold all';
   }
 }
 
@@ -367,7 +370,7 @@ function sectionsHtml(sections, groups, narrowed) {
       + escapeHtml(groupName(narrowed)) + '</div>';
   }
   let html = '';
-  sections.filter(section => !section.group.released).forEach(section => {
+  sections.filter(({ group }) => !group.released && !group.dropped).forEach(section => {
     const group = section.group;
     if (section.roots.length) {
       html += cardOf(section);
@@ -382,6 +385,7 @@ function sectionsHtml(sections, groups, narrowed) {
       html += released.map(cardOf).join('');
     }
   }
+  html += sections.filter(section => section.group.dropped && section.roots.length).map(cardOf).join('');
   return html || '<div class="empty">None</div>';
 }
 

@@ -37,7 +37,7 @@ fn registered_repos_are_listed_in_order_and_a_refresh_reads_the_named_one_only()
     let v = body(&a.handle(&get("GET", "/api/repos")));
     assert_eq!(
         v,
-        json!({"version": 7, "showing": "registered", "clone": null, "read_at": null, "error": null, "repos": [
+        json!({"version": 8, "showing": "registered", "clone": null, "read_at": null, "error": null, "repos": [
             {"name": "app", "path": clone_path("app"), "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
             {"name": "web", "path": clone_path("web"), "state": "reading", "error": null, "read_at": null, "families": null, "open": null},
         ]})
@@ -47,7 +47,7 @@ fn registered_repos_are_listed_in_order_and_a_refresh_reads_the_named_one_only()
     let v = body(&r);
     assert_eq!(
         (&v["version"], &v["repo"], &v["state"]),
-        (&json!(7), &json!("web"), &json!("ready"))
+        (&json!(8), &json!("web"), &json!("ready"))
     );
     assert_eq!(numbers(&v), [5, 7]);
     assert_eq!((opened(&app_opens), opened(&web_opens)), (0, 1));
@@ -150,7 +150,7 @@ fn the_clone_it_runs_in_lists_no_repos_and_refuses_a_repo_it_is_asked_for() {
     let a = clone_app(holding(items));
     assert_eq!(
         body(&a.handle(&get("GET", "/api/repos"))),
-        json!({"version": 7, "showing": "clone", "clone": null, "read_at": null, "error": null, "repos": []})
+        json!({"version": 8, "showing": "clone", "clone": null, "read_at": null, "error": null, "repos": []})
     );
     for (method, path) in [
         ("GET", "/api/families"),
@@ -201,6 +201,7 @@ fn badged(name: &str) -> RepoConfig {
         missing: None,
         version: false,
         released: vec![],
+        dropped: vec![],
     }];
     config
 }
@@ -234,8 +235,8 @@ fn each_repo_groups_its_roots_by_its_own_config_and_a_refresh_by_the_config_it_r
     assert_eq!(
         r["versions"],
         json!([
-            {"value": "done", "roots": [1], "done": 0, "open": 1, "released": false},
-            {"value": null, "roots": [3], "done": 1, "open": 0, "released": false},
+            {"value": "done", "roots": [1], "done": 0, "open": 1, "released": false, "dropped": false},
+            {"value": null, "roots": [3], "done": 1, "open": 0, "released": false, "dropped": false},
         ])
     );
     let w = body(&a.handle(&asking("POST", "/api/refresh", "repo=web")));
@@ -248,8 +249,8 @@ fn each_repo_groups_its_roots_by_its_own_config_and_a_refresh_by_the_config_it_r
     assert_eq!(
         r["versions"],
         json!([
-            {"value": null, "roots": [3], "done": 1, "open": 0, "released": false},
-            {"value": "done", "roots": [1], "done": 0, "open": 1, "released": true},
+            {"value": null, "roots": [3], "done": 1, "open": 0, "released": false, "dropped": false},
+            {"value": "done", "roots": [1], "done": 0, "open": 1, "released": true, "dropped": false},
         ])
     );
     *held.lock().unwrap() = Ok(badged("Registration"));

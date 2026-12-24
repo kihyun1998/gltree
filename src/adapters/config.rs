@@ -57,6 +57,10 @@ pub struct Badge {
     /// The target versions released, as the labels write them; only the version axis takes it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub released: Vec<String>,
+    /// The labels, whole, that mark a root closed as not done; `serve` groups a closed root carrying
+    /// one and no version apart from the roots with no version. Only the version axis takes it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dropped: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -117,11 +121,16 @@ impl RepoConfig {
             )));
         }
         for b in &badges {
-            if !b.version && !b.released.is_empty() {
-                return Err(Error(format!(
-                    "badge `{}` lists released versions but is not the version axis; set version = true on it, or move released to the badge that is",
-                    b.prefix
-                )));
+            for (key, what, listed) in [
+                ("released", "released versions", &b.released),
+                ("dropped", "dropped labels", &b.dropped),
+            ] {
+                if !b.version && !listed.is_empty() {
+                    return Err(Error(format!(
+                        "badge `{}` lists {what} but is not the version axis; set version = true on it, or move {key} to the badge that is",
+                        b.prefix
+                    )));
+                }
             }
             if b.prefix.is_empty() {
                 return Err(Error("a badge's prefix must not be empty".into()));
@@ -313,6 +322,7 @@ mod tests {
                     missing: Some("undecided".into()),
                     version: false,
                     released: vec![],
+                    dropped: vec![],
                 },
                 Badge {
                     prefix: "area::".into(),
@@ -321,6 +331,7 @@ mod tests {
                     missing: None,
                     version: false,
                     released: vec![],
+                    dropped: vec![],
                 },
             ]
         );
@@ -335,6 +346,42 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(e.contains("other") && e.contains("extra_keys"), "{e}");
+    }
+
+    #[test]
+    fn the_version_axis_names_the_labels_of_dropped_roots() {
+        let c = RepoConfig::parse(Some(
+            "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\ndropped = [\"wontfix\", \"duplicate\"]\n",
+        ))
+        .unwrap();
+        let badge = serde_json::to_value(&c.badges[0]).unwrap();
+        assert_eq!(
+            badge["dropped"],
+            serde_json::json!(["wontfix", "duplicate"])
+        );
+    }
+
+    #[test]
+    fn dropped_labels_off_the_version_axis_are_refused() {
+        let e = RepoConfig::parse(Some(
+            "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\n\n[[badges]]\nprefix = \"area::\"\nname = \"Area\"\ndropped = [\"wontfix\"]\n",
+        ))
+        .unwrap_err()
+        .to_string();
+        assert_eq!(
+            e,
+            ".gltree.toml: badge `area::` lists dropped labels but is not the version axis; set version = true on it, or move dropped to the badge that is"
+        );
+    }
+
+    #[test]
+    fn an_axis_without_dropped_labels_leaves_the_key_out_of_its_json() {
+        let c = RepoConfig::parse(Some(
+            "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\n",
+        ))
+        .unwrap();
+        let badge = serde_json::to_value(&c.badges[0]).unwrap();
+        assert_eq!(badge.get("dropped"), None, "{badge}");
     }
 
     #[test]

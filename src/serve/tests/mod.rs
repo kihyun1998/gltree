@@ -222,6 +222,7 @@ pub(super) fn app(held: Arc<Mutex<Vec<Item>>>) -> App {
         missing: Some("undecided".into()),
         version: false,
         released: vec![],
+        dropped: vec![],
     }];
     let reads = Arc::clone(&held);
     let open: Open = Box::new(move || {

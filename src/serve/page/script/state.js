@@ -1,7 +1,8 @@
 const NO_VERSION = 'none';
 const RELEASED = 'released';
+const DROPPED = 'dropped';
 
-const foldedAtFirst = () => new Set([NO_VERSION, RELEASED]);
+const foldedAtFirst = () => new Set([NO_VERSION, RELEASED, DROPPED]);
 
 const droppedOnSwitch = () => ({
   data: null,
@@ -49,7 +50,8 @@ const page = {
   ...droppedOnSwitch(),
 };
 
-const groupKey = group => group.value === null ? NO_VERSION : 'v:' + group.value;
+const groupKey = group => group.dropped ? DROPPED
+  : group.value === null ? NO_VERSION : 'v:' + group.value;
 
 const isFolded = group =>
   page.folded.has(groupKey(group)) || group.released && page.folded.has(RELEASED);

@@ -126,10 +126,10 @@ reasons below.
   `no-referrer` and a CSP allowing only the page's inline script and style and `connect-src 'self'`.
   `/api/repos` is under `/api/`, so the same checks hold for it, and a repo name is never a path:
   the server looks it up among the registered names and opens only the clone path the list holds.
-- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 7 (6 before #63, 5 before #58, 4 before #51, 3 before #47, 2 before #45) —
+- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 8 (7 before #61, 6 before #63, 5 before #58, 4 before #51, 3 before #47, 2 before #45) —
   `{version, showing, clone, read_at, error, repos: [{name, path, state, error, read_at, families, open}]}`, `{version, repo, state, error,
   read_at, badges, versions, tree}` (`versions` `null` with no version axis or no kept read, otherwise
-  `[{value, roots, done, open, released}]`, `versions::to_json`, *Target versions* below), `/api/item/N`'s `{version, number, title, state, labels, url, body, body_html,
+  `[{value, roots, done, open, released, dropped}]`, `versions::to_json`, *Target versions* below), `/api/item/N`'s `{version, number, title, state, labels, url, body, body_html,
   comments: [{author, created_at, internal, body, body_html}]}` and `{version, error}`; `/api/item/N`
   came with #48 at version 4, since adding an endpoint changes no existing shape, and its `comments`
   is `null` where the source did not record them ([not-recorded-is-not-none](not-recorded-is-not-none.md)); `showing` is `registered`, `clone`, `snapshot` or `nothing` (*The list while serving*, below), `clone` the clone
@@ -622,17 +622,37 @@ reasons below.
   as numbers (as digit strings, so no width overflows) with one that is the start of the other first;
   every other value comes after, by text; two values that are the same version (`v1.0`, `1.0`) keep
   text order, since the values come out of a `BTreeMap`. Groups: the values not released in that order,
-  then the roots with none (always there, empty or not), then the released values, newest first; a root
+  then the roots with none (always there, empty or not), then the released values, newest first, then the
+  dropped roots (below), a group only when a root is in it; a root
   with two values is in both (story 20: the mistake shows). `released` matches a label's value as
   written (worker's judgement, 2026-12-16: a release is the text the maintainer lists), so `"1.0"` does
   not release `v1.0`. `done` is `tree::is_finished`, the one rule
   ([one-rule-for-a-finished-family](one-rule-for-a-finished-family.md)), and `open` the rest. The page
   reads the groups and computes none (`page.data.versions`).
+  - **Dropped roots** (#61): a closed root with no version that carries a label listed as `dropped` is
+    in a group of its own (`value` `null`, `dropped` true) instead of the group of roots with none,
+    which so holds only roots that still need a version. Decided by the maintainer (2026-12-24): a root
+    with a version stays under it and its progress counts as before; an open root with the label stays
+    under "No version"; closed is the root's own state, not `is_finished`, so one closed over an open
+    child is in the group and shows under To do. The group comes last in the JSON: drawn in that order
+    it is the list's last card, and the menu, which skips the released groups, lists it right after "No
+    version". The page draws a folded card "Dropped" below "Released", as every group's card is, and
+    nothing at no roots: the maintainer picked variant A of three on a throwaway prototype (2026-12-24),
+    over a line inside the "No version" card and a plain line with no card, for a group that is only set
+    aside, folded and quiet. The name is not "Not done", which beside "3 of 9 done" reads as not
+    finished yet. The axis badge's `missing` text and hero count leave these roots out, for the reason "No
+    version" does; another badge's `missing` does not (maintainer, 2026-12-24). `badgesOf` judges that by
+    the labels of the root it is given (`hasDroppedLabel`, over the badge's `dropped`), not by the group
+    it is in: the detail draws a root read fresh by `/api/tree/N`, and judged by the last full read's
+    groups it showed `missing` on a root that had just got the label (#61's lens review). So the page
+    repeats that part of the rule, as it does `isFinished`; which group a root is in stays the server's.
+    On two real trackers "No version" held no open root and 26 dropped ones each, so the change shows
+    under Finished and in the menu's counts (measured 2026-12-24).
   - **The hero** with an axis keeps the families, open items and `missing` counts first, as it does
     without one, then a line (`.sep`), then the versions (`.vers`, `versionsHtml`): the two lowest
     unreleased versions as buttons, `done/total` counting up with a bar; "all versions" (`#vmenu`), how
-    many unreleased versions there are, opening a menu (`#vpop`) of every unreleased version and "No
-    version", each with its progress, any of which narrows the list; and "show all" (`#vall`), drawn only
+    many unreleased versions there are, opening a menu (`#vpop`) of every unreleased version, "No
+    version" and "Dropped", each with its progress or its roots counted, any of which narrows the list; and "show all" (`#vall`), drawn only
     while a version is narrowed (#59: the maintainer chose variant E2 with two buttons of five, drawn over
     1, 3 and 9 unreleased versions, a badge with `missing` and roots in two versions, 2026-12-21; #58's hero
     gave five buttons and a `+k more` that was not one, so a sixth version could not be narrowed to, and
@@ -687,8 +707,8 @@ reasons below.
   - **A card per version** (#64: the maintainer picked variant B of three on a throwaway prototype,
     2026-12-22, over a filled band behind each header and the version beside its rows; before it a header
     was smaller than a row's title, on the rows' background, over a 1.2:1 line). Each header and its rows
-    are one card (`versionCardHtml`, `.g`, `open` where it lists rows): the version at 16px, "No version" and
-    "Released" at 14px, over a line; 16px after an open card and 8px after a folded one, which is its header
+    are one card (`versionCardHtml`, `.g`, `open` where it lists rows): the version at 16px, "No version",
+    "Released" and "Dropped" at 14px, over a line; 16px after an open card and 8px after a folded one, which is its header
     alone; "Released" is a header alone too, and the versions under it are cards set in by 14px (`under`).
     While the list holds a card it draws no box of its own (`.list:has(#rows>.g)`); with no axis, narrowed
     to one version, or empty, it is the one box it was. The rows' indent, 6px from the card's outer edge, is
@@ -703,11 +723,13 @@ reasons below.
     corners is filled with the page's colour: a 6px spread shadow clipped to the header's box, since a pseudo-element reaching outside
     it gave the list a sideways scrollbar. Forced colours drop shadows, so an open card's top corners are
     square there.
-  - **Folds** are `page.folded`, a set of group keys plus `released`; "No version" and "Released"
+  - **Folds** are `page.folded`, a set of group keys plus `released`; "No version", "Released" and "Dropped"
     start folded (`foldedAtFirst`); a refresh keeps the set and a tab switch starts it again (`showRepo`).
     A header click toggles its key; "Fold all" / "Unfold all" (`#fa`, in the list
-    head after the kind buttons, hidden with no axis or while narrowed) folds every key when none is
-    folded and unfolds every key otherwise, its words saying which (`foldAll`, `foldKeys`). A fold
+    head after the kind buttons, hidden with no axis or while narrowed) folds every key when every
+    header drawn is unfolded and unfolds every key otherwise, its words saying which (`foldAll`, `foldKeys`,
+    `everyHeadUnfolded`): judged by every key, a folded group the view does not draw, as "Dropped" is under
+    To do, left "Unfold all" with nothing to unfold (#61's review). A fold
     redraws `#rows` in place with no fade (`redrawList(true)`), as a tree unfold does, and holds focus
     by the header's key. With no row listed for the selection the highlight is `hidden`: transparent in its old place
     it still counted in the list's scroll height, and folding every group with a row far down selected left the
@@ -717,7 +739,7 @@ reasons below.
     unfolded group. A go-to into another family (`goToItem`) calls `revealRoot`: it drops a narrowing
     that does not hold the root and, when every group holding it is folded, unfolds the first, and
     "Released" with it for a released one.
-  - **Group keys** are `none`, `released` and `v:` and the value (`groupKey`), escaped into
+  - **Group keys** are `none`, `released`, `dropped` and `v:` and the value (`groupKey`), escaped into
     `data-vg` and `data-vk` and compared against `dataset` as strings: plain text that survives an HTML
     attribute, which no version key can take since every one starts `v:`. The prototype keyed "No version"
     with a NUL character, which the HTML parser turns into U+FFFD, so its header never matched its key.
@@ -821,7 +843,8 @@ reasons below.
   list row under a version group the axis badge shows that group's value instead, so a root in two
   versions shows under each header, and narrowed, the version of that header (`badgesOf`'s second
   argument; #59, as the maintainer chose on the prototype), while the detail's field box keeps the first
-  label; a closed root with none shows `missing` when the badge sets it. gltree knows no badge by name, which
+  label; a closed root with none shows `missing` when the badge sets it, but for a dropped root's version
+  axis badge (*Target versions*, above). gltree knows no badge by name, which
   keeps [listing-roots](listing-roots.md)' boundary: label meanings are the caller's.
 
 ## Code
@@ -857,7 +880,7 @@ reasons below.
 
 ## Blast radius
 - [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `isFinished` in `src/serve/page/script/common.js` too.
-- [reading-the-repo-config](reading-the-repo-config.md) — `badges` is read there and checked against `extra_keys`, and the version axis and its `released` list with them.
+- [reading-the-repo-config](reading-the-repo-config.md) — `badges` is read there and checked against `extra_keys`, and the version axis and its `released` and `dropped` lists with them.
 - [the-command-line-contract](the-command-line-contract.md) — a new command, its flags and the API's JSON.
 - [reading-the-server](reading-the-server.md) — a refresh costs a full read; selecting a family costs a walk.
 
@@ -975,6 +998,21 @@ reasons below.
   dark matched its, but for up to three pixels in the detail one level apart, which two loads of 1798b38
   also gave. Thirteen mutations each failed the checks named for them. The real binary serving
   `--snapshot` with a version axis drew the cards. The harness is not committed.
+- #61's group was checked in `chrome-headless-shell` over CDP at 1280×860 against the real binary
+  serving `--snapshot` from four clones: one with `dropped`, one without, one whose `dropped` matches no
+  root and one with no axis, over 31 made-up roots, 23 of them dropped, one of those over an open child
+  (2026-12-24). 28 checks: the groups and their order under To do and Finished, the card last and not
+  set in, no card when the view lists none of it; the hero's `missing` counts, the rows' chips and the
+  detail's box for the axis badge and another; unfolding by a click, "Fold all" and "Unfold all"; the
+  header stuck after a scroll; a refresh keeping the fold and the narrowing; the menu's entry reached by
+  Up Arrow and chosen by Enter, its pressed number, "show all" and the empty line; a search go-to
+  unfolding the card; no sideways scroll in dark, forced dark and at 820 px wide; and the three other
+  clones' pages with no such group. Six more after check-it, five of which failed before its fixes: the
+  detail of a root that got or lost the label after the full read, and the fold button under To do with
+  "Dropped" not drawn. On the page before the change 16 of the 24 that could run failed; the 8 that held
+  are the other clones' five and three that name no dropped root. Eight mutations of the new code, three
+  of them of those fixes, each failed a check. Screenshots of the open card, the menu, forced dark and
+  820 px were looked at. The harness is not committed.
 - #45's page was checked in headless Edge over CDP at 1440×900 against the real binary, three
   registered clones and two local stand-in GraphQL servers, one holding its first answer 3 s
   (2026-11-24): the tabs in order with `app` chosen and written after `#`; the reading dot, then
@@ -1108,4 +1146,4 @@ reasons below.
 - That `App::start` marks the read before its thread runs is not tested: the race it closes needs
   the thread scheduled late, which a test cannot arrange without a seam (2026-11-23).
 - The page's behaviour (selection, folds, refresh states, escaping, what each act animates) has no test in the repository; it was checked with throwaway Node harnesses, in headless Edge over CDP, and by reading (2026-11-19; the motion again 2026-11-20). The ordering of tree reads, the fallback and the flash timer (#30) were checked in headless Edge with a harness that replaces `fetch`, holds every answer and releases them in a chosen order (2026-11-23). The layout (#38) was checked in headless Edge over CDP at 1440×900 with a stubbed `fetch` serving 150 families and an 86-item family: the page does not scroll in the ready, reading, failed, failed-with-a-kept-read and empty states; the 100th family shows the top of its detail; scrolling the long detail to its end leaves the list in place; a row reached by Tab and one left selected by a refresh or the toggle is inside the list; a resize leaves the list's scroll; `color-scheme` is declared; the detail's ghost keeps the old height; a refresh keeps the detail's scroll for the same family and starts another at its top; #31's focus and the reduced-motion rule hold (2026-11-23). #41 was checked in headless Edge at 1440×900 with a stubbed `fetch` serving families that include an item with 12 labels and a 149-character title and an XSS title, label and `javascript:` URL: the order, the marks, `N left`, the clamp, the `+k` chip, no overflow in the list or the detail, the folds and where they sit, unfolding in place with focus moved, the folds kept through a walk drawn in place and a refresh and reset by a new selection, both switches, and no filter bar with and without `[[badges]]`; each of those checks was seen failing, on the page before #41 or under a mutation of the code it covers (2026-11-23). The reduced-motion rule was read, not run: the new rows add no transition. #37 was checked in headless Edge at 1440×900 with a stubbed `fetch` that holds every answer: a family row, a tree link, a fold row and "Open in GitLab" keep focus through a refresh, a tree link and "Open in GitLab" through a walked tree drawn in place, the three fallbacks, the top bar's focus and no focus left alone, the unfold rule, Tab after a refresh going on from the kept row, the detail's scroll kept, and a row far down the list shown in it; each was seen failing on the page before #37 or under one of eleven mutations of the new code (2026-11-24). A detail that took focus as a fallback and then scrolls is a Tab stop again (#37's review): Tab from the last family row reaches it, and goes to the body when `tabIndex` -1 is left on it. #43 was checked in headless Edge 158 over CDP at 1440×900 with a stubbed `fetch` that answers from a family list the harness swaps (2026-12-02): the issue's three steps ending on the selected family's row, also after two empty refreshes; "Open in GitLab" and a tree row coming back to focus after a refresh, and after a walk drawn in place; other rows coming back landing on the row at the old position; a second fallback on the kept detail deciding from its own element; a container the reader clicked while the fallback held keeping focus, list and detail; Back with its row gone left on the detail (since changed, below); and #37's paths (a family row and a tree link kept, a family row gone, a tree row gone with rows left, the family gone, the top bar and no focus left alone, no `tabindex` left on the detail); a fallback repeated on the kept detail adding no second blur or pointerdown listener. Eight checks failed on the page before #43 or before its review's fix, and seven mutations of the new code each failed the checks named for them. Back's fallback (a follow-up of #43) was checked the same way (2026-12-02): Back with its row gone landing on the detail marked for that row; a refresh that brings the row back putting focus on it; one still without it, and one that drops the family, leaving focus on the detail; Tab and a pointer press dropping the mark; Back from the head and Back with its row drawn left unmarked; and #37's and #43's paths for a tree link kept, a tree row gone with rows left and a family row kept. Four checks failed on 2e62063, and mutations of the new lines each failed the checks named for them; a tree position on its own changed nothing, since the positional branch also needs the family the spot no longer carries, and a position with the family failed the check that Back stays on the detail. Headless Edge fires no focus or blur event unless CDP's `Emulation.setFocusEmulationEnabled` is on; without it the detail kept `tabindex` -1 after focus left it, which reads as a leak the page does not have. #57's order was checked with a Node harness that runs `common.js` and `list.js` over stubbed roots (a family 96% done, two at 50%, two at 0%, singles, finished roots with and without `closed_at`): every state and kind gave the decided order and words, and `list.js` before #57 gave the old ones; and in headless Edge over CDP against `serve --snapshot tests/fixtures/tracker.json`, clicking each state and kind and reading the rows and `#order` (2026-12-02). #55's move of the writes into `state.js` was checked in headless Edge 159 over CDP by playing the same acts on the page before and after it and comparing the DOM, focus, scroll and state after each: 12,000 seeded random acts and 18 named scenes with a stubbed `fetch` that holds every answer, and 28 real clicks and keys against `serve --snapshot` (2026-12-22). `itemRequest` was left out of the compared state, since a switch now always raises it; that a late answer is not drawn was checked on the page. 27 of 29 mutations of the new code were seen as a difference. The other two change nothing the page shows today: a fallback marked again on the same element, checked by calling `standIn` twice, and a chosen search result that leaves the results in place, which the search box losing focus empties anyway. The repository runs no JavaScript.
-- `missing` counts every root `tree` draws, a closed item whose parent is absent included, while `roots` does not count that one; and a snapshot saved before labels were kept reads every label list as `[]`, so every closed root shows `missing` ([not-recorded-is-not-none](not-recorded-is-not-none.md)). Open for the maintainer (2026-11-19).
+- `missing` counts every root `tree` draws but the dropped ones on the version axis badge (#61), a closed item whose parent is absent included, while `roots` does not count that one; and a snapshot saved before labels were kept reads every label list as `[]`, so every closed root shows `missing` ([not-recorded-is-not-none](not-recorded-is-not-none.md)). Open for the maintainer (2026-11-19).

@@ -41,8 +41,9 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 - **`no-version`** (#65): where the repo config's version axis (the badge with `version = true`,
   [reading-the-repo-config](reading-the-repo-config.md)) is set, an open root carrying no label that
   starts with its prefix. A child takes its root's version, so it is not judged. A closed root is not
-  judged either: one closed as not done is left without a version on purpose, and the config does not
-  yet say which closed roots those are (#61). Source: `check_with`'s `version_prefix`.
+  judged either: one closed as not done is left without a version on purpose. The config can now say
+  which those are (`dropped`, #61), and `check` does not read it: whether a closed root with neither a
+  version nor a dropped label is a finding is open. Source: `check_with`'s `version_prefix`.
 - **Cycles**: `blocker-cycle` when following `blocked_by` comes back to the item; `cycle` when
   following parents up does, so an item under a loop is reported with the loop's members.
 - **The full read** is paged GraphQL, 100 items a page, with type, labels and link ends; an item

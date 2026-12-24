@@ -273,7 +273,7 @@ fn a_snapshot_leaves_the_list_out_whatever_it_holds() {
     let v = body(&a.handle(&get("GET", "/api/repos")));
     assert_eq!(
         v,
-        json!({"version": 7, "showing": "snapshot", "clone": null, "read_at": null, "error": null,
+        json!({"version": 8, "showing": "snapshot", "clone": null, "read_at": null, "error": null,
             "repos": []})
     );
     *held.broken.lock().unwrap() = None;
@@ -293,7 +293,7 @@ fn the_settings_start_as_decided_and_a_change_keeps_what_it_does_not_name() {
     let v = body(&a.handle(&get("GET", "/api/settings")));
     assert_eq!(
         v,
-        json!({"version": 7, "auto_refresh": true, "refresh_minutes": 60,
+        json!({"version": 8, "auto_refresh": true, "refresh_minutes": 60,
             "refresh_choices": [15, 30, 60, 180, 720], "theme": "system", "error": null})
     );
     let set = |sent| asked(&a, "POST", "/api/settings", None, sent);

@@ -15,5 +15,5 @@ pub use keeper::Keeper;
 pub use repo::Open;
 
 /// The version of the JSON shapes this module answers with, besides `/api/tree`'s, which is `tree`'s.
-pub const JSON_VERSION: u32 = 7;
+pub const JSON_VERSION: u32 = 8;
 pub const DEFAULT_PORT: u16 = 7420;

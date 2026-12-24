@@ -362,18 +362,19 @@ only under a finished root, so one under a root with work left is not listed and
 that root's tree on the right, by its `▸ N` button. The counts in the hero above span every family,
 finished ones included; a kind button counts within the state chosen.
 
-With a version axis in the repo config (below), the page groups the roots by their target version.
-The hero keeps the families, open items and `missing` counts, and after them shows the two lowest
-versions not yet released, each as its finished roots over all its roots with a bar, and "all
-versions", a menu that lists every version not yet released and "No version", each with its
-progress. Choosing a version's number, or an entry of the menu, narrows the list to those roots,
-within the state and kind chosen; a version chosen from the menu joins the hero as a third number
-while it is chosen. Choosing the number again, or "show all", lists every group again. A root in two
-versions is listed under both, and its badge shows the version of the header it is under. The
+With a version axis in the repo config (below), the page groups the roots by their target version. The
+hero keeps the families, open items and `missing` counts, and after them shows the two lowest versions
+not yet released, each as its finished roots over all its roots with a bar, and "all versions", a menu
+that lists every version not yet released, "No version" and "Dropped", each with its progress or how
+many roots it holds. Choosing a version's number, or an entry of the menu, narrows the list to those
+roots, within the state and kind chosen; a version chosen from the menu joins the hero as a third
+number while it is chosen. Choosing the number again, or "show all", lists every group again. A root
+in two versions is listed under both, and its badge shows the version of the header it is under. The
 list puts the roots under a header per version, in version order, each with its progress; then "No
-version"; then "Released", which holds a header per released version, newest first, saying how many
-of its roots are still open. "No version" and "Released" start folded, every header folds on its own,
-and "Fold all" / "Unfold all" beside the buttons folds or unfolds every one. A root that carries two
+version"; then "Released", which holds a header per released version, newest first, saying how many of
+its roots are still open; then "Dropped", the dropped roots (*Repo config*, below), drawn only when
+there is one. "No version", "Released" and "Dropped" start folded, every header folds on its own, and
+"Fold all" / "Unfold all" beside the buttons folds or unfolds every one. A root that carries two
 versions is listed under both and says where else it is. Under To do, a version whose roots are all
 finished shows as one line. The narrowing and the folds stay through a refresh and start again on a
 tab switch. Going to a root, from a relations row or a search result, unfolds its group, and leaves a
@@ -458,7 +459,7 @@ keeps taking its tracker from the clone it runs in.
 
 The page reads a small JSON API:
 
-- `GET /api/repos`: `{"version": 7, "showing", "clone", "read_at", "error", "repos": [{"name", "path", "state",
+- `GET /api/repos`: `{"version": 8, "showing", "clone", "read_at", "error", "repos": [{"name", "path", "state",
   "error", "read_at", "families", "open"}]}`, the registered repos in the order they were registered;
   `families` and `open` count
   the families and open items of the last full read that succeeded, `null` until one has. `showing` is
@@ -469,11 +470,11 @@ The page reads a small JSON API:
 - `POST /api/repos` with `{"path", "name", "clone_too"}`: registers the clone at the absolute `path`; `name`
   and `clone_too` (`true` registers the clone `serve` was started in as well) can be left out. `DELETE
   /api/repos?repo=NAME` takes one off. Both answer what `GET` does, and 409 with the reason for a refusal.
-- `GET /api/settings`: `{"version": 7, "auto_refresh", "refresh_minutes", "refresh_choices", "theme",
+- `GET /api/settings`: `{"version": 8, "auto_refresh", "refresh_minutes", "refresh_choices", "theme",
   "error"}`; `error` says why the settings file cannot be read, with the defaults in the other fields. `POST
   /api/settings` with any of `auto_refresh`, `refresh_minutes` (one of `refresh_choices`) and `theme` (`system`,
   `light` or `dark`) changes those and answers the same shape, or 409 with the reason.
-- `GET /api/families`: `{"version": 7, "repo", "state", "error", "read_at", "badges", "versions",
+- `GET /api/families`: `{"version": 8, "repo", "state", "error", "read_at", "badges", "versions",
   "tree"}`. `repo`
   is the repo's name, `null` with no repo registered. `state` is
   `reading` while a full read runs, `ready` when the last one succeeded and `failed` when it failed,
@@ -481,15 +482,17 @@ The page reads a small JSON API:
   `gltree tree --all --json` (version 5) gives it, and `read_at` its UTC time; both are `null` until
   one has. `badges` is the repo config's list. `versions` is `null` when no badge is the version
   axis, and otherwise the roots of that read grouped by target version, each group
-  `{"value", "roots", "done", "open", "released"}`: the versions not released in version order, then
-  the roots that carry none (`value` `null`, always there), then the released ones, newest first.
+  `{"value", "roots", "done", "open", "released", "dropped"}`: the versions not released in version
+  order, then the roots that carry none (`value` `null`, always there), then the released ones, newest
+  first, then the dropped roots (*Repo config*, below; `value` `null`, `dropped` `true`, there only when
+  a root is in it).
   `roots` are the roots' numbers, a root with two versions in both groups; `done` counts the
   finished ones, by the rule `gltree tree` leaves a family out by, and `open` the rest.
 - `POST /api/refresh`: reads the whole tracker again and answers the same shape. While a read runs it
   answers that shape at once, `state` `reading`, and starts nothing.
 - `GET /api/tree/N`: N's tree as `gltree tree N --json` gives it, read fresh; 404 for a number the
   tracker does not hold.
-- `GET /api/item/N`: item N read fresh, `{"version": 7, "number", "title", "state", "labels", "url",
+- `GET /api/item/N`: item N read fresh, `{"version": 8, "number", "title", "state", "labels", "url",
   "body", "body_html", "comments": [{"author", "created_at", "internal", "body", "body_html"}]}`.
   `body` and each comment's `body` are the Markdown; `body_html` is the HTML GitLab renders for it,
   `null` from a snapshot. `comments` is `null` when a snapshot did not record them. 404 for a number
@@ -499,7 +502,7 @@ With repos registered, `/api/families`, `/api/refresh`, `/api/tree/N` and `/api/
 `?repo=NAME`, compared as sent: without it they answer 400, and 404 for a name not registered. With
 none registered they take no `repo` and answer 404 to one; with `showing` `nothing` they answer 404 either way.
 
-An error answers `{"version": 7, "error"}`: 404 for an unknown path or number, 405 (with
+An error answers `{"version": 8, "error"}`: 404 for an unknown path or number, 405 (with
 `Allow`) for a known path asked with another method, 400 and 413 for a request it cannot read or a
 body it does not take, 409 for a change it refuses, 502 when the tracker could not be read. The server answers only requests
 addressed to `127.0.0.1` or `localhost` at its port (403 otherwise), and the API only its own page:
@@ -528,6 +531,7 @@ prefix = "target::"
 name = "Target"
 version = true                    # optional: this badge's value is a root's target version
 released = ["0.11", "0.12"]       # optional, on the version axis only: the versions released
+dropped = ["wontfix"]             # optional, on the version axis only: labels of roots closed as not done
 ```
 
 gltree knows no badge by name: the repo says which label prefixes to show, and the page shows the
@@ -542,8 +546,11 @@ root's. A value that is, after one optional leading `v`, whole numbers split by 
 a version (`0.9` before `0.13`, `v0.9.0` before `v0.10.0`, `3.0.9` before `3.0.26`, `1.0` before
 `1.0.1`); any other value comes after the versions, by text. `released` lists the released versions
 as the labels write them, so `"1.0"` does not mark a root labelled `v1.0`; a listed version no root
-carries is not shown. gltree takes a release from this list only, never from issue states. A second
-badge with `version = true`, or `released` on a badge that is not the axis, stops every command at
-start.
+carries is not shown. gltree takes a release from this list only, never from issue states. `dropped`
+lists whole labels: a closed root that carries one of them and no version is a dropped root, shown
+under "Dropped", so "No version" holds only roots that still need one, and left out of this badge's
+`missing` text and count. An open root stays under "No version", and a root with a version stays under
+it and counts in its progress. A second badge with `version = true`, or `released` or `dropped` on a
+badge that is not the axis, stops every command at start.
 
 Exit status: 0 on success, 1 when `check` finds anything, 2 on a usage, input, config or server error.

@@ -32,10 +32,14 @@ its own first-line words, and the badges `serve` shows.
 - **The version axis** (#58): a badge may set `version = true` and, only then, `released = [...]`, the
   released target versions as the labels write them. A second badge with `version = true` (the refusal
   names every prefix that set it), or `released` on a badge that is not the axis, is a `config::Error`
-  from `parse`, so it stops every command, as an undeclared `extra` does. Both keys default off and
-  are left out of `Badge`'s JSON when off, so `/api/families`' `badges` keeps its old entries for a
+  from `parse`, so it stops every command, as an undeclared `extra` does. Each key defaults off and
+  is left out of `Badge`'s JSON when off, so `/api/families`' `badges` keeps its old entries for a
   config without them. The key names are the worker's (2026-12-16, the issue left them open): one word
-  each, as `extra` and `missing` are. What `serve` does with them: [serving-the-viewer](serving-the-viewer.md).
+  each, as `extra` and `missing` are.
+- **`dropped = [...]`** (#61) sits beside `released` under the same refusal (one loop in `parse`): the
+  labels, whole and compared as written, that mark a root closed as not done. A key on the axis badge
+  and not a top-level one (maintainer, 2026-12-24), since only the version grouping reads it, and gltree
+  knows no such label by name. The key's name is the worker's. What `serve` does with them: [serving-the-viewer](serving-the-viewer.md).
 - **Unknown keys and values stop every command**, naming the known ones (`#[serde(deny_unknown_fields)]`
   on `File`). So a config still naming retired settings (`origin_word`, `links`) fails, and a gltree
   older than a key a consumer adds fails on that consumer's config — the reason a consumer writes a
@@ -72,7 +76,7 @@ its own first-line words, and the badges `serve` shows.
 - [judging-an-items-state](judging-an-items-state.md) — the policy is built here.
 - [holding-references-in-the-header](holding-references-in-the-header.md) — `extra_keys` decides which `[extra]` keys `parse` accepts.
 - [checking-the-tracker](checking-the-tracker.md) — `old_head_keys` widens `old-header`, and so does `extra_keys`: a body opening with a declared key's line is reported.
-- [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there, and the version axis groups its roots; a key renamed here is a page that shows nothing.
+- [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there, and the version axis groups its roots, `dropped` setting some apart; a key renamed here is a page that shows nothing.
 - [checking-the-tracker](checking-the-tracker.md) — the version axis's prefix is what `no-version` looks for on every open root.
 
 ## Known holes / open

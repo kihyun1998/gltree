@@ -148,7 +148,12 @@ impl Repo {
             .iter()
             .find(|b| b.version)
             .map_or(Value::Null, |b| {
-                versions::to_json(&versions::groups(&nodes, &b.prefix, &b.released))
+                versions::to_json(&versions::groups(
+                    &nodes,
+                    &b.prefix,
+                    &b.released,
+                    &b.dropped,
+                ))
             });
         Ok((tree::to_json(&nodes), groups, config))
     }
