@@ -138,6 +138,15 @@ pub(crate) fn clone_declaring_extra_marker(name: &str) -> Scratch {
     dir
 }
 
+pub(crate) fn clone_with_config(name: &str, config: &str) -> Scratch {
+    let dir = clone_declaring_extra_marker(name);
+    std::fs::write(dir.join(".gltree.toml"), config).unwrap();
+    dir
+}
+
+pub(crate) const AXIS: &str =
+    "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\n";
+
 pub(crate) fn clone_with_origin(name: &str) -> Scratch {
     clone_of(name, "https://gitlab.example.invalid/team/app.git")
 }

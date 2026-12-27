@@ -36,12 +36,7 @@ fn a_clean_tracker_checks_with_exit_0() {
 
 #[test]
 fn a_version_axis_in_the_config_reports_an_open_root_without_its_label() {
-    let dir = clone_without_config("check-no-version");
-    std::fs::write(
-        dir.join(".gltree.toml"),
-        "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\n",
-    )
-    .unwrap();
+    let dir = clone_with_config("check-no-version", AXIS);
     let snap = dir.join("tracker.json");
     std::fs::write(
         &snap,
@@ -50,21 +45,23 @@ fn a_version_axis_in_the_config_reports_an_open_root_without_its_label() {
     )
     .unwrap();
     let out = gltree_in(&dir, &["check", "--snapshot", snap.to_str().unwrap()]);
-    assert_eq!(out.status.code(), Some(1));
     assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
-        "no-version                 #2  open root with no `target::` label\n1 anomalies\n"
+        text_of(&out),
+        (
+            Some(1),
+            "no-version                 #2  open root with no `target::` label\n1 anomalies\n"
+                .into(),
+            String::new()
+        )
     );
 }
 
 #[test]
 fn a_version_axis_reports_a_root_closed_since_versioning_began_unless_its_label_says_dropped() {
-    let dir = clone_without_config("check-no-version-closed");
-    std::fs::write(
-        dir.join(".gltree.toml"),
-        "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\ndropped = [\"wontfix\"]\n",
-    )
-    .unwrap();
+    let dir = clone_with_config(
+        "check-no-version-closed",
+        &format!("{AXIS}dropped = [\"wontfix\"]\n"),
+    );
     let snap = dir.join("tracker.json");
     std::fs::write(
         &snap,
@@ -77,12 +74,16 @@ fn a_version_axis_reports_a_root_closed_since_versioning_began_unless_its_label_
     .unwrap();
     let args = ["check", "--snapshot", snap.to_str().unwrap()];
     let out = gltree_in(&dir, &args);
-    assert_eq!(out.status.code(), Some(1));
     assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
-        "no-version                 #3  closed root with no `target::` label\n\
-         no-version                 #5  open root with no `target::` label\n\
-         2 anomalies\n"
+        text_of(&out),
+        (
+            Some(1),
+            "no-version                 #3  closed root with no `target::` label\n\
+             no-version                 #5  open root with no `target::` label\n\
+             2 anomalies\n"
+                .into(),
+            String::new()
+        )
     );
     let out = gltree_in(&dir, &[&args[..], &["--json"]].concat());
     assert_eq!(out.status.code(), Some(1));

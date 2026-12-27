@@ -174,6 +174,11 @@ impl RepoConfig {
         }
     }
 
+    /// The badge that is the version axis; `parse` admits at most one.
+    pub fn version_axis(&self) -> Option<&Badge> {
+        self.badges.iter().find(|b| b.version)
+    }
+
     /// Refuses a write in a repo that has not committed a config file.
     pub fn require_opt_in(&self) -> Result<(), tracker::Error> {
         if self.present {

@@ -14,12 +14,6 @@ impl Drop for Served {
     }
 }
 
-fn clone_with_config(name: &str, config: &str) -> Scratch {
-    let dir = clone_declaring_extra_marker(name);
-    std::fs::write(dir.join(".gltree.toml"), config).unwrap();
-    dir
-}
-
 const BADGES: &str = "extra_keys = [\"marker\"]\n\n[[badges]]\nprefix = \"SP\"\nname = \"Spec\"\nextra = \"marker\"\nmissing = \"none yet\"\n";
 
 fn serve_in(dir: &Path, snapshot: &str) -> Served {
@@ -183,8 +177,6 @@ const VERSIONED: &str = r#"[
  {"iid": 12, "title": "one oh one", "state": "open", "desc": "", "labels": ["target::1.0.1"]},
  {"iid": 13, "title": "one oh, as a tag", "state": "open", "desc": "", "labels": ["target::v1.0"]}
 ]"#;
-
-const AXIS: &str = "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\n";
 
 fn served_versions(name: &str, config: &str) -> serde_json::Value {
     let dir = clone_with_config(name, config);

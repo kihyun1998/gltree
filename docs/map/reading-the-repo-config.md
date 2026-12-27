@@ -63,7 +63,7 @@ its own first-line words, and the badges `serve` shows.
   folder as the path it registers.
 
 ## Code
-- `src/adapters/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::require_opt_in, RepoConfig::of_clone, bare_key, toplevel`
+- `src/adapters/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::version_axis, RepoConfig::require_opt_in, RepoConfig::of_clone, bare_key, toplevel`
 - `src/cli/dispatch.rs — run_in_clone` (reads the config once, before the command); `src/cli/serve.rs — serve_alone`; `src/cli/sources.rs — registered_config`
 - `src/adapters/repos.rs — clone_at` (calls `toplevel`)
 

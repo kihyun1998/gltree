@@ -93,14 +93,10 @@ fn run_in_clone(command: InClone) -> Result<ExitCode, Box<dyn std::error::Error>
                 policy.as_ref(),
                 &config.extra_keys,
                 &config.old_head_keys,
-                config
-                    .badges
-                    .iter()
-                    .find(|b| b.version)
-                    .map(|b| versions::VersionAxis {
-                        prefix: &b.prefix,
-                        dropped: &b.dropped,
-                    }),
+                config.version_axis().map(|b| versions::VersionAxis {
+                    prefix: &b.prefix,
+                    dropped: &b.dropped,
+                }),
             );
             if json {
                 writeln!(

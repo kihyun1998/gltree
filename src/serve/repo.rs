@@ -143,18 +143,14 @@ impl Repo {
             None => self.kept().config.clone(),
         };
         let nodes = tree::tree(tracker.as_ref(), config.scheme().as_ref(), None)?;
-        let groups = config
-            .badges
-            .iter()
-            .find(|b| b.version)
-            .map_or(Value::Null, |b| {
-                versions::to_json(&versions::groups(
-                    &nodes,
-                    &b.prefix,
-                    &b.released,
-                    &b.dropped,
-                ))
-            });
+        let groups = config.version_axis().map_or(Value::Null, |b| {
+            versions::to_json(&versions::groups(
+                &nodes,
+                &b.prefix,
+                &b.released,
+                &b.dropped,
+            ))
+        });
         Ok((tree::to_json(&nodes), groups, config))
     }
 

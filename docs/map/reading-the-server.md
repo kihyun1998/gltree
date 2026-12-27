@@ -192,7 +192,8 @@ the walk this adapter serves, not the adapter.
   marks and a UTF-8 one it read each; it refused UTF-16 cut inside a character, half a surrogate pair,
   and UTF-16 with no mark (run 2026-12-23).
 - GitLab CE GraphQL and REST: the GitLab docs — summarized, binding; what rests on them needs
-  confirming against a server (same build).
+  confirming against a server (same build). Its source tree, gitlab.com/gitlab-org/gitlab — raw,
+  binding (same build).
 - The issue search API is rate-limited ("requested with the search argument too many times") and
   matches text anywhere in a body; the walk does not use it
   ([ADR-0001](../adr/0001-the-child-records-its-parent-and-links-are-the-way-down.md)).
