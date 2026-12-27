@@ -10,6 +10,7 @@ use gltree::core::migrate;
 use gltree::core::roots;
 use gltree::core::show;
 use gltree::core::tree;
+use gltree::core::versions;
 use gltree::core::write;
 use gltree::update;
 use std::io::Write;
@@ -96,7 +97,10 @@ fn run_in_clone(command: InClone) -> Result<ExitCode, Box<dyn std::error::Error>
                     .badges
                     .iter()
                     .find(|b| b.version)
-                    .map(|b| b.prefix.as_str()),
+                    .map(|b| versions::VersionAxis {
+                        prefix: &b.prefix,
+                        dropped: &b.dropped,
+                    }),
             );
             if json {
                 writeln!(

@@ -99,8 +99,12 @@ _Avoid_: milestone (GitLab's own feature, which gltree does not read)
 A target version the repo config lists under the version axis's `released`. gltree infers no release from issue states.
 
 **Dropped root**:
-A root closed as not done: closed, with no target version, and carrying a label the repo config lists under the version axis's `dropped`. `serve` groups these apart from the roots with no target version; gltree knows no such label by name.
+A root closed as not done: closed, with no target version, and carrying a label the repo config lists under the version axis's `dropped`. `serve` groups these apart from the roots with no target version, and `check` does not report them for having none; gltree knows no such label by name.
 _Avoid_: wontfix (one tracker's label), not done (reads as still to do)
+
+**Versioned since**:
+The moment the first root with a target version closed: the earliest closing time among those roots, worked out from the tracker on every `check`. A root that closed before it needs no target version; with no such root closed, no closed root does.
+_Avoid_: start date (nobody sets it)
 
 **Repo config**:
 The file a consuming repo commits to say it uses gltree and which root label, relation scheme, state policy, extra keys and badges it takes.

@@ -20,6 +20,31 @@ pub struct Group {
     pub dropped: bool,
 }
 
+/// The version axis the repo config sets, as the rules about a root's target version read it.
+#[derive(Debug, Clone, Copy)]
+pub struct VersionAxis<'a> {
+    /// What the label of a root's target version starts with.
+    pub prefix: &'a str,
+    /// The labels, whole, that mark a root closed as not done.
+    pub dropped: &'a [String],
+}
+
+impl VersionAxis<'_> {
+    fn values<'l>(&self, labels: &'l [String]) -> impl Iterator<Item = &'l str> {
+        labels.iter().filter_map(|l| l.strip_prefix(self.prefix))
+    }
+
+    pub(crate) fn has_target_version(&self, labels: &[String]) -> bool {
+        self.values(labels).next().is_some()
+    }
+
+    pub(crate) fn is_dropped(&self, state: State, labels: &[String]) -> bool {
+        state == State::Closed
+            && !self.has_target_version(labels)
+            && labels.iter().any(|l| self.dropped.contains(l))
+    }
+}
+
 fn parts(value: &str) -> Option<Vec<&str>> {
     let rest = value.strip_prefix('v').unwrap_or(value);
     let parts: Vec<&str> = rest.split('.').collect();
@@ -59,22 +84,14 @@ pub fn groups(roots: &[Node], prefix: &str, released: &[String], dropped: &[Stri
     let mut by_value: BTreeMap<&str, Vec<&Node>> = BTreeMap::new();
     let mut none = Vec::new();
     let mut set_apart = Vec::new();
-    let is_dropped =
-        |r: &Node| r.state == State::Closed && r.labels.iter().any(|l| dropped.contains(l));
+    let axis = VersionAxis { prefix, dropped };
     for root in roots {
-        let values: Vec<&str> = root
-            .labels
-            .iter()
-            .filter_map(|l| l.strip_prefix(prefix))
-            .collect();
-        if values.is_empty() {
-            if is_dropped(root) {
-                set_apart.push(root);
-            } else {
-                none.push(root);
-            }
+        if axis.is_dropped(root.state, &root.labels) {
+            set_apart.push(root);
+        } else if !axis.has_target_version(&root.labels) {
+            none.push(root);
         }
-        for value in values {
+        for value in axis.values(&root.labels) {
             by_value.entry(value).or_default().push(root);
         }
     }

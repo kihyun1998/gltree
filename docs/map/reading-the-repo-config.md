@@ -27,8 +27,9 @@ its own first-line words, and the badges `serve` shows.
 - **`[[badges]]`** (#27): each `prefix` (not empty) and `name`, an optional `extra` and an optional
   `missing`; a badge takes no other key (`deny_unknown_fields` on `Badge`). An `extra` not in
   `extra_keys` stops every command, not only `serve`, since the check is in `parse`. The key names
-  were picked by the worker (2026-11-19); `serve` is the only reader
-  ([serving-the-viewer](serving-the-viewer.md)).
+  were picked by the worker (2026-11-19); `serve` reads them all
+  ([serving-the-viewer](serving-the-viewer.md)), `check` only the version axis's `prefix` and `dropped`
+  ([checking-the-tracker](checking-the-tracker.md)).
 - **The version axis** (#58): a badge may set `version = true` and, only then, `released = [...]`, the
   released target versions as the labels write them. A second badge with `version = true` (the refusal
   names every prefix that set it), or `released` on a badge that is not the axis, is a `config::Error`
@@ -38,8 +39,9 @@ its own first-line words, and the badges `serve` shows.
   each, as `extra` and `missing` are.
 - **`dropped = [...]`** (#61) sits beside `released` under the same refusal (one loop in `parse`): the
   labels, whole and compared as written, that mark a root closed as not done. A key on the axis badge
-  and not a top-level one (maintainer, 2026-12-24), since only the version grouping reads it, and gltree
-  knows no such label by name. The key's name is the worker's. What `serve` does with them: [serving-the-viewer](serving-the-viewer.md).
+  and not a top-level one (maintainer, 2026-12-24), since only the version grouping read it then, and
+  gltree knows no such label by name. The key's name is the worker's. What `serve` does with them:
+  [serving-the-viewer](serving-the-viewer.md); what `check` does (#69): [checking-the-tracker](checking-the-tracker.md).
 - **Unknown keys and values stop every command**, naming the known ones (`#[serde(deny_unknown_fields)]`
   on `File`). So a config still naming retired settings (`origin_word`, `links`) fails, and a gltree
   older than a key a consumer adds fails on that consumer's config — the reason a consumer writes a
@@ -77,7 +79,7 @@ its own first-line words, and the badges `serve` shows.
 - [holding-references-in-the-header](holding-references-in-the-header.md) — `extra_keys` decides which `[extra]` keys `parse` accepts.
 - [checking-the-tracker](checking-the-tracker.md) — `old_head_keys` widens `old-header`, and so does `extra_keys`: a body opening with a declared key's line is reported.
 - [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there, and the version axis groups its roots, `dropped` setting some apart; a key renamed here is a page that shows nothing.
-- [checking-the-tracker](checking-the-tracker.md) — the version axis's prefix is what `no-version` looks for on every open root.
+- [checking-the-tracker](checking-the-tracker.md) — the version axis's prefix is what `no-version` looks for on a root, and its `dropped` labels are what excuse a closed one.
 
 ## Known holes / open
 - `root_label` is parsed and defaulted but nothing reads it (`git grep root_label -- src`: only `src/adapters/config.rs`) (commit 6be32e0, 2026-10-22, recorded it; still true at HEAD).

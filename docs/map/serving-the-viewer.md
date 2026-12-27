@@ -631,7 +631,9 @@ reasons below.
   reads the groups and computes none (`page.data.versions`).
   - **Dropped roots** (#61): a closed root with no version that carries a label listed as `dropped` is
     in a group of its own (`value` `null`, `dropped` true) instead of the group of roots with none,
-    which so holds only roots that still need a version. Decided by the maintainer (2026-12-24): a root
+    which so holds no root closed as not done; it keeps the roots closed before the repo had target
+    versions, which `check` does not report (#69, [checking-the-tracker](checking-the-tracker.md)).
+    Decided by the maintainer (2026-12-24): a root
     with a version stays under it and its progress counts as before; an open root with the label stays
     under "No version"; closed is the root's own state, not `is_finished`, so one closed over an open
     child is in the group and shows under To do. The group comes last in the JSON: drawn in that order
@@ -849,7 +851,7 @@ reasons below.
 
 ## Code
 - `src/serve/mod.rs — JSON_VERSION, DEFAULT_PORT`
-- `src/core/versions.rs — Group, parts, by_number, order, groups, to_json`; `src/core/tree.rs — is_finished`
+- `src/core/versions.rs — Group, VersionAxis, parts, by_number, order, groups, to_json`; `src/core/tree.rs — is_finished`
 - `src/serve/keeper.rs — Keeper`
 - `src/serve/repo.rs — Open, Configure, Repo, Repo::at, Repo::started, Kept, Kept::new, Done, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::read_at, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
 - `src/serve/app.rs — App, Shown, App::of_clone, App::of_snapshot, App::of_registered, App::start, App::sync, App::read_first, App::repos_json, App::repo, App::register, App::unregister, App::settings_json, App::change_settings, App::ours`

@@ -156,8 +156,10 @@ Kinds: `header` (a block out of form, with the reason), `old-header` (a body sti
 first-line head such as `Blocked by: #4`, by the same rule `migrate` reads one), `task`,
 `missing-parent`, `missing-reference`, `unlinked`, `stray-link` (a link no reference on either end explains), `derived` (a list gltree
 keeps that the truth does not give; `gltree sync` rewrites it), `blocker-cycle`, `cycle`,
-`no-version` (an open root with no label under the version axis's prefix, where `.gltree.toml`
-sets one), `closed-parent-open-child`, `open-parent-all-closed`. Every number but the item's own under `parent`,
+`no-version` (a root with no label under the version axis's prefix, where `.gltree.toml` sets one:
+every open root, and a closed one that closed at or after the first root with such a label did, unless
+it carries one of the axis's `dropped` labels or its `closed_at` is not recorded),
+`closed-parent-open-child`, `open-parent-all-closed`. Every number but the item's own under `parent`,
 `from`, `related` and `blocked_by` needs its `relates_to` link, and every link needs a reference.
 `--json` prints `{"version": 1, "findings": [{kind, item, detail}]}`.
 
@@ -548,9 +550,10 @@ a version (`0.9` before `0.13`, `v0.9.0` before `v0.10.0`, `3.0.9` before `3.0.2
 as the labels write them, so `"1.0"` does not mark a root labelled `v1.0`; a listed version no root
 carries is not shown. gltree takes a release from this list only, never from issue states. `dropped`
 lists whole labels: a closed root that carries one of them and no version is a dropped root, shown
-under "Dropped", so "No version" holds only roots that still need one, and left out of this badge's
-`missing` text and count. An open root stays under "No version", and a root with a version stays under
-it and counts in its progress. A second badge with `version = true`, or `released` or `dropped` on a
+under "Dropped" and not "No version", left out of this badge's `missing` text and count, and not
+reported by `check` as `no-version`. "No version" also holds the roots closed before any root with
+a version closed, which `check` does not report either. An open root stays under "No version", and a
+root with a version stays under it and counts in its progress. A second badge with `version = true`, or `released` or `dropped` on a
 badge that is not the axis, stops every command at start.
 
 Exit status: 0 on success, 1 when `check` finds anything, 2 on a usage, input, config or server error.

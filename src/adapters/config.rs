@@ -58,7 +58,8 @@ pub struct Badge {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub released: Vec<String>,
     /// The labels, whole, that mark a root closed as not done; `serve` groups a closed root carrying
-    /// one and no version apart from the roots with no version. Only the version axis takes it.
+    /// one and no version apart from the roots with no version, and `check` asks no version of it.
+    /// Only the version axis takes it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dropped: Vec<String>,
 }

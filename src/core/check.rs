@@ -5,6 +5,7 @@ use crate::core::header;
 use crate::core::item::{Item, State};
 use crate::core::migrate::{self, Words};
 use crate::core::scheme::RelationScheme;
+use crate::core::versions::VersionAxis;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -84,15 +85,15 @@ pub fn check(
     check_with(items, scheme, policy, extra_keys, &[], None)
 }
 
-/// `check`, with the repo's own first-line words added to the ones `old-header` knows, and the
-/// label prefix of its version axis, under which every open root carries a label.
+/// `check`, with the repo's own first-line words added to the ones `old-header` knows, and its
+/// version axis, under which a root carries a label.
 pub fn check_with(
     items: &[Item],
     scheme: &dyn RelationScheme,
     policy: &dyn StatePolicy,
     extra_keys: &[String],
     old_head_keys: &[String],
-    version_prefix: Option<&str>,
+    version_axis: Option<VersionAxis>,
 ) -> Vec<Finding> {
     let by: HashMap<u64, &Item> = items.iter().map(|it| (it.iid, it)).collect();
     let mut sorted: Vec<&Item> = items.iter().collect();
@@ -110,6 +111,17 @@ pub fn check_with(
     let names = |a: u64, b: u64| refs.get(&a).is_some_and(|r| r.iter().any(|(_, n)| *n == b));
     let naming = derived::naming_index(items);
     let words = Words::of_old_head_keys(old_head_keys);
+    let versioned_since = version_axis.and_then(|axis| {
+        items
+            .iter()
+            .filter(|it| {
+                it.state == State::Closed
+                    && axis.has_target_version(&it.labels)
+                    && scheme.parent_of(it).is_none()
+            })
+            .filter_map(|it| it.closed_at.as_deref())
+            .min()
+    });
     let mut out = Vec::new();
     for it in sorted {
         let mut stale = Vec::new();
@@ -232,12 +244,23 @@ pub fn check_with(
             children: &cs,
             descendants: &ds,
         };
-        if let Some(prefix) = version_prefix
+        if let Some(axis) = version_axis
             && p.is_none()
-            && it.state == State::Open
-            && !it.labels.iter().any(|l| l.starts_with(prefix))
+            && !axis.has_target_version(&it.labels)
+            && !axis.is_dropped(it.state, &it.labels)
         {
-            add("no-version", format!("open root with no `{prefix}` label"));
+            let judged = match it.state {
+                State::Open => true,
+                State::Closed => versioned_since
+                    .zip(it.closed_at.as_deref())
+                    .is_some_and(|(since, at)| at >= since),
+            };
+            if judged {
+                add(
+                    "no-version",
+                    format!("{} root with no `{}` label", it.state.as_str(), axis.prefix),
+                );
+            }
         }
         if let Some((kind, detail)) = policy.judge(it, &family) {
             add(kind, detail.into());
@@ -333,7 +356,10 @@ mod tests {
             &RootsOnly,
             &[],
             &[],
-            Some("target::"),
+            Some(VersionAxis {
+                prefix: "target::",
+                dropped: &["wontfix".into()],
+            }),
         )
         .iter()
         .map(|f| (f.kind, f.iid))
@@ -345,20 +371,101 @@ mod tests {
         it
     }
 
+    fn closed(iid: u64, at: Option<&str>, labels: &[&str]) -> Item {
+        let mut it = labelled(item(iid, Closed, "", &[]), labels);
+        it.closed_at = at.map(String::from);
+        it
+    }
+
     #[test]
     fn a_version_axis_reports_an_open_root_with_no_label_under_its_prefix() {
         let items = [
             labelled(item(1, Open, "", &[2]), &["target::v1"]),
             labelled(item(2, Open, &p(1), &[1]), &[]),
-            labelled(item(3, Open, "", &[]), &["bug", "target"]),
+            labelled(item(3, Open, "", &[]), &["bug", "target", "area::web"]),
             labelled(item(4, Closed, "", &[]), &[]),
         ];
         assert_eq!(versioned(&items), [("no-version", 3)]);
     }
 
     #[test]
+    fn a_closed_root_with_no_version_is_reported_once_a_versioned_root_has_closed() {
+        let items = [
+            closed(1, Some("2026-12-02T09:00:00Z"), &["target::v1"]),
+            closed(2, Some("2026-12-02T10:00:00Z"), &["bug"]),
+        ];
+        assert_eq!(versioned(&items), [("no-version", 2)]);
+        assert!(versioned(&items[1..]).is_empty());
+    }
+
+    #[test]
+    fn a_closed_root_is_judged_from_the_moment_the_first_versioned_root_closed() {
+        let items = [
+            closed(1, Some("2026-12-02T12:00:00Z"), &["target::v2"]),
+            closed(2, Some("2026-12-02T09:00:00Z"), &["target::v1"]),
+            closed(3, Some("2026-12-02T08:59:59Z"), &[]),
+            closed(4, Some("2026-12-02T09:00:00Z"), &[]),
+            closed(5, Some("2026-12-02T10:00:00Z"), &[]),
+        ];
+        assert_eq!(versioned(&items), [("no-version", 4), ("no-version", 5)]);
+    }
+
+    #[test]
+    fn a_child_is_never_judged_and_its_label_starts_nothing() {
+        let child = |mut it: Item| {
+            (it.desc, it.links) = (p(1), Some(vec![1]));
+            it
+        };
+        let items = [
+            labelled(item(1, Open, "", &[2, 3, 6]), &["target::v1"]),
+            child(closed(2, Some("2026-12-01T09:00:00Z"), &["target::v1"])),
+            child(closed(3, Some("2026-12-04T09:00:00Z"), &[])),
+            closed(4, Some("2026-12-02T09:00:00Z"), &[]),
+            closed(5, Some("2026-12-03T09:00:00Z"), &["target::v1"]),
+            child(item(6, Open, "", &[])),
+        ];
+        assert_eq!(versioned(&items), []);
+    }
+
+    #[test]
+    fn a_closed_root_with_a_dropped_label_needs_no_version_and_an_open_one_does() {
+        let items = [
+            closed(1, Some("2026-12-02T09:00:00Z"), &["target::v1"]),
+            closed(2, Some("2026-12-02T10:00:00Z"), &["bug", "wontfix"]),
+            closed(3, Some("2026-12-02T10:00:00Z"), &["wontfix-later"]),
+            labelled(item(4, Open, "", &[]), &["wontfix"]),
+        ];
+        assert_eq!(versioned(&items), [("no-version", 3), ("no-version", 4)]);
+    }
+
+    #[test]
+    fn a_closing_date_not_recorded_is_neither_judged_nor_a_start() {
+        let items = [
+            closed(1, None, &["target::v1"]),
+            closed(2, Some("2026-12-02T10:00:00Z"), &[]),
+            closed(3, None, &[]),
+        ];
+        assert_eq!(versioned(&items), []);
+        let mut items = items.to_vec();
+        items.push(closed(4, Some("2026-12-02T09:00:00Z"), &["target::v1"]));
+        assert_eq!(versioned(&items), [("no-version", 2)]);
+    }
+
+    #[test]
+    fn an_open_root_with_a_version_starts_nothing() {
+        let mut reopened = labelled(item(1, Open, "", &[]), &["target::v1"]);
+        reopened.closed_at = Some("2026-12-02T09:00:00Z".into());
+        let items = [reopened, closed(2, Some("2026-12-02T10:00:00Z"), &[])];
+        assert_eq!(versioned(&items), []);
+    }
+
+    #[test]
     fn without_a_version_axis_a_root_needs_no_label() {
-        let items = [labelled(item(3, Open, "", &[]), &[])];
+        let items = [
+            closed(1, Some("2026-12-02T09:00:00Z"), &["target::v1"]),
+            closed(2, Some("2026-12-02T10:00:00Z"), &[]),
+            labelled(item(3, Open, "", &[]), &[]),
+        ];
         assert!(kinds(&items).is_empty());
     }
 

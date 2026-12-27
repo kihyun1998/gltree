@@ -39,11 +39,27 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
   per list, naming the `gltree sync N` that fixes it. `related` is judged as the union of both ends,
   so only a missing mirror is reported.
 - **`no-version`** (#65): where the repo config's version axis (the badge with `version = true`,
-  [reading-the-repo-config](reading-the-repo-config.md)) is set, an open root carrying no label that
-  starts with its prefix. A child takes its root's version, so it is not judged. A closed root is not
-  judged either: one closed as not done is left without a version on purpose. The config can now say
-  which those are (`dropped`, #61), and `check` does not read it: whether a closed root with neither a
-  version nor a dropped label is a finding is open. Source: `check_with`'s `version_prefix`.
+  [reading-the-repo-config](reading-the-repo-config.md)) is set, a root carrying no label that
+  starts with its prefix. A child takes its root's version, so it is not judged. An open root is always
+  judged. A closed one is judged from the *versioned since* moment on, unless it carries a label the
+  axis lists as `dropped` (#69, maintainer, 2026-12-24):
+  - *Versioned since* is the earliest `closed_at` among the closed roots with a version, worked out on
+    every run and set by no config key; no such root closed, no closed root judged. Without the bound,
+    `check` would report every root closed before the repo had target versions: 560 and 123 on two
+    real trackers, against 1 and 0 with it (8 and 25 where `dropped` is not set; measured
+    2026-12-24). Without `dropped`, a root closed as not done is reported, which is the sign to set it.
+  - It moves back when a version label is put on a root closed long ago, and the roots closed since
+    then may be reported at once (accepted, maintainer, 2026-12-28).
+  - A closed root with no `closed_at` is not judged, and sets no moment
+    ([not recorded is not none](not-recorded-is-not-none.md)).
+  - `closed_at` is compared as text. One server writes every time in one zone (`value.iso8601` in
+    GitLab's `app/graphql/types/time_type.rb`; the zone is `gitlab.time_zone`,
+    `config/initializers/time_zone.rb`; read 2026-12-28), so text order is time order, but for the
+    hour a daylight saving change repeats where that zone has one.
+  - `serve`'s "No version" group keeps every closed root with no version, whenever it closed.
+
+  Source: `check_with`'s `version_axis` and `versioned_since`; `versions::VersionAxis` holds the
+  tests for a target version and for a dropped root, which `serve`'s groups use too.
 - **Cycles**: `blocker-cycle` when following `blocked_by` comes back to the item; `cycle` when
   following parents up does, so an item under a loop is reported with the loop's members.
 - **The full read** is paged GraphQL, 100 items a page, with type, labels and link ends; an item
@@ -60,7 +76,7 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
   of another rule that goes through it is not also a test of `derived`.
 
 ## Code
-- `src/core/check.rs — Finding, check, check_with, render, to_json, JSON_VERSION`
+- `src/core/check.rs — Finding, check, check_with, render, to_json, JSON_VERSION`; `src/core/versions.rs — VersionAxis`
 - `src/cli/commands.rs — Command::Check`; `src/cli/dispatch.rs — run_in_clone`
 - `tests/cli/check.rs — check_matches_its_golden_and_exits_1, check_json_lists_each_finding`; `tests/golden/check.txt`; `tests/fixtures/tracker.json`
 
@@ -72,7 +88,7 @@ snapshot), one finding per break, in a fixed order; exit 1 when there is any.
 ## Cross-cutting invariants
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — every link of every item, or the read fails.
 - [Every reference has a link](every-reference-has-a-link.md) — `unlinked` and `stray-link` are its check.
-- [Not recorded is not none](not-recorded-is-not-none.md) — `links: None` silences the link findings.
+- [Not recorded is not none](not-recorded-is-not-none.md) — `links: None` silences the link findings, and `closed_at: None` leaves a closed root out of `no-version`.
 
 ## Blast radius
 - [the-command-line-contract](the-command-line-contract.md) — kind names, the text line and exit 1 are read by callers; `--json` is versioned.

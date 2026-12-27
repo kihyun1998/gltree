@@ -58,6 +58,45 @@ fn a_version_axis_in_the_config_reports_an_open_root_without_its_label() {
 }
 
 #[test]
+fn a_version_axis_reports_a_root_closed_since_versioning_began_unless_its_label_says_dropped() {
+    let dir = clone_without_config("check-no-version-closed");
+    std::fs::write(
+        dir.join(".gltree.toml"),
+        "[[badges]]\nprefix = \"target::\"\nname = \"Target\"\nversion = true\ndropped = [\"wontfix\"]\n",
+    )
+    .unwrap();
+    let snap = dir.join("tracker.json");
+    std::fs::write(
+        &snap,
+        r#"[{"iid": 1, "title": "a", "state": "closed", "closed_at": "2026-12-01T09:00:00Z", "labels": ["bug"], "links": []},
+            {"iid": 2, "title": "b", "state": "closed", "closed_at": "2026-12-02T09:00:00Z", "labels": ["target::1.0"], "links": []},
+            {"iid": 3, "title": "c", "state": "closed", "closed_at": "2026-12-03T09:00:00Z", "labels": ["bug"], "links": []},
+            {"iid": 4, "title": "d", "state": "closed", "closed_at": "2026-12-03T09:00:00Z", "labels": ["wontfix"], "links": []},
+            {"iid": 5, "title": "e", "state": "open", "labels": [], "links": []}]"#,
+    )
+    .unwrap();
+    let args = ["check", "--snapshot", snap.to_str().unwrap()];
+    let out = gltree_in(&dir, &args);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "no-version                 #3  closed root with no `target::` label\n\
+         no-version                 #5  open root with no `target::` label\n\
+         2 anomalies\n"
+    );
+    let out = gltree_in(&dir, &[&args[..], &["--json"]].concat());
+    assert_eq!(out.status.code(), Some(1));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        v,
+        serde_json::json!({"version": 1, "findings": [
+            {"kind": "no-version", "item": 3, "detail": "closed root with no `target::` label"},
+            {"kind": "no-version", "item": 5, "detail": "open root with no `target::` label"},
+        ]})
+    );
+}
+
+#[test]
 fn an_item_naming_its_own_number_is_never_reported_as_unlinked_to_itself() {
     let dir = outside_a_clone("check-self-reference");
     let snap = dir.join("tracker.json");
