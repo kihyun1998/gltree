@@ -1,5 +1,6 @@
 //! The API address, token and CA certificate for a host, from the user's glab login.
 
+use super::remote::Remote;
 use crate::tracker::Error;
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -266,7 +267,14 @@ impl GlabConfig {
         })
     }
 
-    fn token(&self, host: &str, env: &dyn Fn(&str) -> Option<String>) -> Result<String, Error> {
+    fn token(
+        &self,
+        remote: &Remote,
+        api_base: &str,
+        env: &dyn Fn(&str) -> Option<String>,
+        glab: &AskGlab,
+    ) -> Result<String, Error> {
+        let host = &remote.host;
         let default_host = self.default_host(env);
         let trusted = self.trusts(host, &default_host);
         let unreadable = |why: String| Error::unreadable("the glab login", why);
@@ -279,16 +287,82 @@ impl GlabConfig {
             }
             None => {}
         }
-        non_empty(self.entry(host).and_then(|h| h.token.clone())).ok_or_else(|| {
+        let stored = self.stored_token(remote, api_base, glab);
+        stored.map_err(|why| {
             let and_host = if trusted {
                 String::new()
             } else {
                 format!(" and {HOST_ENV}={host}")
             };
             unreadable(format!(
-                "no token for {host}: glab's config file holds none (glab may keep it in the OS keyring); set {TOKEN_ENV}{and_host}"
+                "no token for {host}: {why}; set {TOKEN_ENV}{and_host}"
             ))
         })
+    }
+
+    fn stored_token(
+        &self,
+        remote: &Remote,
+        api_base: &str,
+        glab: &AskGlab,
+    ) -> Result<String, String> {
+        let Some(entry) = self.entry(&remote.host) else {
+            return Err("glab's config holds no login for it".into());
+        };
+        if let Some(token) = non_empty(entry.token.clone()) {
+            return Ok(token);
+        }
+        glab(&format!("https://{}/{}", remote.host, remote.path))
+            .and_then(|answer| token_in(&answer, api_base))
+            .map_err(|why| format!("glab's config file holds none, and {why}"))
+    }
+}
+
+/// Asks glab for the login of a project's address and gives back what it answered, or why there is
+/// no answer.
+pub type AskGlab<'a> = dyn Fn(&str) -> Result<Vec<u8>, String> + 'a;
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+enum GlabAnswer {
+    Success {
+        instance_url: String,
+        token: GlabToken,
+    },
+    Error {
+        message: String,
+    },
+}
+
+#[derive(Deserialize)]
+struct GlabToken {
+    #[serde(rename = "type")]
+    kind: String,
+    token: String,
+}
+
+fn token_in(answer: &[u8], api_base: &str) -> Result<String, String> {
+    let first = serde_json::Deserializer::from_slice(answer)
+        .into_iter::<GlabAnswer>()
+        .next();
+    let Some(Ok(answer)) = first else {
+        return Err("`glab auth credential-helper` gave no answer gltree can read; it needs glab 1.85.0 or later".into());
+    };
+    let address = |spelled: &str| spelled.trim_end_matches('/').to_ascii_lowercase();
+    match answer {
+        GlabAnswer::Error { message } => Err(format!("glab says: {message}")),
+        GlabAnswer::Success { instance_url, .. } if address(&instance_url) != address(api_base) => {
+            Err(format!(
+                "glab's token is for {instance_url}, and gltree would send it to {api_base}"
+            ))
+        }
+        GlabAnswer::Success { token, .. } if token.kind == "job-token" => {
+            Err("glab holds only a CI job token, which gltree does not use".into())
+        }
+        GlabAnswer::Success { token, .. } if token.token.is_empty() => {
+            Err("glab answered with an empty token".into())
+        }
+        GlabAnswer::Success { token, .. } => Ok(token.token),
     }
 }
 
@@ -303,15 +377,15 @@ fn non_empty(value: Option<String>) -> Option<String> {
     value.filter(|v| !v.is_empty())
 }
 
-/// The login for `host` from glab's config (`None` when there is no config), with the
-/// environment overrides applied. `host` is `host[:port]`, as [`Remote::host`] holds it and as
-/// glab writes a `hosts` key; the API address keeps the port unless `api_host` replaces it.
-///
-/// [`Remote::host`]: super::remote::Remote::host
+/// The login for `remote`'s host from glab's config (`None` when there is no config), with the
+/// environment overrides applied. A listed host whose entry holds no token has it asked of `glab`.
+/// The host is `host[:port]`, as glab writes a `hosts` key; the API address keeps the port unless
+/// `api_host` replaces it.
 pub fn login(
     glab_yaml: Option<&[u8]>,
-    host: &str,
+    remote: &Remote,
     env: &dyn Fn(&str) -> Option<String>,
+    glab: &AskGlab,
 ) -> Result<Login, Error> {
     let config: GlabConfig = match glab_yaml {
         Some(y) => utf8(y)
@@ -319,7 +393,7 @@ pub fn login(
             .map_err(|why| Error::malformed("the glab config", why))?,
         None => GlabConfig::default(),
     };
-    let token = config.token(host, env)?;
+    let host = &remote.host;
     let entry = config.entry(host);
     let protocol =
         non_empty(entry.and_then(|h| h.api_protocol.clone())).unwrap_or_else(|| "https".into());
@@ -327,8 +401,10 @@ pub fn login(
     let ca_cert = non_empty(env(CA_ENV))
         .or_else(|| non_empty(entry.and_then(|h| h.ca_cert.clone())))
         .map(PathBuf::from);
+    let api_base = format!("{protocol}://{api_host}");
+    let token = config.token(remote, &api_base, env, glab)?;
     Ok(Login {
-        api_base: format!("{protocol}://{api_host}"),
+        api_base,
         token,
         ca_cert,
     })
@@ -358,6 +434,149 @@ hosts:
 
     fn none(_: &str) -> Option<String> {
         None
+    }
+
+    fn of_host(host: &str) -> Remote {
+        Remote {
+            host: host.into(),
+            path: "team/app".into(),
+        }
+    }
+
+    fn login(
+        yaml: Option<&[u8]>,
+        host: &str,
+        env: &dyn Fn(&str) -> Option<String>,
+    ) -> Result<Login, Error> {
+        super::login(yaml, &of_host(host), env, &|repo| {
+            panic!("glab was asked for {repo}")
+        })
+    }
+
+    const IN_THE_KEYRING: &str = "\
+hosts:
+    gitlab.example.com:
+        use_keyring: \"true\"
+        ca_cert: example.pem
+";
+
+    fn glab_answering(yaml: &str, host: &str, answer: &str) -> Result<Login, Error> {
+        super::login(Some(yaml.as_bytes()), &of_host(host), &none, &|_| {
+            Ok(answer.into())
+        })
+    }
+
+    #[test]
+    fn a_token_glab_keeps_outside_its_config_is_asked_of_glab_for_the_clones_project() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let l = super::login(
+            Some(IN_THE_KEYRING.as_bytes()),
+            &of_host("gitlab.example.com"),
+            &none,
+            &|repo| {
+                asked.borrow_mut().push(repo.to_string());
+                Ok(glab_success("https://gitlab.example.com", "pat", "keyring-token").into())
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            l,
+            Login {
+                api_base: "https://gitlab.example.com".into(),
+                token: "keyring-token".into(),
+                ca_cert: Some("example.pem".into()),
+            }
+        );
+        assert_eq!(asked.into_inner(), ["https://gitlab.example.com/team/app"]);
+    }
+
+    fn glab_success(address: &str, kind: &str, token: &str) -> String {
+        format!(
+            r#"{{"type":"success","instance_url":"{address}","token":{{"type":"{kind}","token":"{token}"}}}}"#
+        )
+    }
+
+    #[test]
+    fn glabs_answer_is_read_for_the_address_gltree_calls_whatever_its_case_or_last_slash() {
+        let entry = |more: &str| format!("hosts:\n    GitLab.example.com:8443:\n{more}");
+        for (more, address) in [
+            ("        user: someone\n", "https://gitlab.example.com:8443"),
+            (
+                "        api_protocol: http\n        api_host: API.example.com/gitlab/\n",
+                "http://api.example.com/gitlab",
+            ),
+        ] {
+            for kind in ["pat", "oauth2"] {
+                let answer = glab_success(address, kind, "keyring-token");
+                for answer in [
+                    answer.clone(),
+                    format!("{answer}\n\u{2022} a notice after it\n"),
+                ] {
+                    let l = glab_answering(&entry(more), "gitlab.example.com:8443", &answer)
+                        .unwrap_or_else(|e| panic!("{address}: {e}"));
+                    assert_eq!(l.token, "keyring-token");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_token_glab_does_not_give_is_an_error_with_its_reason_and_never_the_token() {
+        let here = "https://gitlab.example.com";
+        for (answer, why) in [
+            (
+                r#"{"type":"error","message":"glab is not authenticated. Use glab auth login to authenticate"}"#.to_string(),
+                "glab says: glab is not authenticated. Use glab auth login to authenticate",
+            ),
+            (
+                r#"{"type":"error","code":"keyring_unavailable","host":"gitlab.example.com","message":"the keyring is locked"}"#.into(),
+                "glab says: the keyring is locked",
+            ),
+            (
+                glab_success("https://other.example.com", "pat", "secret"),
+                "glab's token is for https://other.example.com, and gltree would send it to https://gitlab.example.com",
+            ),
+            (
+                glab_success("http://gitlab.example.com", "pat", "secret"),
+                "glab's token is for http://gitlab.example.com, and gltree would send it to https://gitlab.example.com",
+            ),
+            (
+                glab_success(here, "job-token", "secret"),
+                "glab holds only a CI job token, which gltree does not use",
+            ),
+            (glab_success(here, "pat", ""), "glab answered with an empty token"),
+            (String::new(), NOT_AN_ANSWER),
+            ("\n  Manages authentication for glab\n".into(), NOT_AN_ANSWER),
+            (r#"{"type":"success","token":"secret"}"#.into(), NOT_AN_ANSWER),
+            (r#"{"type":"secret"}"#.into(), NOT_AN_ANSWER),
+        ] {
+            let e = glab_answering(IN_THE_KEYRING, "gitlab.example.com", &answer)
+                .unwrap_err()
+                .to_string();
+            assert_eq!(
+                e,
+                format!("cannot read the glab login: no token for gitlab.example.com: glab's config file holds none, and {why}; set GITLAB_TOKEN")
+            );
+            assert!(!e.contains("secret"), "{e}");
+        }
+    }
+
+    const NOT_AN_ANSWER: &str = "`glab auth credential-helper` gave no answer gltree can read; it needs glab 1.85.0 or later";
+
+    #[test]
+    fn a_glab_that_could_not_be_asked_is_an_error_with_the_reason() {
+        let e = super::login(
+            Some(IN_THE_KEYRING.as_bytes()),
+            &of_host("gitlab.example.com"),
+            &none,
+            &|_| Err("glab did not start: not found".into()),
+        )
+        .unwrap_err()
+        .to_string();
+        assert_eq!(
+            e,
+            "cannot read the glab login: no token for gitlab.example.com: glab's config file holds none, and glab did not start: not found; set GITLAB_TOKEN"
+        );
     }
 
     #[test]
@@ -598,29 +817,32 @@ hosts:
 
     #[test]
     fn no_token_anywhere_names_the_variables_that_would_be_used() {
-        let yaml = "hosts:\n    gitlab.example.com:\n        use_keyring: true\n";
         let missing = |yaml: Option<&str>, host: &str| {
-            login(yaml.map(str::as_bytes), host, &none)
+            let e = login(yaml.map(str::as_bytes), host, &none)
                 .unwrap_err()
-                .to_string()
+                .to_string();
+            let why = format!("no token for {host}: glab's config holds no login for it; set ");
+            assert!(e.contains(&why), "{e}");
+            e
         };
-        for (yaml, host) in [(Some(yaml), "gitlab.example.com"), (None, "gitlab.com")] {
-            let e = missing(yaml, host);
-            assert!(e.contains(&format!("no token for {host}")), "{e}");
-            assert!(e.ends_with("; set GITLAB_TOKEN"), "{e}");
-        }
+        let e = missing(None, "gitlab.com");
+        assert!(e.ends_with("; set GITLAB_TOKEN"), "{e}");
         for (yaml, host) in [
             (Some(YAML), "other.example.com"),
             (None, "gitlab.example.com"),
         ] {
             let e = missing(yaml, host);
-            assert!(e.contains(&format!("no token for {host}")), "{e}");
             assert!(
                 e.ends_with(&format!("; set GITLAB_TOKEN and GITLAB_HOST={host}")),
                 "{e}"
             );
         }
-        let l = login(Some(yaml.as_bytes()), "gitlab.example.com", &token_and(&[])).unwrap();
+        let l = login(
+            Some(IN_THE_KEYRING.as_bytes()),
+            "gitlab.example.com",
+            &token_and(&[]),
+        )
+        .unwrap();
         assert_eq!(l.token, "env-token");
     }
 

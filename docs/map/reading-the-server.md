@@ -42,7 +42,8 @@ the walk this adapter serves, not the adapter.
   macOS), a file named twice searched once (#33). In both variables a path that is not absolute is
   dropped and the default used where none is left, and a leading `~` or `$HOME` (`%USERPROFILE%` on
   Windows) is the home folder (`from_home`). From `hosts.<host>`:
-  `token`, `ca_cert`, `api_host`, `api_protocol`. `GLTREE_CA_CERT` overrides `ca_cert` for every host,
+  `token`, `ca_cert`, `api_host`, `api_protocol`; an entry without a `token` has it asked of glab
+  (*The token glab keeps elsewhere*, below). `GLTREE_CA_CERT` overrides `ca_cert` for every host,
   and `GITLAB_TOKEN` overrides `token` for a trusted host only (next bullet). The entry is the one whose
   key is the host as `origin` spells it, else the first that differs only in letter case
   (`GlabConfig::entry`), so a token sent because a host is listed goes to that entry's `api_host` with
@@ -78,6 +79,37 @@ the walk this adapter serves, not the adapter.
   Not chosen: trusting the hosts of repos registered with `serve add`, since the list stores no host
   and `origin` is read again on every run.
   Source: `GlabConfig::default_host`, `GlabConfig::trusts`, `GlabConfig::token`, `trusted_host_key`.
+- **The token glab keeps elsewhere** (#71): where `GITLAB_TOKEN` is unset, the config lists the host
+  (`GlabConfig::entry`) and the entry holds no `token`, gltree runs
+  `glab auth credential-helper --repo https://<host>/<path>` and takes the token from its JSON answer.
+  The entry's `use_keyring` is not looked at, since glab looks in the keyring without it too
+  (`GetWithSource`). The maintainer's call (2026-12-28), over `glab config get token`, which never
+  renews an OAuth login, `glab auth git-credential get`, which has nothing more than this one, and
+  reading the keyring directly, which would tie gltree to glab's entry names.
+  - `--repo` names the host; without it glab takes the host of the folder it runs in, else its default.
+    glab runs in the clone being read, since for a host it holds no token for it takes the `token` of
+    that folder's `.git/glab-cli/config.yml`, which names no host: run elsewhere, `serve` could send
+    one clone's token to another's server. `GLAB_CONFIG_DIR` is handed over as an absolute path, so
+    glab reads the config gltree read.
+  - glab reads the token variables before the stored login, so `GITLAB_TOKEN`, `GITLAB_ACCESS_TOKEN`,
+    `OAUTH_TOKEN`, `JOB_TOKEN`, `OAUTH2_REFRESH_TOKEN` and `GLAB_IS_OAUTH2` are taken out of its
+    environment; `JOB_TOKEN` and `OAUTH2_REFRESH_TOKEN` are names glab makes from a key that lists none
+    (`schemaEnvVars`, `internal/config/config_mapping.go`). Its update check,
+    its "What's new" notice, which it shows once and then records in its config, and its telemetry are
+    turned off. glab asks no question, since its output is not a terminal (`PromptEnabled`).
+  - The answer's `type` decides, not the exit status: glab exits 0 on an error it answers. Only the
+    first JSON value of the output is read. An answer gltree cannot read is reported without quoting
+    it, since it may hold the token; a glab older than 1.85.0 prints its help there and exits 0.
+  - The token is refused where the answer's `instance_url` is not the address gltree calls, compared
+    without letter case or a last slash, and where it is a CI job token, since gltree sends `Bearer`.
+  - One glab runs at a time in a gltree process, since an OAuth refresh token is spent on first use and
+    `serve` reads every repo at once. A glab that has not ended in 30 seconds is stopped; the limit is
+    that long because stopping glab in the middle of a renewal can lose the user's login. The limit
+    counts from the start of each glab, so repos waiting on a glab that hangs fail one after another:
+    three took 30, 60 and 90 seconds (stand-in glab, measured 2026-12-28).
+  - It costs one start of glab per login, and `serve` logs in for each read.
+
+  Source: `glab::credential`, `GlabConfig::stored_token`, `token_in`.
 - **The config's permissions**, off Windows, follow glab 1.141.0's rule (the maintainer's call on #33,
   2026-12-23, over glab 1.97.0's 600 for every file and over not checking): a file in the `glab-cli`
   directory of an `XDG_CONFIG_DIRS` entry or default must not be writable by group or others, and any
@@ -143,7 +175,8 @@ the walk this adapter serves, not the adapter.
 - `src/tracker/mod.rs — Tracker, Error, Linked, Created, level_of`
 - `src/tracker/fake.rs — FakeTracker`
 - `src/adapters/gitlab/remote.rs — Remote::parse, Remote::of_clone`
-- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, GlabConfig::default_host, GlabConfig::trusts, GlabConfig::entry, GlabConfig::token, trusted_host_key, login`
+- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, GlabConfig::default_host, GlabConfig::trusts, GlabConfig::entry, GlabConfig::token, GlabConfig::stored_token, AskGlab, token_in, trusted_host_key, login`
+- `src/adapters/gitlab/glab.rs — credential`
 - `src/adapters/gitlab/mod.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, encode_path`
 - `src/adapters/gitlab/query.rs — level_query, page_query`
 - `src/adapters/gitlab/read.rs — read_items, read_level, read_item, read_items_with_comments`
@@ -167,6 +200,12 @@ the walk this adapter serves, not the adapter.
   config drops the `ca_cert`, `api_host` and `api_protocol` it holds, and sent the token to the
   remote's host (run on the binary before #29's third follow-up, 2026-11-20). Where it differs is under
   *Known holes*.
+- `glab auth credential-helper`: `internal/commands/auth/credentialhelper/credentialhelper.go` (added in
+  v1.85.0: absent from v1.84.0's `auth.go`; v1.123.0 and v1.141.0 raw, read 2026-12-28). It is hidden
+  from glab's help; v1.141.0's own text tells callers to read `type`, not the exit status. An error's
+  `code` is in v1.141.0 and not in v1.123.0, so gltree prints `message`. The variables come from
+  `internal/config/schema.go`, the token kinds (`pat`, `oauth2`, `job-token`) from
+  `internal/api/credential.go`, and the renewal from `internal/oauth2/token_source.go` (v1.123.0).
 - Which hosts get the variable: `IsTrustedHost`, `trustedHostKey` and `envValueForHost` in
   `internal/config/config.go`, the variables' order in `internal/config/schema.go` (same tag, raw, read
   2026-12-23, not run). glab also trusts the host of `GITLAB_REPO`; gltree does
@@ -226,7 +265,12 @@ the walk this adapter serves, not the adapter.
 - [keeping-a-snapshot](keeping-a-snapshot.md) — the snapshot is `Item` as this adapter fills it; a field read here and not saved is lost to every `--snapshot` reader.
 
 ## Known holes / open
-- A token glab keeps in the OS keyring (`use_keyring`) is not read; the error names `GITLAB_TOKEN`.
+- glab lowercases the host of `--repo` and matches the `hosts` key exactly (`normalizeHostname`,
+  `internal/glrepo/repo.go`), so a key written in capitals, which gltree finds, gets "not
+  authenticated" from glab; v1.123.0 also drops a leading `www.` (read in glab's source, not run).
+- An OAuth token kept in the config file itself is used as it stands and is not renewed (#71).
+- Asking glab was not run on Windows or Linux, nor with a locked keyring, nor with an OAuth login that
+  has run out; the tests that run a stand-in glab are Unix only.
 - The hosts glab's config lists share the one `GITLAB_TOKEN`: a `serve` showing registered repos on
   several of them sends it to each, as glab 1.141.0 does (accepted, #66).
 - glab's `ssh_host` and SSH aliases are not read, so an `origin` on a host name that serves SSH only is

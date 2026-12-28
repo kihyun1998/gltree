@@ -87,6 +87,11 @@ gltree finds the project in `git remote get-url origin` and logs in with your gl
 host (its token and `ca_cert`). `GLTREE_CA_CERT` overrides the certificate. It reads only the tree
 asked for: one request per depth, along the links between parents and children.
 
+`glab auth login` keeps the token in the operating system's keyring where it can. gltree then asks
+glab for it each time it logs in, which needs glab 1.85.0 or later on `PATH`; glab renews an OAuth
+login that has run out. gltree asks for one token at a time, stops a glab that has not answered in 30
+seconds, and says why when it gets no token.
+
 The port an https or http `origin` names is part of the host: a clone of
 `https://gitlab.example.com:8443/team/app.git` is read at port 8443, with the login glab's config
 lists under `gitlab.example.com:8443`. A port written out as `:443` counts too. An ssh `origin`'s port
@@ -340,12 +345,12 @@ gltree serve list                        # the repos serve shows
 gltree serve remove site                 # take one off the list
 ```
 
-Starts a local web server on `127.0.0.1` only, prints its address at once and serves a page until
-Ctrl+C. The whole tracker is read in the background; until that first read is done the page says it
+Starts a local web server on `127.0.0.1` only, prints its address before it reads the tracker
+and serves a page until Ctrl+C. The whole tracker is read in the background; until that first read is done the page says it
 is reading, and the terminal says on stderr when it starts and when it ends, with the number of
 families and the time it took, or why it failed. A first read that fails leaves the server running:
-the page shows why, and the refresh button reads again. What can be checked without the network is
-checked before the address is printed, and a failure there stops with exit status 2: the repo
+the page shows why, and the refresh button reads again. What can be checked without reading
+the tracker is checked before the address is printed, and a failure there stops with exit status 2: the repo
 list, the repo config, the port, and for the server git's `origin`, the glab login and the CA certificate, or for
 `--snapshot` that the file opens and is not a directory. On the left are the roots, each with its title, a
 progress bar, how many items are left and its badges, and the date a closed one was closed. Two rows of

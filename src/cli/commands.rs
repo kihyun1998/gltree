@@ -2,9 +2,11 @@ use clap::{Parser, Subcommand};
 use gltree::serve;
 use std::path::PathBuf;
 
-macro_rules! overrides_the_login {
+macro_rules! where_the_login_comes_from {
     () => {
-        "  GLTREE_CA_CERT overrides the CA certificate, and GITLAB_TOKEN the token,
+        "  A token glab keeps in the system's keyring is asked of glab, 1.85.0 or
+  later on PATH.
+  GLTREE_CA_CERT overrides the CA certificate, and GITLAB_TOKEN the token,
   but only for a host glab's config lists or the default host: GITLAB_HOST,
   else GITLAB_URI, else GL_HOST, else `host` in glab's config, else
   gitlab.com. For any other host gltree stops without sending it; set
@@ -22,7 +24,7 @@ macro_rules! requires_clone {
   `git remote get-url origin` and logs in with glab's saved login for that
   host (run `glab auth login` once).
 ",
-            overrides_the_login!()
+            where_the_login_comes_from!()
         )
     };
 }
@@ -132,12 +134,12 @@ pub(super) enum Command {
         about = "Serve a local page of the tracker's families and trees on 127.0.0.1",
         args_conflicts_with_subcommands = true,
         long_about = "Starts a local web server on 127.0.0.1 only, out of reach of other machines,
-prints the page's address at once and serves the page until Ctrl+C. The
-whole tracker is read in the background; until that first read is done, the
-page says it is reading. On the left are the families (a root and everything
-under it), to do or finished, singles (a root with no children) or the rest,
-as two rows of buttons choose, each with its progress and badges, in an
-order the page names; on the right is the selected family's
+prints the page's address before it reads the tracker, and serves the page
+until Ctrl+C. The whole tracker is read in the background; until that first
+read is done, the page says it is reading. On the left are the families (a
+root and everything under it), to do or finished, singles (a root with no
+children) or the rest, as two rows of buttons choose, each with its progress
+and badges, in an order the page names; on the right is the selected family's
 tree, read fresh, every item linked to its page on the server. The refresh
 button reads the whole tracker again. It writes nothing to the tracker.
 
@@ -183,7 +185,7 @@ Requirements:
   takes the project from `git remote get-url origin` and logs in with glab's
   saved login for that host (run `glab auth login` once).
 ",
-            overrides_the_login!(),
+            where_the_login_comes_from!(),
             "  With repos registered, it does the same in each registered clone, wherever
   it runs; where GITLAB_TOKEN is withheld from a repo's host, only that repo's
   tab fails.

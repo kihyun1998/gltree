@@ -13,6 +13,7 @@ use ureq::Agent;
 mod answer;
 #[cfg(test)]
 mod fixtures;
+pub mod glab;
 pub mod login;
 
 #[cfg(target_os = "macos")]

@@ -93,8 +93,11 @@ reasons below.
   2026-11-23; it reverses #27's "the first full read happens at start, before the address is printed",
   maintainer, 2026-11-20). On a tracker of 2,803 items on a self-hosted CE the old order showed nothing
   in the terminal for about a minute (maintainer, measured, 2026-11-20). Before the address, `serve_alone`
-  calls `source` once: for the server that reads git's `origin`, the glab login and the CA certificate
-  with no network; for `--snapshot` it opens the file and refuses a directory (`SnapshotFile::open`; on Linux and
+  calls `source` once: for the server that reads git's `origin`, the glab login and the CA certificate,
+  asking no tracker, though a token glab keeps in the keyring is asked of glab here
+  ([reading-the-server](reading-the-server.md)), so the address waits for glab, 30 seconds at most, and
+  glab uses the network to renew an OAuth login that has run out (#71); for `--snapshot` it opens the
+  file and refuses a directory (`SnapshotFile::open`; on Linux and
   macOS opening a directory succeeds, so the open alone would let one through). Either failing exits
   2 with no address, as a port in use or a config error does. The tracker `source` opened is the one
   the first read reads (`App::start` takes it), so nothing is opened twice; later reads open their

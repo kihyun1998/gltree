@@ -56,6 +56,31 @@ pub(crate) fn with_token<'a>(cmd: &'a mut Command, token: Option<&str>) -> &'a m
     }
 }
 
+#[cfg(unix)]
+pub(crate) fn glab_success(address: &str, token: &str) -> String {
+    format!(
+        r#"{{"type":"success","instance_url":"{address}","token":{{"type":"pat","token":"{token}"}}}}"#
+    )
+}
+
+#[cfg(unix)]
+pub(crate) fn stand_in_glab(dir: &Path, script: &str) -> PathBuf {
+    let bin = dir.join("glab-bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let glab = bin.join("glab");
+    let keep = r#"here=$(dirname "$0"); printf '%s\n' "$@" > "$here/args"; env > "$here/env""#;
+    std::fs::write(&glab, format!("#!/bin/sh\n{keep}\n{script}\n")).unwrap();
+    std::fs::set_permissions(&glab, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    bin
+}
+
+#[cfg(unix)]
+pub(crate) fn with_glab<'a>(cmd: &'a mut Command, bin: &Path) -> &'a mut Command {
+    let path = std::env::var_os("PATH").unwrap();
+    let dirs = std::iter::once(bin.to_path_buf()).chain(std::env::split_paths(&path));
+    cmd.env("PATH", std::env::join_paths(dirs).unwrap())
+}
+
 pub(crate) fn gltree_in(dir: &Path, args: &[&str]) -> Output {
     gltree_cmd(dir, args).output().unwrap()
 }
@@ -194,6 +219,8 @@ pub(crate) fn http_sending(method: &str, url: &str, body: &str) -> (u16, String)
 
 pub(crate) struct Request {
     pub(crate) path: String,
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(crate) authorization: String,
     pub(crate) body: String,
 }
 
@@ -212,21 +239,26 @@ where
             let mut first = String::new();
             let _ = reader.read_line(&mut first);
             let mut length = 0usize;
+            let mut authorization = String::new();
             loop {
                 let mut line = String::new();
                 if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
                     break;
                 }
-                if let Some((k, v)) = line.split_once(':')
-                    && k.eq_ignore_ascii_case("content-length")
-                {
+                let Some((k, v)) = line.split_once(':') else {
+                    continue;
+                };
+                if k.eq_ignore_ascii_case("content-length") {
                     length = v.trim().parse().unwrap_or(0);
+                } else if k.eq_ignore_ascii_case("authorization") {
+                    authorization = v.trim().into();
                 }
             }
             let mut sink = vec![0; length];
             let _ = reader.read_exact(&mut sink);
             let reply = answer(Request {
                 path: first.split(' ').nth(1).unwrap_or("").to_string(),
+                authorization,
                 body: String::from_utf8_lossy(&sink).into_owned(),
             });
             let mut head = format!(

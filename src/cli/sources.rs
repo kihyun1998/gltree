@@ -1,5 +1,6 @@
 use gltree::adapters::config::{self, RepoConfig};
 use gltree::adapters::gitlab::GitLab;
+use gltree::adapters::gitlab::glab;
 use gltree::adapters::gitlab::login;
 use gltree::adapters::gitlab::remote::Remote;
 use gltree::adapters::repos::RepoList;
@@ -24,7 +25,9 @@ fn server_in(dir: &Path) -> Result<GitLab, TrackerError> {
     let remote = Remote::of_clone(dir)?;
     let env = |k: &str| std::env::var(k).ok();
     let yaml = login::read_glab_config(&login::glab_config_paths(&env, std::env::home_dir()))?;
-    let login = login::login(yaml.as_deref(), &remote.host, &env)?;
+    let login = login::login(yaml.as_deref(), &remote, &env, &|repo| {
+        glab::credential(dir, repo)
+    })?;
     GitLab::new(login, &remote.path)
 }
 

@@ -615,6 +615,12 @@ fn stand_in(
     (port, hits)
 }
 
+fn page_of(nodes: Vec<serde_json::Value>) -> String {
+    serde_json::json!({"data": {"project": {"workItems": {
+        "pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": nodes}}}})
+    .to_string()
+}
+
 fn stand_in_keeping(
     nodes: Vec<serde_json::Value>,
 ) -> (
@@ -626,9 +632,7 @@ fn stand_in_keeping(
     let counted = std::sync::Arc::clone(&hits);
     let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let kept = std::sync::Arc::clone(&asked);
-    let body = serde_json::json!({"data": {"project": {"workItems": {
-        "pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": nodes}}}})
-    .to_string();
+    let body = page_of(nodes);
     let port = local_server(move |_| {
         move |request: Request| {
             kept.lock().unwrap().push(request.body);
@@ -868,13 +872,17 @@ fn serve_with_repos_registered_shows_each_wherever_it_runs_and_refreshes_the_one
 }
 
 fn glab_for(home: &Path, hosts: &[(&str, u16)]) {
+    glab_keeping("token: a-token", home, hosts);
+}
+
+fn glab_keeping(credential: &str, home: &Path, hosts: &[(&str, u16)]) {
     let glab = home.join("glab");
     std::fs::create_dir_all(&glab).unwrap();
     let hosts: String = hosts
         .iter()
         .map(|(host, port)| {
             format!(
-                "    {host}:\n        api_host: 127.0.0.1:{port}\n        api_protocol: http\n        token: a-token\n"
+                "    {host}:\n        api_host: 127.0.0.1:{port}\n        api_protocol: http\n        {credential}\n"
             )
         })
         .collect();
@@ -882,12 +890,15 @@ fn glab_for(home: &Path, hosts: &[(&str, u16)]) {
 }
 
 fn serve_the_list(dir: &Path, home: &Path, token: Option<&str>) -> Served {
+    serve_from(&mut serving_the_list(dir, home, token))
+}
+
+fn serving_the_list(dir: &Path, home: &Path, token: Option<&str>) -> Command {
     let mut cmd = gltree_cmd(dir, &["serve", "--port", "0"]);
-    serve_from(
-        with_token(at_home(&mut cmd, home), token)
-            .env("GLAB_CONFIG_DIR", home.join("glab"))
-            .stderr(std::process::Stdio::null()),
-    )
+    with_token(at_home(&mut cmd, home), token)
+        .env("GLAB_CONFIG_DIR", home.join("glab"))
+        .stderr(std::process::Stdio::null());
+    cmd
 }
 
 #[test]
@@ -920,6 +931,63 @@ fn a_repo_whose_host_gitlab_token_is_withheld_from_fails_its_tab_only() {
         why.contains("GITLAB_TOKEN was withheld for other.example.invalid"),
         "{why}"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn repos_on_hosts_whose_tokens_glab_keeps_are_each_asked_for_in_their_clone_one_at_a_time() {
+    let home = outside_a_clone("serve-keyring-home");
+    let port = local_server(|_| {
+        |request: Request| {
+            let title = format!("sent {}", request.authorization);
+            ok(page_of(vec![node(1, "OPEN", &title, "", &[])]))
+        }
+    });
+    let names = ["app", "web", "docs"];
+    let hosts = names.map(|name| format!("{name}.example.invalid"));
+    let hosts = hosts.each_ref().map(|host| (host.as_str(), port));
+    glab_keeping("use_keyring: \"true\"", &home, &hosts);
+    let answer = glab_success(&format!("http://127.0.0.1:{port}"), "%s-token");
+    let bin = stand_in_glab(
+        &home,
+        &format!(
+            r#"mkdir "$here/running" || touch "$here/two-at-once"
+sleep 0.2
+rmdir "$here/running"
+name=${{4#https://}}
+name=${{name%%.*}}
+pwd -P > "$here/$name-folder"
+test -f "$GLAB_CONFIG_DIR/config.yml" || exit 1
+printf '{answer}\n' "$name""#
+        ),
+    );
+    let clones = names.map(|name| {
+        let origin = format!("https://{name}.example.invalid/team/{name}.git");
+        clone_of(&format!("serve-keyring-{name}"), &origin)
+    });
+    for clone in &clones {
+        let out = in_home(&home, &["serve", "add", &clone.to_string_lossy()]);
+        assert_eq!(out.status.code(), Some(0), "{}", stderr_of(&out));
+    }
+    let mut cmd = serving_the_list(&home, &home, None);
+    cmd.env("GLAB_CONFIG_DIR", "glab");
+    let s = serve_from(with_glab(&mut cmd, &bin));
+    read_repos(&s.base);
+    for (name, clone) in names.iter().zip(&clones) {
+        let (_, v) = json_of("GET", &format!("{}/api/families?repo={name}", s.base));
+        assert_eq!(
+            v["tree"]["roots"][0]["title"],
+            format!("sent Bearer {name}-token"),
+            "{v}"
+        );
+        let folder = std::fs::read_to_string(bin.join(format!("{name}-folder"))).unwrap();
+        assert_eq!(
+            Path::new(folder.trim_end()),
+            clone.canonicalize().unwrap(),
+            "{name}"
+        );
+    }
+    assert!(!bin.join("two-at-once").exists());
 }
 
 fn asked(method: &str, url: &str, sent: serde_json::Value) -> (u16, serde_json::Value) {
