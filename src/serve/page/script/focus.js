@@ -9,12 +9,24 @@ function byKey(key, value, group) {
   return found.find(e => e.dataset.sg === group) || found[0];
 }
 
+function whenFocusLeaves(element, undo) {
+  const done = new AbortController();
+  const check = () => {
+    if (document.activeElement === element) return;
+    done.abort();
+    undo();
+  };
+  element.addEventListener('blur', check, { signal: done.signal });
+  addEventListener('focus', check, { signal: done.signal });
+  return done.signal;
+}
+
 function focusTarget(target) {
   if (!target) return false;
   target.focus({ preventScroll: true });
   if (document.activeElement !== target) {
     target.tabIndex = -1;
-    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+    whenFocusLeaves(target, () => target.removeAttribute('tabindex'));
     target.focus({ preventScroll: true });
   }
   const list = query('#lst');
@@ -52,22 +64,17 @@ function counterpartOf(spot) {
 
 function standIn(container, spot) {
   if (!focusTarget(container)) return;
-  const marked = page.fallback?.container === container;
+  const marked = isFallback(container);
   keepFallback(container, spot);
   if (marked) return;
-  const done = new AbortController();
-  const drop = () => {
-    done.abort();
-    dropFallback();
-  };
-  container.addEventListener('blur', drop, { signal: done.signal });
-  container.addEventListener('pointerdown', drop, { signal: done.signal });
+  const drop = () => dropFallback(container);
+  container.addEventListener('pointerdown', drop, { signal: whenFocusLeaves(container, drop) });
 }
 
 function holdFocus(root) {
   const active = document.activeElement;
   if (!active || !root.contains(active)) return () => {};
-  const spot = page.fallback?.container === active ? page.fallback.spot : spotOf(active);
+  const spot = isFallback(active) ? page.fallback.spot : spotOf(active);
   return () => {
     const counterpart = counterpartOf(spot);
     if (counterpart) return focusTarget(counterpart);

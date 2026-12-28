@@ -107,7 +107,7 @@ function settlePage() {
   updateListHead();
   enterFamily();
   drawDetail(page.selected === null ? null : keptRoot(page.selected), null);
-  if (!active.isConnected) restoreFocus();
+  if (!active.isConnected || isFallback(document.activeElement)) restoreFocus();
   settleHighlight();
   restoreScroll();
   query('#det').scrollTop = page.selected === was ? top : 0;

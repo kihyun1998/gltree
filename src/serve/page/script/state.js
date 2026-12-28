@@ -305,12 +305,14 @@ function pointAtResult(k) {
   page.resultAt = k;
 }
 
+const isFallback = element => page.fallback?.container === element;
+
 function keepFallback(container, spot) {
   page.fallback = { container, spot };
 }
 
-function dropFallback() {
-  page.fallback = null;
+function dropFallback(container) {
+  if (isFallback(container)) page.fallback = null;
 }
 
 function keepWatchTimer(timer) {
