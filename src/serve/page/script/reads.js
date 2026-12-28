@@ -108,8 +108,8 @@ function settlePage() {
   updateListHead();
   enterFamily();
   drawDetail(page.selected === null ? null : keptRoot(page.selected), null);
-  settleHighlight();
   if (!active.isConnected || isFallback(document.activeElement)) restoreFocus();
+  settleHighlight();
   restoreScroll();
   const row = document.activeElement.closest('#rows [data-s]');
   if (stoodIn && row) scrollIntoList(query('#lst'), row);

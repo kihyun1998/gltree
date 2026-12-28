@@ -21,12 +21,17 @@ function whenFocusLeaves(element, undo) {
   return done.signal;
 }
 
+function lendTabIndex(target) {
+  if (target.hasAttribute('tabindex')) return;
+  target.tabIndex = -1;
+  whenFocusLeaves(target, () => target.removeAttribute('tabindex'));
+}
+
 function focusTarget(target) {
   if (!target) return false;
   target.focus({ preventScroll: true });
   if (document.activeElement !== target) {
-    target.tabIndex = -1;
-    whenFocusLeaves(target, () => target.removeAttribute('tabindex'));
+    lendTabIndex(target);
     target.focus({ preventScroll: true });
   }
   const list = query('#lst');
@@ -64,6 +69,7 @@ function counterpartOf(spot) {
 
 function standIn(container, spot) {
   if (!focusTarget(container)) return;
+  lendTabIndex(container);
   const marked = isFallback(container);
   keepFallback(container, spot);
   if (marked) return;
