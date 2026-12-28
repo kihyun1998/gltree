@@ -76,3 +76,9 @@ pub(super) fn names_too_many_labels(got: Result<impl std::fmt::Debug, Error>, ii
         other => panic!("expected #{iid}'s labels to overflow, got {other:?}"),
     }
 }
+
+pub(super) fn glab_success(address: &str, kind: &str, token: &str) -> String {
+    format!(
+        r#"{{"type":"success","instance_url":"{address}","token":{{"type":"{kind}","token":"{token}"}}}}"#
+    )
+}

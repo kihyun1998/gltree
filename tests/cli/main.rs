@@ -3,6 +3,8 @@ mod support;
 mod check;
 mod config;
 mod help;
+#[cfg(unix)]
+mod keyring;
 mod migrate;
 mod roots;
 mod serve;

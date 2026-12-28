@@ -109,7 +109,7 @@ the walk this adapter serves, not the adapter.
     three took 30, 60 and 90 seconds (stand-in glab, measured 2026-12-28).
   - It costs one start of glab per login, and `serve` logs in for each read.
 
-  Source: `glab::credential`, `GlabConfig::stored_token`, `token_in`.
+  Source: `glab::credential`, `glab::token_in`, `GlabConfig::stored_token`.
 - **The config's permissions**, off Windows, follow glab 1.141.0's rule (the maintainer's call on #33,
   2026-12-23, over glab 1.97.0's 600 for every file and over not checking): a file in the `glab-cli`
   directory of an `XDG_CONFIG_DIRS` entry or default must not be writable by group or others, and any
@@ -175,8 +175,8 @@ the walk this adapter serves, not the adapter.
 - `src/tracker/mod.rs — Tracker, Error, Linked, Created, level_of`
 - `src/tracker/fake.rs — FakeTracker`
 - `src/adapters/gitlab/remote.rs — Remote::parse, Remote::of_clone`
-- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, GlabConfig::default_host, GlabConfig::trusts, GlabConfig::entry, GlabConfig::token, GlabConfig::stored_token, AskGlab, token_in, trusted_host_key, login`
-- `src/adapters/gitlab/glab.rs — credential`
+- `src/adapters/gitlab/login.rs — Login, TOKEN_ENV, CA_ENV, GlabConfigPaths, glab_config_paths, read_glab_config, utf8, GlabConfig::default_host, GlabConfig::trusts, GlabConfig::entry, GlabConfig::token, GlabConfig::stored_token, AskGlab, trusted_host_key, login`
+- `src/adapters/gitlab/glab.rs — credential, answer_within, token_in`
 - `src/adapters/gitlab/mod.rs — GitLab::new, GitLab::graphql, GitLab::rest, GitLab::call, Tracker for GitLab, LEVEL_BATCH, encode_path`
 - `src/adapters/gitlab/query.rs — level_query, page_query`
 - `src/adapters/gitlab/read.rs — read_items, read_level, read_item, read_items_with_comments`
@@ -271,6 +271,8 @@ the walk this adapter serves, not the adapter.
 - An OAuth token kept in the config file itself is used as it stands and is not renewed (#71).
 - Asking glab was not run on Windows or Linux, nor with a locked keyring, nor with an OAuth login that
   has run out; the tests that run a stand-in glab are Unix only.
+- No test holds the limit on a glab that hangs at 30 seconds, nor runs gltree itself against such a glab:
+  giving up on one, and the message, are tested on `answer_within` with a limit of one second.
 - The hosts glab's config lists share the one `GITLAB_TOKEN`: a `serve` showing registered repos on
   several of them sends it to each, as glab 1.141.0 does (accepted, #66).
 - glab's `ssh_host` and SSH aliases are not read, so an `origin` on a host name that serves SSH only is

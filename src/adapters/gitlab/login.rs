@@ -1,5 +1,6 @@
 //! The API address, token and CA certificate for a host, from the user's glab login.
 
+use super::glab::token_in;
 use super::remote::Remote;
 use crate::tracker::Error;
 use serde::Deserialize;
@@ -322,50 +323,6 @@ impl GlabConfig {
 /// no answer.
 pub type AskGlab<'a> = dyn Fn(&str) -> Result<Vec<u8>, String> + 'a;
 
-#[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
-enum GlabAnswer {
-    Success {
-        instance_url: String,
-        token: GlabToken,
-    },
-    Error {
-        message: String,
-    },
-}
-
-#[derive(Deserialize)]
-struct GlabToken {
-    #[serde(rename = "type")]
-    kind: String,
-    token: String,
-}
-
-fn token_in(answer: &[u8], api_base: &str) -> Result<String, String> {
-    let first = serde_json::Deserializer::from_slice(answer)
-        .into_iter::<GlabAnswer>()
-        .next();
-    let Some(Ok(answer)) = first else {
-        return Err("`glab auth credential-helper` gave no answer gltree can read; it needs glab 1.85.0 or later".into());
-    };
-    let address = |spelled: &str| spelled.trim_end_matches('/').to_ascii_lowercase();
-    match answer {
-        GlabAnswer::Error { message } => Err(format!("glab says: {message}")),
-        GlabAnswer::Success { instance_url, .. } if address(&instance_url) != address(api_base) => {
-            Err(format!(
-                "glab's token is for {instance_url}, and gltree would send it to {api_base}"
-            ))
-        }
-        GlabAnswer::Success { token, .. } if token.kind == "job-token" => {
-            Err("glab holds only a CI job token, which gltree does not use".into())
-        }
-        GlabAnswer::Success { token, .. } if token.token.is_empty() => {
-            Err("glab answered with an empty token".into())
-        }
-        GlabAnswer::Success { token, .. } => Ok(token.token),
-    }
-}
-
 fn trusted_host_key(spelled: &str) -> String {
     let host = spelled.split_once("://").map_or(spelled, |(_, rest)| rest);
     host.split_once('/')
@@ -412,6 +369,7 @@ pub fn login(
 
 #[cfg(test)]
 mod tests {
+    use super::super::fixtures::glab_success;
     use super::*;
     use crate::adapters::scratch;
     use std::collections::HashMap;
@@ -460,12 +418,6 @@ hosts:
         ca_cert: example.pem
 ";
 
-    fn glab_answering(yaml: &str, host: &str, answer: &str) -> Result<Login, Error> {
-        super::login(Some(yaml.as_bytes()), &of_host(host), &none, &|_| {
-            Ok(answer.into())
-        })
-    }
-
     #[test]
     fn a_token_glab_keeps_outside_its_config_is_asked_of_glab_for_the_clones_project() {
         let asked = std::cell::RefCell::new(Vec::new());
@@ -490,78 +442,32 @@ hosts:
         assert_eq!(asked.into_inner(), ["https://gitlab.example.com/team/app"]);
     }
 
-    fn glab_success(address: &str, kind: &str, token: &str) -> String {
-        format!(
-            r#"{{"type":"success","instance_url":"{address}","token":{{"type":"{kind}","token":"{token}"}}}}"#
-        )
-    }
-
     #[test]
-    fn glabs_answer_is_read_for_the_address_gltree_calls_whatever_its_case_or_last_slash() {
-        let entry = |more: &str| format!("hosts:\n    GitLab.example.com:8443:\n{more}");
-        for (more, address) in [
-            ("        user: someone\n", "https://gitlab.example.com:8443"),
-            (
-                "        api_protocol: http\n        api_host: API.example.com/gitlab/\n",
-                "http://api.example.com/gitlab",
-            ),
-        ] {
-            for kind in ["pat", "oauth2"] {
-                let answer = glab_success(address, kind, "keyring-token");
-                for answer in [
-                    answer.clone(),
-                    format!("{answer}\n\u{2022} a notice after it\n"),
-                ] {
-                    let l = glab_answering(&entry(more), "gitlab.example.com:8443", &answer)
-                        .unwrap_or_else(|e| panic!("{address}: {e}"));
-                    assert_eq!(l.token, "keyring-token");
-                }
-            }
-        }
+    fn glabs_token_is_taken_only_for_the_api_address_the_config_gives() {
+        let yaml = "\
+hosts:
+    gitlab.example.com:
+        api_protocol: http
+        api_host: api.example.com/gitlab
+";
+        let answered_for = |address: &str| {
+            super::login(
+                Some(yaml.as_bytes()),
+                &of_host("gitlab.example.com"),
+                &none,
+                &|_| Ok(glab_success(address, "pat", "keyring-token").into()),
+            )
+        };
+        let l = answered_for("http://api.example.com/gitlab").unwrap();
+        assert_eq!(l.token, "keyring-token");
+        let e = answered_for("https://gitlab.example.com")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.contains("glab's token is for https://gitlab.example.com, and gltree would send it to http://api.example.com/gitlab"),
+            "{e}"
+        );
     }
-
-    #[test]
-    fn a_token_glab_does_not_give_is_an_error_with_its_reason_and_never_the_token() {
-        let here = "https://gitlab.example.com";
-        for (answer, why) in [
-            (
-                r#"{"type":"error","message":"glab is not authenticated. Use glab auth login to authenticate"}"#.to_string(),
-                "glab says: glab is not authenticated. Use glab auth login to authenticate",
-            ),
-            (
-                r#"{"type":"error","code":"keyring_unavailable","host":"gitlab.example.com","message":"the keyring is locked"}"#.into(),
-                "glab says: the keyring is locked",
-            ),
-            (
-                glab_success("https://other.example.com", "pat", "secret"),
-                "glab's token is for https://other.example.com, and gltree would send it to https://gitlab.example.com",
-            ),
-            (
-                glab_success("http://gitlab.example.com", "pat", "secret"),
-                "glab's token is for http://gitlab.example.com, and gltree would send it to https://gitlab.example.com",
-            ),
-            (
-                glab_success(here, "job-token", "secret"),
-                "glab holds only a CI job token, which gltree does not use",
-            ),
-            (glab_success(here, "pat", ""), "glab answered with an empty token"),
-            (String::new(), NOT_AN_ANSWER),
-            ("\n  Manages authentication for glab\n".into(), NOT_AN_ANSWER),
-            (r#"{"type":"success","token":"secret"}"#.into(), NOT_AN_ANSWER),
-            (r#"{"type":"secret"}"#.into(), NOT_AN_ANSWER),
-        ] {
-            let e = glab_answering(IN_THE_KEYRING, "gitlab.example.com", &answer)
-                .unwrap_err()
-                .to_string();
-            assert_eq!(
-                e,
-                format!("cannot read the glab login: no token for gitlab.example.com: glab's config file holds none, and {why}; set GITLAB_TOKEN")
-            );
-            assert!(!e.contains("secret"), "{e}");
-        }
-    }
-
-    const NOT_AN_ANSWER: &str = "`glab auth credential-helper` gave no answer gltree can read; it needs glab 1.85.0 or later";
 
     #[test]
     fn a_glab_that_could_not_be_asked_is_an_error_with_the_reason() {

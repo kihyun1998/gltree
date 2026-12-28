@@ -27,7 +27,7 @@ does that leaves one more folder each run.
 - [the-command-line-contract](the-command-line-contract.md) — `tests/cli/support.rs`: `outside_a_clone` makes the value, and every clone helper returns it.
 - [serving-the-viewer](serving-the-viewer.md) — `src/adapters/repos.rs`, `src/adapters/settings.rs`, `src/cli/sources.rs` and `tests/cli/serve.rs`: a served clone's folder is declared before the `Served` that runs in it, so the process ends first.
 - [keeping-a-snapshot](keeping-a-snapshot.md) — the tests of `src/adapters/snapshot.rs`.
-- [reading-the-server](reading-the-server.md) — the tests of `src/adapters/gitlab/` (`mod.rs`, `login.rs`, `remote.rs`).
+- [reading-the-server](reading-the-server.md) — the tests of `src/adapters/gitlab/` (`mod.rs`, `glab.rs`, `login.rs`, `remote.rs`).
 - [updating-gltree](updating-gltree.md) — `tests/cli/update.rs`: each test's folder holds a copy of the binary. The product's own `Scratch` in `src/update.rs` is another type, with no panic check.
 
 ## What a violation looks like

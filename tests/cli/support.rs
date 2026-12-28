@@ -56,6 +56,20 @@ pub(crate) fn with_token<'a>(cmd: &'a mut Command, token: Option<&str>) -> &'a m
     }
 }
 
+pub(crate) fn live_tree(dir: &Path, token: Option<&str>) -> Command {
+    let mut cmd = gltree_cmd(dir, &["tree", "1"]);
+    with_token(&mut cmd, token).env("GLAB_CONFIG_DIR", dir.join("glab"));
+    cmd
+}
+
+pub(crate) fn glab_config_in(dir: &Path, config: impl FnOnce(&Path)) -> PathBuf {
+    let glab = dir.join("glab");
+    std::fs::create_dir_all(&glab).unwrap();
+    let path = glab.join("config.yml");
+    config(&path);
+    path
+}
+
 #[cfg(unix)]
 pub(crate) fn glab_success(address: &str, token: &str) -> String {
     format!(
