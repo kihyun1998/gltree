@@ -96,7 +96,8 @@ function settleSearch() {
 }
 
 function settlePage() {
-  const active = document.activeElement, was = page.selected, top = query('#det').scrollTop;
+  const active = document.activeElement, stoodIn = isFallback(active);
+  const was = page.selected, top = query('#det').scrollTop;
   const restoreFocus = holdFocus(query('#m')), restoreScroll = holdListScroll(query('#lst'));
   const { every, html } = pickRoots(true);
   settleHero(every);
@@ -107,9 +108,11 @@ function settlePage() {
   updateListHead();
   enterFamily();
   drawDetail(page.selected === null ? null : keptRoot(page.selected), null);
-  if (!active.isConnected || isFallback(document.activeElement)) restoreFocus();
   settleHighlight();
+  if (!active.isConnected || isFallback(document.activeElement)) restoreFocus();
   restoreScroll();
+  const row = document.activeElement.closest('#rows [data-s]');
+  if (stoodIn && row) scrollIntoList(query('#lst'), row);
   query('#det').scrollTop = page.selected === was ? top : 0;
   updateStamp();
   settleSearch();

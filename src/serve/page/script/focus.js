@@ -68,7 +68,8 @@ function standIn(container, spot) {
   keepFallback(container, spot);
   if (marked) return;
   const drop = () => dropFallback(container);
-  container.addEventListener('pointerdown', drop, { signal: whenFocusLeaves(container, drop) });
+  const focusLeft = whenFocusLeaves(container, drop);
+  container.addEventListener('pointerdown', drop, { signal: focusLeft });
 }
 
 function holdFocus(root) {
