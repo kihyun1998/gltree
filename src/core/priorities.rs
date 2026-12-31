@@ -1,5 +1,6 @@
 //! The priorities a priority-axis badge gives the roots, grouped in the order the badge lists.
 
+use crate::core::item::label_values;
 use crate::core::tree::Node;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -23,8 +24,7 @@ pub fn groups(roots: &[Node], prefix: &str, order: &[String]) -> Vec<Group> {
         (listed.unwrap_or(order.len()), value)
     };
     for root in roots {
-        let values = root.labels.iter().filter_map(|l| l.strip_prefix(prefix));
-        match values.map(place).min() {
+        match label_values(&root.labels, prefix).map(place).min() {
             Some(place) => by_place.entry(place).or_default().push(root.iid),
             None => none.push(root.iid),
         }

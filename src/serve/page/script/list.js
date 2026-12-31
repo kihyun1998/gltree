@@ -39,21 +39,25 @@ const ORDERS = {
   done: { single: RECENTLY_CLOSED_FIRST, family: RECENTLY_CLOSED_FIRST, all: RECENTLY_CLOSED_FIRST },
 };
 
-function byPriorityFirst({ compare, words }, priorities) {
+const kindOrder = () => ORDERS[page.axes.state][page.axes.kind];
+
+const prioritiesInView = () => page.axes.state === 'todo' ? page.data.priorities : null;
+
+function byPriorityFirst(compare, priorities) {
   const place = new Map(priorities.flatMap((group, at) => group.roots.map(n => [n, at])));
-  return {
-    compare: (a, b) => place.get(a.number) - place.get(b.number) || compare(a, b),
-    words: undated => {
-      const then = words(undated);
-      return 'By priority, then ' + then[0].toLowerCase() + then.slice(1);
-    },
-  };
+  return (a, b) => place.get(a.number) - place.get(b.number) || compare(a, b);
 }
 
 function orderInView() {
-  const { state, kind } = page.axes, { priorities } = page.data;
-  const order = ORDERS[state][kind];
-  return state === 'todo' && priorities ? byPriorityFirst(order, priorities) : order;
+  const { compare } = kindOrder(), priorities = prioritiesInView();
+  return priorities ? byPriorityFirst(compare, priorities) : compare;
+}
+
+function orderWords(undated) {
+  const { words } = kindOrder();
+  if (!prioritiesInView()) return words(undated);
+  const then = words();
+  return 'By priority, then ' + then[0].toLowerCase() + then.slice(1);
 }
 
 const COUNTED = {
@@ -79,10 +83,10 @@ const everyHeadUnfolded = () => [...document.querySelectorAll('#rows [data-vg]')
 function pickRoots(stay = false) {
   const every = page.data.tree.roots, groups = page.data.versions;
   const { state, kind } = page.axes;
-  const byNumber = new Map(every.map(root => [root.number, root])), order = orderInView();
+  const byNumber = new Map(every.map(root => [root.number, root])), compare = orderInView();
   const inView = roots => roots
     .filter(root => root && matchesState(root, state) && matchesKind(root, kind))
-    .sort(order.compare);
+    .sort(compare);
   const narrowed = groups && groups.find(group => !group.released && groupKey(group) === page.version);
   if (!narrowed) narrowTo(null);
   const sections = !groups ? [{ roots: inView(every.slice()) }]
@@ -268,7 +272,7 @@ function updateListHead() {
   });
   const undated = every.filter(root => matchesState(root, 'done')
     && matchesKind(root, page.axes.kind) && closedTime(root) === null).length;
-  query('#order').textContent = orderInView().words(undated);
+  query('#order').textContent = orderWords(undated);
   const foldButton = query('#fa');
   foldButton.hidden = !page.data.versions || page.version !== null;
   if (!foldButton.hidden) {

@@ -288,7 +288,7 @@ reasons below.
   prototype counted them, and a kind's within the chosen state (`updateListHead`). The defaults are To do · All;
   the choice is page state (`page.axes.state`, `page.axes.kind`) that a refresh and a tab switch keep and a reload
   starts again (maintainer). The order is fixed per state and kind, with no menu, and named in words under the
-  buttons (`ORDERS`, `orderInView`, `#order`, an `aria-live` region; a priority axis puts priority before
+  buttons (`ORDERS`, `orderInView`, `orderWords`, `#order`, an `aria-live` region; a priority axis puts priority before
   the To do orders, *Priorities* below): To do · Single and To do · All newest (highest
   number) first; To do · Family by `percentDone`, highest first, then newest; Finished by the root's
   `closed_at`, most recent first, then newest, whatever the kind (#57, maintainer, 2026-12-02: #51's To do
@@ -882,25 +882,27 @@ reasons below.
     priority, then". Finished keeps its order, since a priority says what to do next. There is no switch and no
     sort menu (maintainer, 2026-12-31, as #51 settled for the list's order).
   - **The chip does not come from the groups**: `valueShown` picks the more urgent value from the labels of the
-    root it is given, by the badge's `order` (maintainer, 2026-12-31). The detail draws a root read fresh by
+    item it is given, by the badge's `order` (maintainer, 2026-12-31). The detail draws a root read fresh by
     `/api/tree/N`, and the groups are the last full read's, so a chip taken from them could show an old priority:
     the reason `hasDroppedLabel` judges `missing` by the labels (#61). So the page repeats the pick, as it does
     `isFinished`; between two values `order` does not list it takes the first by text, as `priorities::groups` does
     (JavaScript compares UTF-16 units and Rust code points, which differ only where a character above U+FFFF meets
     one from U+E000 to U+FFFF; reading, 2026-12-31).
 - **Badges** come from the repo config ([reading-the-repo-config](reading-the-repo-config.md)) and
-  apply to roots only: the first label starting with `prefix` gives the value (the label's rest); on a
-  list row under a version group the axis badge shows that group's value instead, so a root in two
+  show on the roots, in the list and in the detail, and on a child the detail is zoomed into, which
+  `cardHtml` draws as it does a root, from the child's own labels (maintainer, 2026-12-31: the page stays
+  so); the hero's counts of `missing` are of roots only. The first label starting with `prefix` gives the
+  value (the label's rest); on a list row under a version group the axis badge shows that group's value instead, so a root in two
   versions shows under each header, and narrowed, the version of that header (`badgesOf`'s second
   argument; #59, as the maintainer chose on the prototype), while the detail's field box keeps the first
-  label; the priority axis badge shows the more urgent of two values (*Priorities*, above); a closed root with
+  label; the priority axis badge shows the more urgent of two values (*Priorities*, above); a closed item with
   none shows `missing` when the badge sets it, but for a dropped root's version
   axis badge (*Target versions*, above). gltree knows no badge by name, which
   keeps [listing-roots](listing-roots.md)' boundary: label meanings are the caller's.
 
 ## Code
 - `src/serve/mod.rs — JSON_VERSION, DEFAULT_PORT`
-- `src/core/versions.rs — Group, VersionAxis, parts, by_number, order, groups, to_json`; `src/core/priorities.rs — Group, groups, to_json`; `src/core/tree.rs — is_finished`
+- `src/core/versions.rs — Group, VersionAxis, parts, by_number, order, groups, to_json`; `src/core/priorities.rs — Group, groups, to_json`; `src/core/item.rs — label_values`, how both read a label's value; `src/core/tree.rs — is_finished`
 - `src/serve/keeper.rs — Keeper`
 - `src/serve/repo.rs — Open, Configure, Repo, Repo::at, Repo::started, Kept, Kept::new, Done, Drawn, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::read_at, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
 - `src/serve/app.rs — App, Shown, App::of_clone, App::of_snapshot, App::of_registered, App::start, App::sync, App::read_first, App::repos_json, App::repo, App::register, App::unregister, App::settings_json, App::change_settings, App::ours`
@@ -945,6 +947,9 @@ reasons below.
   `order`, the rows' markup and the words of the six views, and `/api/families` but for `version` and `priorities`, equal to
   0.15.0's; no console message. Eight mutations of the new page code each failed the checks named for them, one of
   them only after a check with two values that text sorts the other way was added. The harness is not committed.
+  With the order words split from the comparison (`orderWords`), 27 views and a child zoomed into in each of three
+  such clones, over 23 made-up items, drew the same list, words and detail as 51eada8, with one priority lookup per
+  redraw where it made two (headless Chrome 159 over CDP, 2026-12-31).
 - #63's page was checked in headless Chrome over CDP against the real binary, a temporary home folder and
   made-up clones over a local stand-in, the page's clock moved on by script (2026-12-22): a quiet refresh keeping
   the selection, the rows' place on screen, the detail's scroll, folds, unfolded items, focus in the tree, on a

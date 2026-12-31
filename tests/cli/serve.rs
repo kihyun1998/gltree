@@ -313,10 +313,7 @@ fn serve_refuses_a_second_version_axis_or_a_released_list_off_the_axis_and_print
         ),
     ] {
         let dir = clone_with_config(name, &config);
-        let out = serve_that_stops(&dir, &["--snapshot", &fixture_path()]);
-        assert_eq!(out.status.code(), Some(2), "{name}");
-        assert!(out.stdout.is_empty(), "{name}");
-        let err = String::from_utf8_lossy(&out.stderr);
+        let err = stderr_of_refused_serve(&dir, &fixture_path());
         assert!(
             err.contains(".gltree.toml") && words.iter().all(|w| err.contains(w)),
             "{name}: {err}"
@@ -470,10 +467,7 @@ fn serve_refuses_an_ambiguous_priority_order_naming_the_badge_and_prints_no_addr
         ),
     ] {
         let dir = clone_with_config(name, &config);
-        let out = serve_that_stops(&dir, &["--snapshot", &fixture_path()]);
-        assert_eq!(out.status.code(), Some(2), "{name}");
-        assert!(out.stdout.is_empty(), "{name}");
-        let err = String::from_utf8_lossy(&out.stderr);
+        let err = stderr_of_refused_serve(&dir, &fixture_path());
         assert!(
             err.starts_with(&format!("gltree: .gltree.toml: {why}")),
             "{name}: {err}"
@@ -500,39 +494,13 @@ fn serve_does_not_listen_beyond_loopback() {
     assert!(outside.is_err(), "{ip}:{port} answered");
 }
 
-fn serve_that_stops(dir: &Path, args: &[&str]) -> Output {
-    let mut child = gltree_cmd(dir, &["serve"])
-        .args(args)
-        .args(["--port", "0"])
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    let start = std::time::Instant::now();
-    while child.try_wait().unwrap().is_none() {
-        if start.elapsed() > std::time::Duration::from_secs(30) {
-            let _ = child.kill();
-            let out = child.wait_with_output().unwrap();
-            panic!(
-                "serve kept running: {}",
-                String::from_utf8_lossy(&out.stdout)
-            );
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    child.wait_with_output().unwrap()
-}
-
 #[test]
 fn serve_refuses_a_badge_whose_extra_key_is_not_declared_and_prints_no_address() {
     let dir = clone_with_config(
         "serve-bad-badge",
         "extra_keys = [\"marker\"]\n[[badges]]\nprefix = \"SP\"\nname = \"Spec\"\nextra = \"other\"\n",
     );
-    let out = serve_that_stops(&dir, &["--snapshot", &fixture_path()]);
-    assert_eq!(out.status.code(), Some(2));
-    assert!(out.stdout.is_empty());
-    let err = String::from_utf8_lossy(&out.stderr);
+    let err = stderr_of_refused_serve(&dir, &fixture_path());
     assert!(err.contains("other") && err.contains("extra_keys"), "{err}");
 }
 
@@ -608,10 +576,8 @@ fn serve_prints_its_address_while_the_first_read_still_waits_on_the_server() {
 #[test]
 fn serve_with_a_snapshot_it_cannot_read_stops_before_printing_an_address() {
     let dir = clone_with_config("serve-no-snapshot", "");
-    let out = serve_that_stops(&dir, &["--snapshot", "none.json"]);
-    assert_eq!(out.status.code(), Some(2));
-    assert!(out.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("none.json"));
+    let err = stderr_of_refused_serve(&dir, "none.json");
+    assert!(err.contains("none.json"), "{err}");
 }
 
 fn toplevel(dir: &Path) -> String {

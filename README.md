@@ -533,11 +533,11 @@ state_policy = "roots-only"       # or "every-parent": every parent stays open w
 extra_keys = ["marker"]           # keys the header's [extra] may hold, kept as written
 old_head_keys = ["Origin"]        # the repo's own first-line words, so check reports one left in a body
 
-[[badges]]                        # a label prefix gltree serve shows as a badge on roots; repeat for more
-prefix = "reg::"                  # a root's label starting with it is shown, the rest as its value
+[[badges]]                        # a label prefix gltree serve shows as a badge; repeat for more
+prefix = "reg::"                  # a label starting with it is shown, the rest as its value
 name = "Registration"
 extra = "marker"                  # optional: an extra key whose value is shown beside it
-missing = "undecided"             # optional: what a closed root without such a label shows
+missing = "undecided"             # optional: what a closed item without such a label shows
 
 [[badges]]
 prefix = "target::"
@@ -553,10 +553,11 @@ order = ["high", "medium", "low"] # optional: this badge's values are priorities
 ```
 
 gltree knows no badge by name: the repo says which label prefixes to show, and the page shows the
-label and, beside it, the `[extra]` value it names, as `tree --json` passes them through. A badge's
-`extra` must be one of `extra_keys`; otherwise every command stops at start, as on any other config
-error. A gltree older than a key here refuses the config, so state the version that reads it beside
-the file.
+label and, beside it, the `[extra]` value it names, as `tree --json` passes them through. Badges show
+on the roots, in the list and in the detail, and on a child the detail is zoomed into, from that child's
+own labels. A badge's `extra` must be one of `extra_keys`; otherwise every command stops at start, as on
+any other config error. A gltree older than a key here refuses the config, so state the version that
+reads it beside the file.
 
 One badge may set `version = true`; it is the version axis, and the rest of its label is a root's
 target version, by which `serve` groups the roots. Only roots are read: a child's version is its

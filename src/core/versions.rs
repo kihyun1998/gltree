@@ -1,6 +1,6 @@
 //! The target versions a version-axis badge gives the roots, put in version order and grouped.
 
-use crate::core::item::State;
+use crate::core::item::{State, label_values};
 use crate::core::tree::{self, Node};
 use serde_json::{Value, json};
 use std::cmp::Ordering;
@@ -30,12 +30,8 @@ pub struct VersionAxis<'a> {
 }
 
 impl VersionAxis<'_> {
-    fn values<'l>(&self, labels: &'l [String]) -> impl Iterator<Item = &'l str> {
-        labels.iter().filter_map(|l| l.strip_prefix(self.prefix))
-    }
-
     pub(crate) fn has_target_version(&self, labels: &[String]) -> bool {
-        self.values(labels).next().is_some()
+        label_values(labels, self.prefix).next().is_some()
     }
 
     pub(crate) fn is_dropped(&self, state: State, labels: &[String]) -> bool {
@@ -91,7 +87,7 @@ pub fn groups(roots: &[Node], prefix: &str, released: &[String], dropped: &[Stri
         } else if !axis.has_target_version(&root.labels) {
             none.push(root);
         }
-        for value in axis.values(&root.labels) {
+        for value in label_values(&root.labels, prefix) {
             by_value.entry(value).or_default().push(root);
         }
     }

@@ -121,6 +121,35 @@ pub(crate) fn assert_refused_without_config(out: &Output) {
     );
 }
 
+fn serve_that_stops(dir: &Path, snapshot: &str) -> Output {
+    let mut child = gltree_cmd(dir, &["serve", "--snapshot", snapshot, "--port", "0"])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let start = std::time::Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if start.elapsed() > std::time::Duration::from_secs(30) {
+            let _ = child.kill();
+            let out = child.wait_with_output().unwrap();
+            panic!(
+                "serve kept running: {}",
+                String::from_utf8_lossy(&out.stdout)
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    child.wait_with_output().unwrap()
+}
+
+pub(crate) fn stderr_of_refused_serve(dir: &Path, snapshot: &str) -> String {
+    let out = serve_that_stops(dir, snapshot);
+    let err = stderr_of(&out);
+    assert_eq!(out.status.code(), Some(2), "{}: {err}", dir.display());
+    assert!(out.stdout.is_empty(), "{}: {err}", dir.display());
+    err
+}
+
 pub(crate) fn text_of(out: &Output) -> (Option<i32>, String, String) {
     (
         out.status.code(),

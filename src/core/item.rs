@@ -88,6 +88,14 @@ impl Item {
     }
 }
 
+/// The rest of each label that starts with `prefix`, in the labels' order.
+pub(crate) fn label_values<'l>(
+    labels: &'l [String],
+    prefix: &str,
+) -> impl Iterator<Item = &'l str> {
+    labels.iter().filter_map(move |l| l.strip_prefix(prefix))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
