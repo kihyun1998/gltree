@@ -5,6 +5,7 @@ pub mod derived;
 pub mod header;
 pub mod item;
 pub mod migrate;
+pub mod priorities;
 pub mod roots;
 pub mod scheme;
 pub mod show;

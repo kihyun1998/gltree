@@ -42,6 +42,13 @@ its own first-line words, and the badges `serve` shows.
   and not a top-level one (maintainer, 2026-12-24), since only the version grouping read it then, and
   gltree knows no such label by name. The key's name is the worker's. What `serve` does with them:
   [serving-the-viewer](serving-the-viewer.md); what `check` does (#69): [checking-the-tracker](checking-the-tracker.md).
+- **The priority axis** (#73): a badge that sets `order = [...]`, its values from the most to the least urgent, is
+  the priority axis (`RepoConfig::priority_axis`); the key's presence marks it, so there is no second key as
+  `version` is for the version axis. `parse` refuses `order` on two badges (naming every prefix that set it), on
+  the version axis, which has an order of its own, an empty `order`, which says nothing and would still mark an
+  axis, and a value twice, which gives it two places. `order` is an `Option`, so an empty list is told from no key,
+  and no key is left out of `Badge`'s JSON. A value is the label's rest, compared as written. What `serve` does
+  with it: [serving-the-viewer](serving-the-viewer.md); no other command reads it.
 - **Unknown keys and values stop every command**, naming the known ones (`#[serde(deny_unknown_fields)]`
   on `File`). So a config still naming retired settings (`origin_word`, `links`) fails, and a gltree
   older than a key a consumer adds fails on that consumer's config — the reason a consumer writes a
@@ -63,7 +70,7 @@ its own first-line words, and the badges `serve` shows.
   folder as the path it registers.
 
 ## Code
-- `src/adapters/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::version_axis, RepoConfig::require_opt_in, RepoConfig::of_clone, bare_key, toplevel`
+- `src/adapters/config.rs — FILE, SCHEMES, POLICIES, Error, RepoConfig, Badge, RepoConfig::parse, RepoConfig::scheme, RepoConfig::policy, RepoConfig::version_axis, RepoConfig::priority_axis, RepoConfig::require_opt_in, RepoConfig::of_clone, at_most_one, bare_key, toplevel`
 - `src/cli/dispatch.rs — run_in_clone` (reads the config once, before the command); `src/cli/serve.rs — serve_alone`; `src/cli/sources.rs — registered_config`
 - `src/adapters/repos.rs — clone_at` (calls `toplevel`)
 
@@ -78,7 +85,7 @@ its own first-line words, and the badges `serve` shows.
 - [judging-an-items-state](judging-an-items-state.md) — the policy is built here.
 - [holding-references-in-the-header](holding-references-in-the-header.md) — `extra_keys` decides which `[extra]` keys `parse` accepts.
 - [checking-the-tracker](checking-the-tracker.md) — `old_head_keys` widens `old-header`, and so does `extra_keys`: a body opening with a declared key's line is reported.
-- [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there, and the version axis groups its roots, `dropped` setting some apart; a key renamed here is a page that shows nothing.
+- [serving-the-viewer](serving-the-viewer.md) — `badges` is shown there, and the version axis groups its roots, `dropped` setting some apart, and the priority axis orders those to do; a key renamed here is a page that shows nothing.
 - [checking-the-tracker](checking-the-tracker.md) — the version axis's prefix is what `no-version` looks for on a root, and its `dropped` labels are what excuse a closed one.
 
 ## Known holes / open

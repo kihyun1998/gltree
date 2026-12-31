@@ -62,6 +62,11 @@ pub struct Badge {
     /// Only the version axis takes it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dropped: Vec<String>,
+    /// The label's rests that are priorities, from the most to the least urgent; a badge that has
+    /// it is the priority axis, by which `serve` orders the roots to do. At most one badge has it,
+    /// and not the version axis.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -110,18 +115,33 @@ impl RepoConfig {
             )));
         }
         let badges = f.badges.unwrap_or_default();
-        let axes: Vec<&str> = badges
-            .iter()
-            .filter(|b| b.version)
-            .map(|b| b.prefix.as_str())
-            .collect();
-        if axes.len() > 1 {
-            return Err(Error(format!(
-                "badges `{}` all set version = true; only one badge may be the version axis",
-                axes.join("`, `")
-            )));
-        }
+        at_most_one(&badges, |b| b.version, "version = true", "version axis")?;
+        at_most_one(&badges, |b| b.order.is_some(), "order", "priority axis")?;
         for b in &badges {
+            if let Some(order) = &b.order {
+                if b.version {
+                    return Err(Error(format!(
+                        "badge `{}` sets order but is the version axis, which has an order of its own; move order to another badge",
+                        b.prefix
+                    )));
+                }
+                if order.is_empty() {
+                    return Err(Error(format!(
+                        "badge `{}` lists no value in order; list its values from the most to the least urgent, or leave order out",
+                        b.prefix
+                    )));
+                }
+                if let Some((_, twice)) = order
+                    .iter()
+                    .enumerate()
+                    .find(|(i, v)| order[..*i].contains(v))
+                {
+                    return Err(Error(format!(
+                        "badge `{}` lists `{twice}` twice in order",
+                        b.prefix
+                    )));
+                }
+            }
             for (key, what, listed) in [
                 ("released", "released versions", &b.released),
                 ("dropped", "dropped labels", &b.dropped),
@@ -179,6 +199,14 @@ impl RepoConfig {
         self.badges.iter().find(|b| b.version)
     }
 
+    /// The prefix and the values in order of the badge that is the priority axis; `parse` admits at
+    /// most one.
+    pub fn priority_axis(&self) -> Option<(&str, &[String])> {
+        self.badges
+            .iter()
+            .find_map(|b| Some((b.prefix.as_str(), b.order.as_deref()?)))
+    }
+
     /// Refuses a write in a repo that has not committed a config file.
     pub fn require_opt_in(&self) -> Result<(), tracker::Error> {
         if self.present {
@@ -200,6 +228,26 @@ impl RepoConfig {
             Err(e) => Err(Error(e.to_string())),
         }
     }
+}
+
+fn at_most_one(
+    badges: &[Badge],
+    is_axis: fn(&Badge) -> bool,
+    set: &str,
+    axis: &str,
+) -> Result<(), Error> {
+    let axes: Vec<&str> = badges
+        .iter()
+        .filter(|b| is_axis(b))
+        .map(|b| b.prefix.as_str())
+        .collect();
+    if axes.len() > 1 {
+        return Err(Error(format!(
+            "badges `{}` all set {set}; only one badge may be the {axis}",
+            axes.join("`, `")
+        )));
+    }
+    Ok(())
 }
 
 fn bare_key(k: &str) -> bool {

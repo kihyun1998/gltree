@@ -106,6 +106,13 @@ _Avoid_: wontfix (one tracker's label), not done (reads as still to do)
 The moment the first root with a target version closed: the earliest closing time among those roots, worked out from the tracker on every `check`. A root that closed before it needs no target version; with no such root closed, no closed root does.
 _Avoid_: start date (nobody sets it)
 
+**Priority axis**:
+The one badge the repo config gives an `order`; the rest of its label is a root's priority, by which `serve` orders the roots to do.
+
+**Priority**:
+How urgent a root is against the other roots, carried as a label under the priority axis's prefix. The axis's `order` lists the values from the most to the least urgent, and a root with two counts as the more urgent. A child's label is not read for it.
+_Avoid_: severity, label priority (GitLab's own setting, which gltree does not read)
+
 **Repo config**:
 The file a consuming repo commits to say it uses gltree and which root label, relation scheme, state policy, extra keys and badges it takes.
 

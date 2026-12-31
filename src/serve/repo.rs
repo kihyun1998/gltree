@@ -1,6 +1,6 @@
 use super::JSON_VERSION;
 use crate::adapters::config::RepoConfig;
-use crate::core::{tree, versions};
+use crate::core::{priorities, tree, versions};
 use crate::tracker::{Error, Tracker};
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -42,10 +42,15 @@ impl Kept {
 
 struct Done {
     at: String,
-    tree: Value,
-    versions: Value,
+    drawn: Drawn,
     families: usize,
     open: usize,
+}
+
+struct Drawn {
+    tree: Value,
+    versions: Value,
+    priorities: Value,
 }
 
 impl Repo {
@@ -104,8 +109,10 @@ impl Repo {
         let mut kept = self.kept();
         kept.reading = false;
         match read {
-            Ok((tree, versions, config)) => {
-                let roots = tree["roots"].as_array().map_or(&[][..], Vec::as_slice);
+            Ok((drawn, config)) => {
+                let roots = drawn.tree["roots"]
+                    .as_array()
+                    .map_or(&[][..], Vec::as_slice);
                 let families = roots.len();
                 let open = roots.iter().map(open_items).sum();
                 let at = utc(SystemTime::now()
@@ -114,8 +121,7 @@ impl Repo {
                     .as_secs());
                 kept.read = Some(Done {
                     at,
-                    tree,
-                    versions,
+                    drawn,
                     families,
                     open,
                 });
@@ -133,7 +139,7 @@ impl Repo {
     fn read_all(
         &self,
         first: Option<Box<dyn Tracker + Send>>,
-    ) -> Result<(Value, Value, RepoConfig), Error> {
+    ) -> Result<(Drawn, RepoConfig), Error> {
         let tracker = match first {
             Some(t) => t,
             None => (self.open)()?,
@@ -143,7 +149,7 @@ impl Repo {
             None => self.kept().config.clone(),
         };
         let nodes = tree::tree(tracker.as_ref(), config.scheme().as_ref(), None)?;
-        let groups = config.version_axis().map_or(Value::Null, |b| {
+        let versions = config.version_axis().map_or(Value::Null, |b| {
             versions::to_json(&versions::groups(
                 &nodes,
                 &b.prefix,
@@ -151,7 +157,17 @@ impl Repo {
                 &b.dropped,
             ))
         });
-        Ok((tree::to_json(&nodes), groups, config))
+        let priorities = config
+            .priority_axis()
+            .map_or(Value::Null, |(prefix, order)| {
+                priorities::to_json(&priorities::groups(&nodes, prefix, order))
+            });
+        let drawn = Drawn {
+            tree: tree::to_json(&nodes),
+            versions,
+            priorities,
+        };
+        Ok((drawn, config))
     }
 
     fn kept(&self) -> std::sync::MutexGuard<'_, Kept> {
@@ -176,8 +192,9 @@ impl Repo {
             "error": if state == "failed" { json!(kept.failed) } else { Value::Null },
             "read_at": kept.read.as_ref().map(|r| &r.at),
             "badges": kept.config.badges,
-            "versions": kept.read.as_ref().map(|r| &r.versions),
-            "tree": kept.read.as_ref().map(|r| &r.tree),
+            "versions": kept.read.as_ref().map(|r| &r.drawn.versions),
+            "priorities": kept.read.as_ref().map(|r| &r.drawn.priorities),
+            "tree": kept.read.as_ref().map(|r| &r.drawn.tree),
         })
     }
 

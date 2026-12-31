@@ -5,7 +5,7 @@
 small JSON API over the tracker — the families on the left, each followed by its sub-families, the
 selected family's tree on the right, zoomed into one of its items on request,
 a refresh button, the badges a repo names in its config, the roots grouped and narrowed by target
-version where the config names a version axis, a search over every item, and an issue view
+version where the config names a version axis, the roots to do ordered by priority where it names a priority axis, a search over every item, and an issue view
 that reads one item's body and comments. It
 shows the tracker of the clone it runs in, or, once repos are registered in `~/.gltree/repos.toml`,
 every registered repo behind a row of tabs. A settings page keeps that list, sets how often the repo
@@ -129,10 +129,10 @@ reasons below.
   `no-referrer` and a CSP allowing only the page's inline script and style and `connect-src 'self'`.
   `/api/repos` is under `/api/`, so the same checks hold for it, and a repo name is never a path:
   the server looks it up among the registered names and opens only the clone path the list holds.
-- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 8 (7 before #61, 6 before #63, 5 before #58, 4 before #51, 3 before #47, 2 before #45) —
+- **JSON**: `/api/repos`, `/api/families` and errors carry `serve::JSON_VERSION` 9 (8 before #73, 7 before #61, 6 before #63, 5 before #58, 4 before #51, 3 before #47, 2 before #45) —
   `{version, showing, clone, read_at, error, repos: [{name, path, state, error, read_at, families, open}]}`, `{version, repo, state, error,
-  read_at, badges, versions, tree}` (`versions` `null` with no version axis or no kept read, otherwise
-  `[{value, roots, done, open, released, dropped}]`, `versions::to_json`, *Target versions* below), `/api/item/N`'s `{version, number, title, state, labels, url, body, body_html,
+  read_at, badges, versions, priorities, tree}` (`versions` `null` with no version axis or no kept read, otherwise
+  `[{value, roots, done, open, released, dropped}]`, `versions::to_json`, *Target versions* below; `priorities` `null` with no priority axis or no kept read, otherwise `[{value, roots}]`, `priorities::to_json`, *Priorities* below), `/api/item/N`'s `{version, number, title, state, labels, url, body, body_html,
   comments: [{author, created_at, internal, body, body_html}]}` and `{version, error}`; `/api/item/N`
   came with #48 at version 4, since adding an endpoint changes no existing shape, and its `comments`
   is `null` where the source did not record them ([not-recorded-is-not-none](not-recorded-is-not-none.md)); `showing` is `registered`, `clone`, `snapshot` or `nothing` (*The list while serving*, below), `clone` the clone
@@ -288,7 +288,8 @@ reasons below.
   prototype counted them, and a kind's within the chosen state (`updateListHead`). The defaults are To do · All;
   the choice is page state (`page.axes.state`, `page.axes.kind`) that a refresh and a tab switch keep and a reload
   starts again (maintainer). The order is fixed per state and kind, with no menu, and named in words under the
-  buttons (`ORDERS`, `#order`, an `aria-live` region): To do · Single and To do · All newest (highest
+  buttons (`ORDERS`, `orderInView`, `#order`, an `aria-live` region; a priority axis puts priority before
+  the To do orders, *Priorities* below): To do · Single and To do · All newest (highest
   number) first; To do · Family by `percentDone`, highest first, then newest; Finished by the root's
   `closed_at`, most recent first, then newest, whatever the kind (#57, maintainer, 2026-12-02: #51's To do
   order by `itemsLeft`, a count, sorted a family 96% done below one 0% done and every open single, at 1
@@ -866,20 +867,42 @@ reasons below.
   as a button with no link. The one exception is the HTML GitLab renders for a body or a comment,
   which the page rebuilds through an allow-list instead (*Cleaning GitLab's HTML*, below). `tree --json` passes `url`, labels and `[extra]` through as the tracker holds them
   (#26's review, comment on #27), so the page is where they meet HTML.
+- **Priorities** (#73). Where one badge lists its values in `order`, it is the priority axis
+  ([reading-the-repo-config](reading-the-repo-config.md)), and each full read also groups the tree's roots by the
+  rest of their labels under its prefix (`priorities::groups`, from `Repo::read_all` with the config that read
+  used, kept in `Done` beside the tree), so a refresh regroups and each registered repo orders by its own config:
+  the values in `order` as it lists them, then every other value by text, so a mistyped label shows and is no
+  error, then the roots with none, always there. A value no root carries has no group, as with versions.
+  A priority is a label and not a header key, since the header holds references between items (ADR-0004); roots
+  only, children keeping their order in the tree (maintainer, 2026-12-31).
+  - **A root is in one group**, unlike a root with two versions: the group is its place in one list, and two
+    places would list it twice. It counts as the more urgent of two values.
+  - **The page sorts, the server ranks**: under To do `orderInView` puts the place of a root's group before the
+    order of the chosen kind, inside each version group and narrowed as well, and the order words begin "By
+    priority, then". Finished keeps its order, since a priority says what to do next. There is no switch and no
+    sort menu (maintainer, 2026-12-31, as #51 settled for the list's order).
+  - **The chip does not come from the groups**: `valueShown` picks the more urgent value from the labels of the
+    root it is given, by the badge's `order` (maintainer, 2026-12-31). The detail draws a root read fresh by
+    `/api/tree/N`, and the groups are the last full read's, so a chip taken from them could show an old priority:
+    the reason `hasDroppedLabel` judges `missing` by the labels (#61). So the page repeats the pick, as it does
+    `isFinished`; between two values `order` does not list it takes the first by text, as `priorities::groups` does
+    (JavaScript compares UTF-16 units and Rust code points, which differ only where a character above U+FFFF meets
+    one from U+E000 to U+FFFF; reading, 2026-12-31).
 - **Badges** come from the repo config ([reading-the-repo-config](reading-the-repo-config.md)) and
   apply to roots only: the first label starting with `prefix` gives the value (the label's rest); on a
   list row under a version group the axis badge shows that group's value instead, so a root in two
   versions shows under each header, and narrowed, the version of that header (`badgesOf`'s second
   argument; #59, as the maintainer chose on the prototype), while the detail's field box keeps the first
-  label; a closed root with none shows `missing` when the badge sets it, but for a dropped root's version
+  label; the priority axis badge shows the more urgent of two values (*Priorities*, above); a closed root with
+  none shows `missing` when the badge sets it, but for a dropped root's version
   axis badge (*Target versions*, above). gltree knows no badge by name, which
   keeps [listing-roots](listing-roots.md)' boundary: label meanings are the caller's.
 
 ## Code
 - `src/serve/mod.rs — JSON_VERSION, DEFAULT_PORT`
-- `src/core/versions.rs — Group, VersionAxis, parts, by_number, order, groups, to_json`; `src/core/tree.rs — is_finished`
+- `src/core/versions.rs — Group, VersionAxis, parts, by_number, order, groups, to_json`; `src/core/priorities.rs — Group, groups, to_json`; `src/core/tree.rs — is_finished`
 - `src/serve/keeper.rs — Keeper`
-- `src/serve/repo.rs — Open, Configure, Repo, Repo::at, Repo::started, Kept, Kept::new, Done, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::read_at, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
+- `src/serve/repo.rs — Open, Configure, Repo, Repo::at, Repo::started, Kept, Kept::new, Done, Drawn, Repo::refresh, Repo::begin, Repo::finish, Repo::read_all, Repo::families, Repo::read_at, Repo::summary, Repo::tree_of, Repo::item_of, open_items, utc`
 - `src/serve/app.rs — App, Shown, App::of_clone, App::of_snapshot, App::of_registered, App::start, App::sync, App::read_first, App::repos_json, App::repo, App::register, App::unregister, App::settings_json, App::change_settings, App::ours`
 - `src/serve/routes.rs — INDEX, STYLE_MARK, SCRIPT_MARK, THEME_MARK, holds, PAGE, page, SCRIPT, ReadOne, App::handle`
 - `src/serve/http.rs — Request, Head, Status, Response, bind, serve, answer, parse_head, write`
@@ -903,16 +926,25 @@ reasons below.
 ## Cross-cutting invariants
 - [A paged read is whole or fails](a-paged-read-is-whole-or-fails.md) — the badges read every label, or the read fails.
 - [One rule for a finished family](one-rule-for-a-finished-family.md) — the page's `isFinished` is a copy of `tree::is_finished`, and the state axis reads it; a version group's `done` is `tree::is_finished` itself.
-- [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing` and puts every root under No version; a finished root without `closed_at` sorts last under Finished, counted in the order words.
+- [Not recorded is not none](not-recorded-is-not-none.md) — `labels` read as `[]` from an old snapshot gives every closed root `missing` and puts every root under No version and in the group with no priority; a finished root without `closed_at` sorts last under Finished, counted in the order words.
 - [A test's folder goes with the test](a-tests-folder-goes-with-the-test.md) — a served clone's folder outlives the process that serves it.
 
 ## Blast radius
 - [drawing-a-tree](drawing-a-tree.md) — the page reads `tree`'s JSON node; a field renamed there breaks the page with no Rust test failing, and a changed finished rule must change `isFinished` in `src/serve/page/script/common.js` too.
-- [reading-the-repo-config](reading-the-repo-config.md) — `badges` is read there and checked against `extra_keys`, and the version axis and its `released` and `dropped` lists with them.
+- [reading-the-repo-config](reading-the-repo-config.md) — `badges` is read there and checked against `extra_keys`, and the version axis with its `released` and `dropped` lists, and the priority axis with its `order`, with them.
 - [the-command-line-contract](the-command-line-contract.md) — a new command, its flags and the API's JSON.
 - [reading-the-server](reading-the-server.md) — a refresh costs a full read; selecting a family costs a walk.
 
 ## Known holes / open
+- #73's page was checked in headless Chrome over CDP at 1440×900 against the real binary serving `--snapshot` over 23
+  made-up items (2026-12-31), from three clones: a priority axis alone, one beside a version axis, and the same badge
+  with no `order`. Checks: the rows and the order words under To do for each kind, and under Finished; the rows inside
+  two version groups and "No version", and narrowed to one version, with Family too; the chip of a root with two listed
+  values, two unlisted ones, one and none in the list, and with two listed ones in the detail; a label changed in the snapshot file, not in a
+  GitLab, showing on the chip of the detail opened before a refresh, the row moving on the refresh button; with no
+  `order`, the rows' markup and the words of the six views, and `/api/families` but for `version` and `priorities`, equal to
+  0.15.0's; no console message. Eight mutations of the new page code each failed the checks named for them, one of
+  them only after a check with two values that text sorts the other way was added. The harness is not committed.
 - #63's page was checked in headless Chrome over CDP against the real binary, a temporary home folder and
   made-up clones over a local stand-in, the page's clock moved on by script (2026-12-22): a quiet refresh keeping
   the selection, the rows' place on screen, the detail's scroll, folds, unfolded items, focus in the tree, on a

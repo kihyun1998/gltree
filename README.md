@@ -361,7 +361,9 @@ kind buttons count within the state chosen. The page opens on To do · All, and 
 a refresh and a tab switch; a reload starts from To do · All again. The order is fixed and named under
 the buttons: To do · Single and To do · All newest (highest number) first; To do · Family by the share of
 its items done, highest first, then newest; Finished by when the root was closed, most recent first, a
-root whose closing time is not recorded last. The arrow keys move between the
+root whose closing time is not recorded last. With a priority axis in the repo config (below), To do lists
+the most urgent roots first, inside each version group too, and the orders above decide between roots of
+equal priority; Finished stays as it is. The arrow keys move between the
 buttons of a row and choose. Right below each family come its sub-families,
 the items under it that have children of their own, in tree order and indented by depth, each as
 `↳` and its title, `#X · N children`, a progress bar and how many are left; a finished one shows
@@ -466,7 +468,7 @@ keeps taking its tracker from the clone it runs in.
 
 The page reads a small JSON API:
 
-- `GET /api/repos`: `{"version": 8, "showing", "clone", "read_at", "error", "repos": [{"name", "path", "state",
+- `GET /api/repos`: `{"version": 9, "showing", "clone", "read_at", "error", "repos": [{"name", "path", "state",
   "error", "read_at", "families", "open"}]}`, the registered repos in the order they were registered;
   `families` and `open` count
   the families and open items of the last full read that succeeded, `null` until one has. `showing` is
@@ -477,12 +479,12 @@ The page reads a small JSON API:
 - `POST /api/repos` with `{"path", "name", "clone_too"}`: registers the clone at the absolute `path`; `name`
   and `clone_too` (`true` registers the clone `serve` was started in as well) can be left out. `DELETE
   /api/repos?repo=NAME` takes one off. Both answer what `GET` does, and 409 with the reason for a refusal.
-- `GET /api/settings`: `{"version": 8, "auto_refresh", "refresh_minutes", "refresh_choices", "theme",
+- `GET /api/settings`: `{"version": 9, "auto_refresh", "refresh_minutes", "refresh_choices", "theme",
   "error"}`; `error` says why the settings file cannot be read, with the defaults in the other fields. `POST
   /api/settings` with any of `auto_refresh`, `refresh_minutes` (one of `refresh_choices`) and `theme` (`system`,
   `light` or `dark`) changes those and answers the same shape, or 409 with the reason.
-- `GET /api/families`: `{"version": 8, "repo", "state", "error", "read_at", "badges", "versions",
-  "tree"}`. `repo`
+- `GET /api/families`: `{"version": 9, "repo", "state", "error", "read_at", "badges", "versions",
+  "priorities", "tree"}`. `repo`
   is the repo's name, `null` with no repo registered. `state` is
   `reading` while a full read runs, `ready` when the last one succeeded and `failed` when it failed,
   with `error` saying why (`null` otherwise). `tree` is the last full read that succeeded, as
@@ -494,12 +496,16 @@ The page reads a small JSON API:
   first, then the dropped roots (*Repo config*, below; `value` `null`, `dropped` `true`, there only when
   a root is in it).
   `roots` are the roots' numbers, a root with two versions in both groups; `done` counts the
-  finished ones, by the rule `gltree tree` leaves a family out by, and `open` the rest.
+  finished ones, by the rule `gltree tree` leaves a family out by, and `open` the rest. `priorities` is
+  `null` when no badge is the priority axis, and until a read has succeeded, and otherwise those roots
+  grouped by priority, each group `{"value", "roots"}`: the values in the badge's `order`, as it lists them,
+  then the values it does not list, by text, then the roots that carry none (`value` `null`, always
+  there). Every root is in one group, finished ones included, and a value no root carries has none.
 - `POST /api/refresh`: reads the whole tracker again and answers the same shape. While a read runs it
   answers that shape at once, `state` `reading`, and starts nothing.
 - `GET /api/tree/N`: N's tree as `gltree tree N --json` gives it, read fresh; 404 for a number the
   tracker does not hold.
-- `GET /api/item/N`: item N read fresh, `{"version": 8, "number", "title", "state", "labels", "url",
+- `GET /api/item/N`: item N read fresh, `{"version": 9, "number", "title", "state", "labels", "url",
   "body", "body_html", "comments": [{"author", "created_at", "internal", "body", "body_html"}]}`.
   `body` and each comment's `body` are the Markdown; `body_html` is the HTML GitLab renders for it,
   `null` from a snapshot. `comments` is `null` when a snapshot did not record them. 404 for a number
@@ -509,7 +515,7 @@ With repos registered, `/api/families`, `/api/refresh`, `/api/tree/N` and `/api/
 `?repo=NAME`, compared as sent: without it they answer 400, and 404 for a name not registered. With
 none registered they take no `repo` and answer 404 to one; with `showing` `nothing` they answer 404 either way.
 
-An error answers `{"version": 8, "error"}`: 404 for an unknown path or number, 405 (with
+An error answers `{"version": 9, "error"}`: 404 for an unknown path or number, 405 (with
 `Allow`) for a known path asked with another method, 400 and 413 for a request it cannot read or a
 body it does not take, 409 for a change it refuses, 502 when the tracker could not be read. The server answers only requests
 addressed to `127.0.0.1` or `localhost` at its port (403 otherwise), and the API only its own page:
@@ -539,6 +545,11 @@ name = "Target"
 version = true                    # optional: this badge's value is a root's target version
 released = ["0.11", "0.12"]       # optional, on the version axis only: the versions released
 dropped = ["wontfix"]             # optional, on the version axis only: labels of roots closed as not done
+
+[[badges]]
+prefix = "priority::"
+name = "Priority"
+order = ["high", "medium", "low"] # optional: this badge's values are priorities, the most urgent first
 ```
 
 gltree knows no badge by name: the repo says which label prefixes to show, and the page shows the
@@ -560,5 +571,13 @@ reported by `check` as `no-version`. "No version" also holds the roots closed be
 a version closed, which `check` does not report either. An open root stays under "No version", and a
 root with a version stays under it and counts in its progress. A second badge with `version = true`, or `released` or `dropped` on a
 badge that is not the axis, stops every command at start.
+
+One badge may list its values in `order`, from the most to the least urgent; it is the priority axis, by
+which `serve` orders the roots to do. Only roots are read: a child's priority label orders nothing.
+Values are compared as written. A root whose value `order` does not list comes after the listed ones, by
+text, so a mistyped label shows, and a root with no such label comes last. A root with two priorities
+counts as the more urgent one, and its badge shows that one. Without `order` the badge is only shown.
+gltree 0.15.0 and older refuse a config with `order`. `order` on a second badge or on the version axis, an
+empty `order`, or a value in it twice stops every command at start.
 
 Exit status: 0 on success, 1 when `check` finds anything, 2 on a usage, input, config or server error.

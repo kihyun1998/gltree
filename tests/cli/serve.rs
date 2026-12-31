@@ -52,7 +52,7 @@ fn read_families(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/families"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(8)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(9)), "{v}");
         if v["state"] != "reading" {
             return v;
         }
@@ -127,7 +127,7 @@ fn lists_no_repo_over_a_snapshot(base: &str) {
     let (status, mut v) = json_of("GET", &format!("{base}/api/repos"));
     let read_at = v.as_object_mut().unwrap().remove("read_at");
     assert!(read_at.is_some(), "{v}");
-    let nothing = serde_json::json!({"version": 8, "showing": "snapshot", "clone": null, "error": null, "repos": []});
+    let nothing = serde_json::json!({"version": 9, "showing": "snapshot", "clone": null, "error": null, "repos": []});
     assert_eq!((status, v), (200, nothing));
 }
 
@@ -179,12 +179,7 @@ const VERSIONED: &str = r#"[
 ]"#;
 
 fn served_versions(name: &str, config: &str) -> serde_json::Value {
-    let dir = clone_with_config(name, config);
-    std::fs::write(dir.join("v.json"), VERSIONED).unwrap();
-    let s = serve_in(&dir, "v.json");
-    let v = read_families(&s.base);
-    assert_eq!(v["state"], "ready", "{v}");
-    v["versions"].clone()
+    served_with(name, config, VERSIONED)["versions"].clone()
 }
 
 fn group(value: Option<&str>, roots: &[u64], done: u64, released: bool) -> serde_json::Value {
@@ -329,6 +324,163 @@ fn serve_refuses_a_second_version_axis_or_a_released_list_off_the_axis_and_print
     }
 }
 
+const PRIORITY: &str = "[[badges]]\nprefix = \"priority::\"\nname = \"Priority\"\norder = [\"high\", \"medium\", \"low\"]\n";
+
+const PRIORITISED: &str = r#"[
+ {"iid": 1, "title": "low", "state": "open", "desc": "", "labels": ["priority::low"]},
+ {"iid": 2, "title": "medium", "state": "open", "desc": "", "labels": ["bug", "priority::medium"]},
+ {"iid": 3, "title": "high", "state": "open", "desc": "", "labels": ["priority::high"]},
+ {"iid": 4, "title": "not judged", "state": "open", "desc": "", "labels": ["bug"]},
+ {"iid": 5, "title": "mistyped", "state": "open", "desc": "", "labels": ["priority::urgnet"]},
+ {"iid": 6, "title": "another word", "state": "open", "desc": "", "labels": ["priority::asap"]},
+ {"iid": 7, "title": "high and done", "state": "closed", "desc": "", "labels": ["priority::high"]}
+]"#;
+
+fn served_with(name: &str, config: &str, snapshot: &str) -> serde_json::Value {
+    let dir = clone_with_config(name, config);
+    std::fs::write(dir.join("s.json"), snapshot).unwrap();
+    let s = serve_in(&dir, "s.json");
+    let v = read_families(&s.base);
+    assert_eq!(v["state"], "ready", "{v}");
+    v
+}
+
+#[test]
+fn serve_groups_the_roots_by_priority_as_the_badge_orders_it_then_other_values_then_none() {
+    assert_eq!(
+        served_with("serve-priorities", PRIORITY, PRIORITISED)["priorities"],
+        serde_json::json!([
+            {"value": "high", "roots": [3, 7]},
+            {"value": "medium", "roots": [2]},
+            {"value": "low", "roots": [1]},
+            {"value": "asap", "roots": [6]},
+            {"value": "urgnet", "roots": [5]},
+            {"value": null, "roots": [4]},
+        ])
+    );
+}
+
+#[test]
+fn serve_puts_a_root_with_two_priorities_in_the_group_of_the_more_urgent_only() {
+    let snapshot = r#"[
+ {"iid": 1, "title": "low and high", "state": "open", "desc": "", "labels": ["priority::low", "priority::high"]},
+ {"iid": 2, "title": "high and medium", "state": "open", "desc": "", "labels": ["priority::high", "priority::medium"]},
+ {"iid": 3, "title": "not listed and low", "state": "open", "desc": "", "labels": ["priority::asap", "priority::low"]},
+ {"iid": 4, "title": "two not listed", "state": "open", "desc": "", "labels": ["priority::urgnet", "priority::asap"]}
+]"#;
+    assert_eq!(
+        served_with("serve-two-priorities", PRIORITY, snapshot)["priorities"],
+        serde_json::json!([
+            {"value": "high", "roots": [1, 2]},
+            {"value": "low", "roots": [3]},
+            {"value": "asap", "roots": [4]},
+            {"value": null, "roots": []},
+        ])
+    );
+}
+
+#[test]
+fn serve_reads_no_priority_from_a_childs_label() {
+    let snapshot = r#"[
+ {"iid": 1, "title": "parent", "state": "open", "desc": "+++\nchildren = [2]\n+++\n", "labels": ["priority::low"]},
+ {"iid": 2, "title": "child", "state": "open", "desc": "+++\nparent = 1\n+++\n", "labels": ["priority::high"]}
+]"#;
+    assert_eq!(
+        served_with("serve-child-priority", PRIORITY, snapshot)["priorities"],
+        serde_json::json!([
+            {"value": "low", "roots": [1]},
+            {"value": null, "roots": []},
+        ])
+    );
+}
+
+#[test]
+fn serve_with_no_priority_order_answers_no_priorities_and_the_badge_as_the_config_has_it() {
+    let config = "[[badges]]\nprefix = \"priority::\"\nname = \"Priority\"\n";
+    let v = served_with("serve-no-order", config, PRIORITISED);
+    assert_eq!(
+        (&v["priorities"], &v["badges"]),
+        (
+            &serde_json::Value::Null,
+            &serde_json::json!([{"prefix": "priority::", "name": "Priority", "extra": null, "missing": null}])
+        )
+    );
+    assert!(v.as_object().unwrap().contains_key("priorities"), "{v}");
+}
+
+#[test]
+fn serve_answers_no_priorities_until_a_read_succeeds() {
+    let dir = clone_with_config("serve-priorities-unread", PRIORITY);
+    std::fs::write(dir.join("s.json"), "not a snapshot").unwrap();
+    let s = serve_in(&dir, "s.json");
+    let failed = read_families(&s.base);
+    assert_eq!(
+        (&failed["state"], &failed["priorities"]),
+        (&serde_json::json!("failed"), &serde_json::Value::Null)
+    );
+}
+
+#[test]
+fn serve_refresh_moves_a_root_to_the_priority_its_label_was_changed_to() {
+    let dir = clone_with_config("serve-reprioritise", PRIORITY);
+    let snap = dir.join("s.json");
+    std::fs::write(&snap, PRIORITISED).unwrap();
+    let s = serve_in(&dir, "s.json");
+    let high = |v: &serde_json::Value| v["priorities"][0].clone();
+    assert_eq!(
+        high(&read_families(&s.base)),
+        serde_json::json!({"value": "high", "roots": [3, 7]})
+    );
+    std::fs::write(
+        &snap,
+        PRIORITISED.replace(r#"["priority::low"]"#, r#"["priority::high"]"#),
+    )
+    .unwrap();
+    assert_eq!(
+        high(&refreshed(&s.base)),
+        serde_json::json!({"value": "high", "roots": [1, 3, 7]})
+    );
+}
+
+#[test]
+fn serve_refuses_an_ambiguous_priority_order_naming_the_badge_and_prints_no_address() {
+    let badge = |prefix: &str, rest: &str| {
+        format!("[[badges]]\nprefix = \"{prefix}\"\nname = \"B\"\n{rest}\n")
+    };
+    for (name, config, why) in [
+        (
+            "serve-two-orders",
+            badge("priority::", "order = [\"high\"]") + &badge("urgency::", "order = [\"now\"]"),
+            "badges `priority::`, `urgency::` all set order; only one badge may be the priority axis",
+        ),
+        (
+            "serve-order-on-the-version-axis",
+            badge("target::", "version = true\norder = [\"1.0\"]"),
+            "badge `target::` sets order but is the version axis, which has an order of its own",
+        ),
+        (
+            "serve-empty-order",
+            badge("priority::", "order = []"),
+            "badge `priority::` lists no value in order",
+        ),
+        (
+            "serve-repeated-order",
+            badge("priority::", "order = [\"high\", \"low\", \"high\"]"),
+            "badge `priority::` lists `high` twice in order",
+        ),
+    ] {
+        let dir = clone_with_config(name, &config);
+        let out = serve_that_stops(&dir, &["--snapshot", &fixture_path()]);
+        assert_eq!(out.status.code(), Some(2), "{name}");
+        assert!(out.stdout.is_empty(), "{name}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            err.starts_with(&format!("gltree: .gltree.toml: {why}")),
+            "{name}: {err}"
+        );
+    }
+}
+
 #[test]
 fn serve_does_not_listen_beyond_loopback() {
     let dir = clone_with_config("serve-loopback", "");
@@ -445,7 +597,7 @@ fn serve_prints_its_address_while_the_first_read_still_waits_on_the_server() {
         (status, &v["version"], &v["state"], &v["tree"]),
         (
             200,
-            &serde_json::json!(8),
+            &serde_json::json!(9),
             &serde_json::json!("reading"),
             &serde_json::Value::Null
         ),
@@ -651,7 +803,7 @@ fn read_repos(base: &str) -> serde_json::Value {
     let start = std::time::Instant::now();
     loop {
         let (status, v) = json_of("GET", &format!("{base}/api/repos"));
-        assert_eq!((status, &v["version"]), (200, &serde_json::json!(8)), "{v}");
+        assert_eq!((status, &v["version"]), (200, &serde_json::json!(9)), "{v}");
         if v["repos"]
             .as_array()
             .unwrap()
@@ -699,7 +851,7 @@ fn serve_reads_an_item_with_the_html_gitlab_renders_for_the_repo_named() {
     assert_eq!(
         (&v["version"], &v["number"], &v["title"], &v["body_html"]),
         (
-            &serde_json::json!(8),
+            &serde_json::json!(9),
             &serde_json::json!(1),
             &serde_json::json!("app root"),
             &serde_json::json!("<p>body</p>")
@@ -1171,7 +1323,7 @@ fn serve_started_outside_a_clone_says_nothing_is_registered_once_the_last_repo_g
     let v = json_of("GET", &format!("{}/api/repos", s.base)).1;
     assert_eq!(
         v,
-        serde_json::json!({"version": 8, "showing": "nothing", "clone": null, "read_at": null,
+        serde_json::json!({"version": 9, "showing": "nothing", "clone": null, "read_at": null,
             "error": null, "repos": []})
     );
     assert_eq!(json_of("GET", &format!("{}/api/families", s.base)).0, 404);

@@ -140,12 +140,20 @@ const gitlabLinkHtml = href => href
 const hasDroppedLabel = (root, badge) =>
   (badge.dropped || []).some(label => root.labels.includes(label));
 
+const mostUrgent = (values, order) =>
+  order.find(value => values.includes(value)) ?? values.sort()[0];
+
+function valueShown(root, badge, listedIn) {
+  const values = root.labels.filter(label => label.startsWith(badge.prefix))
+    .map(label => label.slice(badge.prefix.length));
+  if (badge.version && values.includes(listedIn)) return listedIn;
+  return badge.order ? mostUrgent(values, badge.order) : values[0];
+}
+
 function badgesOf(root, listedIn = null) {
   return page.data.badges.map(badge => {
-    const label = badge.version && listedIn !== null && root.labels.includes(badge.prefix + listedIn)
-      ? badge.prefix + listedIn
-      : root.labels.find(l => l.startsWith(badge.prefix));
-    if (label !== undefined) return { badge, value: label.slice(badge.prefix.length) };
+    const value = valueShown(root, badge, listedIn);
+    if (value !== undefined) return { badge, value };
     if (root.state === 'closed' && badge.missing != null && !hasDroppedLabel(root, badge)) {
       return { badge, missing: true };
     }

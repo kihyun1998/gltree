@@ -39,6 +39,23 @@ const ORDERS = {
   done: { single: RECENTLY_CLOSED_FIRST, family: RECENTLY_CLOSED_FIRST, all: RECENTLY_CLOSED_FIRST },
 };
 
+function byPriorityFirst({ compare, words }, priorities) {
+  const place = new Map(priorities.flatMap((group, at) => group.roots.map(n => [n, at])));
+  return {
+    compare: (a, b) => place.get(a.number) - place.get(b.number) || compare(a, b),
+    words: undated => {
+      const then = words(undated);
+      return 'By priority, then ' + then[0].toLowerCase() + then.slice(1);
+    },
+  };
+}
+
+function orderInView() {
+  const { state, kind } = page.axes, { priorities } = page.data;
+  const order = ORDERS[state][kind];
+  return state === 'todo' && priorities ? byPriorityFirst(order, priorities) : order;
+}
+
 const COUNTED = {
   state: matchesState,
   kind: (root, value) => matchesState(root, page.axes.state) && matchesKind(root, value),
@@ -62,10 +79,10 @@ const everyHeadUnfolded = () => [...document.querySelectorAll('#rows [data-vg]')
 function pickRoots(stay = false) {
   const every = page.data.tree.roots, groups = page.data.versions;
   const { state, kind } = page.axes;
-  const byNumber = new Map(every.map(root => [root.number, root]));
+  const byNumber = new Map(every.map(root => [root.number, root])), order = orderInView();
   const inView = roots => roots
     .filter(root => root && matchesState(root, state) && matchesKind(root, kind))
-    .sort(ORDERS[state][kind].compare);
+    .sort(order.compare);
   const narrowed = groups && groups.find(group => !group.released && groupKey(group) === page.version);
   if (!narrowed) narrowTo(null);
   const sections = !groups ? [{ roots: inView(every.slice()) }]
@@ -251,7 +268,7 @@ function updateListHead() {
   });
   const undated = every.filter(root => matchesState(root, 'done')
     && matchesKind(root, page.axes.kind) && closedTime(root) === null).length;
-  query('#order').textContent = ORDERS[page.axes.state][page.axes.kind].words(undated);
+  query('#order').textContent = orderInView().words(undated);
   const foldButton = query('#fa');
   foldButton.hidden = !page.data.versions || page.version !== null;
   if (!foldButton.hidden) {

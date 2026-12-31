@@ -254,6 +254,27 @@ fn each_repo_groups_its_roots_by_its_own_config_and_a_refresh_by_the_config_it_r
     assert_eq!(r["versions"], Value::Null);
 }
 
+fn priority_axis(order: &[&str]) -> RepoConfig {
+    let mut config = badged("Registration");
+    config.badges[0].order = Some(order.iter().map(|v| v.to_string()).collect());
+    config
+}
+
+#[test]
+fn each_repo_orders_its_roots_by_its_own_priorities() {
+    let a = configured(&Arc::new(Mutex::new(Ok(priority_axis(&["done"])))));
+    let r = body(&a.handle(&asking("POST", "/api/refresh", "repo=app")));
+    assert_eq!(
+        r["priorities"],
+        json!([{"value": "done", "roots": [1]}, {"value": null, "roots": [3]}])
+    );
+    let w = body(&a.handle(&asking("POST", "/api/refresh", "repo=web")));
+    assert_eq!(
+        (&w["state"], &w["priorities"]),
+        (&json!("ready"), &Value::Null)
+    );
+}
+
 fn badge_name(v: &Value) -> Value {
     v["badges"][0]["name"].clone()
 }
