@@ -160,11 +160,12 @@ reads it. A running serve shows a change to it within seconds; when the last
 repo goes, it shows the clone it was started in, if any.
 
 Badges come from `[[badges]]` in the repo config: each names a label prefix,
-and a root's label that starts with it is shown as a badge. A badge with
-`version = true` is the version axis: the page groups the roots under its
-values in version order, then those with none, then the versions the badge
-lists as `released`, then the dropped roots: closed ones with no version and
-a label it lists as `dropped`. Its hero numbers narrow the list to one version.
+and a root's label that starts with it is shown as a badge, as is one of a
+child the detail is zoomed into. A badge with `version = true` is the version
+axis: the page groups the roots under its values in version order, then those
+with none, then the versions the badge lists as `released`, then the dropped
+roots: closed ones with no version and a label it lists as `dropped`. Its
+hero numbers narrow the list to one version.
 A badge that lists its values in `order`, the most urgent first, is the
 priority axis: the roots to do go by it first, then those with a value it
 does not list, then those with none.",

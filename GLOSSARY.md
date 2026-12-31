@@ -85,7 +85,7 @@ The rule for when an item may be closed or open against its descendants.
 A key the repo config declares for the header's `[extra]` table; gltree keeps it as written and gives it no meaning, passing its value to callers (`roots --json`, `tree --json`, a `serve` badge).
 
 **Badge**:
-A label prefix the repo config names for `serve` to show on roots: a root's label that starts with it is shown, the rest of the label as its value. gltree knows no badge by name.
+A label prefix the repo config names for `serve` to show on roots, and on a child the detail is zoomed into: an item's label that starts with it is shown, the rest of the label as its value. gltree knows no badge by name.
 _Avoid_: marker (a consumer's own word for theirs), tag
 
 **Version axis**:

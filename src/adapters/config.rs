@@ -34,13 +34,14 @@ pub struct RepoConfig {
     /// The repo's own words of the first-line format, beyond the ones `check` knows, so a body
     /// still opening with one is reported as `old-header`.
     pub old_head_keys: Vec<String>,
-    /// The label prefixes `serve` shows as badges on roots; gltree reads them and knows none by name.
+    /// The label prefixes `serve` shows as badges; gltree reads them and knows none by name.
     pub badges: Vec<Badge>,
     /// Whether the repo committed a config file, which is what lets gltree write to its tracker.
     pub present: bool,
 }
 
-/// A label prefix shown as a badge on a root, the label's rest being its value.
+/// A label prefix shown as a badge on a root, and on a child the detail is zoomed into, the label's
+/// rest being its value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Badge {
@@ -48,7 +49,7 @@ pub struct Badge {
     pub name: String,
     /// An `[extra]` key whose value is shown beside the badge; one of `extra_keys`.
     pub extra: Option<String>,
-    /// What to show for a closed root that carries no label with the prefix.
+    /// What to show for a closed item that carries no label with the prefix.
     pub missing: Option<String>,
     /// Whether the label's rest is the root's target version, by which `serve` groups the roots;
     /// at most one badge is the version axis.
